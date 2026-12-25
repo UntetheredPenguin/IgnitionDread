@@ -21,7 +21,7 @@ Each app has a **Check for updates** button. It contacts GitHub only when you pr
 
 | App | Where the button is | What happens |
 |---|---|---|
-| **The full game on Android** | In the app's launcher | Downloads the new app. Android then asks whether you want to install it |
+| **The full game on Android** | On the start page of the app | Downloads the new app. Android then asks whether you want to install it |
 | **ExoLink on Android** | *Options*, *Help* | Downloads the new app. Android then asks whether you want to install it |
 | **ExoLink on Windows, Linux and Steam Deck** | *Options* | Downloads the new version, replaces the old one and restarts. In the Steam Deck's Gaming Mode, you may have to start it again yourself |
 | **The full game on a Mac** | *Tools*, *Folders & App* | Tells you whether there is a new version and opens the download page. Then update with the builder, as described above |

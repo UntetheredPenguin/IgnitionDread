@@ -1,4 +1,4 @@
-**Everyone should install this version, whichever one you have now.** In earlier versions, some online settings stopped you from finding other players. The older apps cannot update themselves, so please do it by hand this once: **[how to update each app](https://github.com/UntetheredPenguin/IgnitionDread/blob/main/docs/updating.md)**. From now on, it is much easier.
+**Everyone should install this version if a previous version is installed.** In earlier versions, some online settings stopped you from finding other players. The older apps cannot update themselves, so please do it by hand this once: **[how to update each app](https://github.com/UntetheredPenguin/IgnitionDread/blob/main/docs/updating.md)**. From now on, it is much easier.
 
 **New**
 - **Check for updates:** every app now has a button that looks for a new version. The full game on Android, and ExoLink on Android, Windows, Linux and Steam Deck, can then update themselves. On a Mac or iPhone, the button opens the download page. GitHub is contacted only when you press it.

@@ -9,7 +9,7 @@ The first page contains the options most players need.
 | Option | Choices | Where | What it does |
 |---|---|---|---|
 | Graphics preset | High, Low, Performance, Custom | Mac, iPhone | High gives the sharp TV picture, Low the lighter handheld picture. Performance is the lightest and leaves out shadows. Changing any setting it controls switches the preset to Custom. |
-| Frame rate | 30 fps, 40 fps, 60 fps, 120 fps | Mac, iPhone | The game was made for 30 fps, which also runs coolest. 60 fps is smoother but needs a fast device. Online play currently always runs at 30 fps. |
+| Frame rate | 30 fps, 40 fps, 60 fps, 120 fps | Mac, iPhone | The game was made for 30 fps, which also runs coolest. 60 fps is smoother but needs a fast device. Online play runs at 30 fps, or at 60 fps between two Macs if both players switch this on. |
 | Render scale | 0.5 to 1.0 | Mac, iPhone | The resolution of the 3D picture. Lower values are faster but softer. |
 | 3D resolution | Game's own, 35 %, 40 %, 50 %, 60 %, 67 %, 75 %, 85 %, 100 %, 125 %, 133 %, 150 % | Mac, iPhone | The resolution of the 3D picture as a percentage of full size. Lower values are faster but softer; menus and text stay sharp. With dynamic resolution on, this is the upper limit. |
 | Console mode | Docked, Handheld | Mac, iPhone | Docked draws the sharper TV picture. Handheld is lighter, faster and cooler. |
@@ -93,7 +93,7 @@ Options for unusual screens and controllers, and for troubleshooting. Most playe
 | Gyro invert | None, Horizontal, Vertical, Both | Mac, iPhone | Reverses the direction of tilting if aiming feels the wrong way round. |
 | Press a button to join | On / Off | iPhone | The first person to press a button becomes player 1, the next becomes player 2. When off, the order in which the controllers were connected decides. |
 | Full screen each | On / Off | iPhone | When someone joins with a phone or handheld, each player gets a full-screen view instead of half of a split screen. |
-| Video in online play | On / Off | iPhone | Allows the two devices to send each other their pictures during online play. When off, each device draws everything itself. |
+| Video in online play | On / Off | iPhone | Leave this on: *Share my picture online* and *Each device draws one player* on the *Play online* page need it. |
 | Controllers in the background | On / Off | Mac | Controllers continue to work while another window is in front. The keyboard and mouse do not. |
 | Left stick dead zone | Default, Off, 5%, 10%, 15%, 20%, 25%, 30%, 40%, 50% | Mac, iPhone | How far the left stick must move before it has an effect. Raise this if your character moves by itself. |
 | Right stick dead zone | Default, Off, 5%, 10%, 15%, 20%, 25%, 30%, 40%, 50% | Mac, iPhone | How far the right stick must move before it has an effect. Raise this if the camera moves by itself. |

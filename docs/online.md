@@ -10,7 +10,9 @@ On the console, Orbitals offers two ways to play with someone on another device:
 
 Our online mode builds on the **local wireless** code that is already in the game. The app replaces the console's local wireless service (`nn::ldn`) with its own version, which sends the packets to the other player's app over the internet instead of by radio. To the game, the other player appears to be in the same room.
 
-Only the game's own small gameplay packets (positions, inputs and lobby state, replicated by Unreal Engine) and a few control messages of ours are sent over the internet. If the other device needs it and picture sharing is on (the default on a Mac), a device also sends the picture of its own view, encrypted in the same way. No game sound is transmitted.
+Only the game's own small gameplay packets (positions, inputs and lobby state, replicated by Unreal Engine) and a few control messages of ours are sent over the internet. If the other device needs it and picture sharing is on (the default), a device also sends the picture of its own view, encrypted in the same way. Between two full games, no sound is transmitted: each game plays its own.
+
+**ExoLink over the internet** works differently. Only one game runs, on the host. It sends the picture and sound to ExoLink and receives the other player's button presses, through the same encrypted connection. To the game, this is two people playing on one device (*Play Local*), so there is no second game that has to stay in step.
 
 ## What the app changes in the running game
 
@@ -29,7 +31,7 @@ On the Mac and iPhone, all of this is part of the nxnative host (`dm/host/hle_ld
 
 - **Friend codes.** Each app creates an X25519 key pair when it is first used and stores it in its private data. The friend code is the first 80 bits of SHA-256("orbitals-friend-1" | public key) in Crockford base32. Once both players have added each other's code, the two apps meet in the BitTorrent DHT under BLAKE2b("orbitals-friend-1" | both fingerprints, sorted | UTC day), using the current and the previous day. Only these two apps can derive that location, and it changes daily. The first message carries a fresh ephemeral key and the static key, and an app accepts it only if the fingerprint of the static key belongs to the chosen friend. The session keys are derived from four Diffie-Hellman results (ephemeral-ephemeral, static-static and both combinations), so they are new for every session and available only to the holder of the friend's secret key.
 - **Room code.** The host's app displays four invented words, such as `kato-mire-subo-lane`, which the other player enters. The two apps look for each other in the BitTorrent DHT under a key derived from the code and then perform a password-authenticated key exchange (CPace). Without the code, nobody can complete it. The DHT sees only random-looking data and the two internet addresses.
-- **Quick Match.** Apps looking for a game announce themselves in the same DHT under a key derived from the game's version. When two of them meet, they agree on fresh keys. Neither player knows who the other is.
+- **Quick Match.** Apps looking for a game announce themselves in the same DHT under keys derived from the chapter and from the kinds of player they can play with (full games, full games that share their picture, ExoLink). Two apps meet if they have a key in common. When two of them meet, they agree on fresh keys. Neither player knows who the other is.
 - **Connection.** The apps communicate directly over UDP, using IPv4 or IPv6, and open the connection from both sides at the same time ("hole punching"). There is no relay server, so if both routers block this, the players cannot connect.
 - **Encryption.** Every packet is encrypted and authenticated with the session key (XChaCha20-Poly1305). Packets from anyone else are discarded before they reach the game.
 
@@ -39,7 +41,8 @@ On the Mac and iPhone, all of this is part of the nxnative host (`dm/host/hle_ld
 2. Our message format is small and fixed (type, length, payload). It is checked strictly, limited in size and rate, and has been fuzz-tested.
 3. The game receives only data packets of a plausible size, presented as UDP from the other player's virtual address.
 4. When built with online play, the Mac app runs in the macOS App Sandbox, with access to the network, controllers, the microphone and the folder chosen by the player. iOS apps are always sandboxed.
-5. There is no server of ours, so there is nothing to attack and nothing that records who is playing.
+5. Whoever joins over the internet can control only their own player. Requests to control the host's player, view or settings are ignored.
+6. There is no server of ours, so there is nothing to attack and nothing that records who is playing.
 
 ## What has been tested
 
@@ -51,6 +54,10 @@ All tests took place within one home network, using our own meeting point instea
 | Mac and iPhone, by friend code and Quick Match | The same result |
 | Two copies on one Mac at 60 fps | The first puzzles worked and stayed in step during about 20 minutes of play |
 | Mac and Android, by room code, friend code and Quick Match | The same result |
+| iPhone and Android, by room code | The same result |
+| ExoLink on a computer, joining a Mac by room code | 30 fps for each player, with sound |
+| ExoLink on a computer, joining a Retroid Pocket 6 | Plays, at about 18 fps |
+| ExoLink online and a second device at the host's home (Mac) | Both work at the same time; neither can control the other's player |
 | Sending each player's picture to the other, and the view buttons | Works |
 | An incorrect room code, or an app with a different key | Never connects |
 | One player's game closes | The other player is notified after about 20 seconds and returned to the menu |
@@ -58,4 +65,4 @@ All tests took place within one home network, using our own meeting point instea
 | 200,000 random and corrupted packets (with AddressSanitizer and UBSan) | No faults, and no connection was ever established |
 | Corrupted session data and invitations | Discarded before the game reads them |
 
-**Not tested yet:** play between two homes, the public DHT, an iPhone with an Android device, 60 fps between two separate Macs, and sessions of more than about 20 minutes.
+**Not tested yet:** play between two homes, 60 fps between two separate Macs, *Each device draws one player* between different kinds of device, and sessions of more than about 20 minutes.

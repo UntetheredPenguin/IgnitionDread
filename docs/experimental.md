@@ -24,6 +24,7 @@ The iPhone runs the game, and another player joins from a phone, handheld or com
 - **Benefit:** two people can play with a full-screen view each, without a Mac.
 - **Drawback:** the game then runs at 60 fps, 30 for each player, even while nobody is connected. The phone gets hot quickly and may slow down.
 - **Recommendation:** a powerful iPhone with a cooler. Switch the feature off again when you play on the iPhone alone.
+- **Over the internet:** if someone joins your iPhone's online game with ExoLink, the phone also draws both views and gets just as hot. This does not need the switch above.
 
 ## Single tick, both players
 For an iPhone that runs the game while someone plays on a second device. The phone draws both players' views in a single step instead of one after the other.
