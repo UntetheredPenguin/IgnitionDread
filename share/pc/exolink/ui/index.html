@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Orbitals ExoLink</title><link rel="icon" href="/ui/icon.png">
+<style>
+  @font-face { font-family: Barlow; src: url(/ui/fonts/Barlow-Regular.ttf); font-weight: 400; } @font-face { font-family: Barlow; src: url(/ui/fonts/Barlow-SemiBold.ttf); font-weight: 600; } @font-face { font-family: BarlowX; src: url(/ui/fonts/Barlow-ExtraBoldItalic.ttf); }
+  :root { --ink: #04060f; --page: #070b1c; --row: #111b3a; --sel: #1b2c66; --blue: #2f86ff; --sky: #82bdff; --red: #ff3345; --white: #eef1ff; --dim: #a9b6da; --slant: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%); }
+  * { box-sizing: border-box; } html, body { height: 100%; } body { margin: 0; color: var(--white); font: 16px/1.45 Barlow, "Segoe UI", sans-serif; background: radial-gradient(120% 90% at 62% 40%, #101b3f, var(--page) 58%, #020308) fixed; overflow: hidden; } [hidden] { display: none !important; }
+  #sky { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; }
+  #home { height: 100%; overflow: auto; padding: clamp(18px, 4vh, 44px) clamp(20px, 5vw, 72px); display: grid; grid-template-rows: auto 1fr auto; gap: 24px; }
+  header { display: flex; align-items: center; gap: 18px; } header img { width: 62px; height: 62px; } h1 { margin: 0; font: 34px/1 BarlowX; text-transform: uppercase; } header p { margin: 5px 0 0; color: var(--dim); }
+  main { display: grid; grid-template-columns: minmax(300px, 1.25fr) minmax(260px, 1fr); gap: 36px; align-content: start; } @media (max-width: 760px) { main { grid-template-columns: 1fr; } }
+  h2 { margin: 0 0 10px; font: 21px BarlowX; text-transform: uppercase; color: var(--sky); } h2:not(:first-child) { margin-top: 26px; }
+  .row { display: flex; width: 100%; align-items: center; gap: 12px; margin: 0 0 7px; padding: 10px 24px; border: 0; text-align: left; background: #111b3acc; color: var(--white); font: 600 17px Barlow; clip-path: var(--slant); cursor: pointer; position: relative; } .row small { display: block; color: var(--dim); font: 400 14px/1.3 Barlow; } .row > :last-child:not(:first-child) { margin-left: auto; color: var(--sky); white-space: nowrap; }
+  .row:hover, .row:focus-visible { background: var(--sel); outline: 0; } .row:focus-visible::before { content: ""; position: absolute; inset: 0; background: linear-gradient(var(--blue), var(--red)); clip-path: polygon(10px 0, 16px 0, 6px 100%, 0 100%); }
+  .main { background: var(--red); } .main small { color: #ffe3e6; } .main:hover, .main:focus-visible { background: #ff5262; } input[type=text] { flex: 1; min-width: 0; background: var(--ink); border: 1px solid #35498a; color: var(--white); font: 16px Barlow; padding: 7px 10px; }
+  .hint { color: var(--dim); font-size: 15px; margin: 4px 0 12px; } .bad { color: #ff9aa3; } footer { color: var(--dim); font-size: 14px; border-top: 1px solid; border-image: linear-gradient(90deg, var(--blue), #24335f 35%, #24335f 65%, var(--red)) 1; padding-top: 12px; }
+  textarea { width: 100%; height: 190px; background: var(--ink); color: #cfd8f3; border: 1px solid #35498a; font: 13px ui-monospace, Consolas, monospace; }
+  #game { position: fixed; inset: 0; background: #000; } #pic { width: 100%; height: 100%; display: block; } #say { position: absolute; left: 50%; bottom: 5%; transform: translateX(-50%); padding: 6px 20px; background: #04060fcc; font-weight: 600; clip-path: var(--slant); pointer-events: none; white-space: nowrap; } #gear { position: absolute; top: 10px; right: 10px; border: 0; background: #04060f99; color: #fff; font: 600 15px Barlow; padding: 6px 16px; clip-path: var(--slant); cursor: pointer; opacity: 0; transition: opacity .2s; } #game.mouse #gear { opacity: 1; } #game:not(.mouse) { cursor: none; }
+  #menu { position: absolute; left: 0; top: 50%; transform: translateY(-50%); max-height: 100%; width: min(235px, 92vw); padding: 10px 8px; background: #070b1cf2; overflow: auto; } #menu h2 { font-size: 16px; margin: 0 0 9px 4px; } #menu .row { padding: 7px 13px; margin-bottom: 9px; font-size: 13px; }
+</style></head><body>
+<svg id="sky" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="rim" x1="0" y1=".7" x2="1" y2=".3"><stop offset="0" stop-color="#2380ff"/><stop offset=".48" stop-color="#eef0ff"/><stop offset="1" stop-color="#ff2438"/></linearGradient><filter id="glow" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="26"/></filter></defs><g fill="#cfe0ff"><circle cx="0" cy="921" r="1" opacity="0.35"/><circle cx="463" cy="211" r="1.4" opacity="0.55"/><circle cx="1167" cy="533" r="2" opacity="0.85"/><circle cx="527" cy="752" r="1" opacity="0.35"/><circle cx="1208" cy="543" r="1.4" opacity="0.55"/><circle cx="1095" cy="636" r="2" opacity="0.85"/><circle cx="1307" cy="242" r="1" opacity="0.35"/><circle cx="599" cy="708" r="1.4" opacity="0.55"/><circle cx="1117" cy="54" r="2" opacity="0.85"/><circle cx="1094" cy="468" r="1" opacity="0.35"/><circle cx="1476" cy="807" r="1.4" opacity="0.55"/><circle cx="197" cy="513" r="2" opacity="0.85"/><circle cx="1477" cy="689" r="1" opacity="0.35"/><circle cx="1030" cy="577" r="1.4" opacity="0.55"/><circle cx="1459" cy="908" r="2" opacity="0.85"/><circle cx="596" cy="335" r="1" opacity="0.35"/><circle cx="1339" cy="332" r="1.4" opacity="0.55"/><circle cx="244" cy="298" r="2" opacity="0.85"/><circle cx="686" cy="295" r="1" opacity="0.35"/><circle cx="1500" cy="557" r="1.4" opacity="0.55"/><circle cx="1167" cy="878" r="2" opacity="0.85"/><circle cx="94" cy="273" r="1" opacity="0.35"/><circle cx="897" cy="509" r="1.4" opacity="0.55"/><circle cx="674" cy="193" r="2" opacity="0.85"/><circle cx="1454" cy="55" r="1" opacity="0.35"/><circle cx="585" cy="344" r="1.4" opacity="0.55"/><circle cx="1063" cy="924" r="2" opacity="0.85"/><circle cx="824" cy="166" r="1" opacity="0.35"/><circle cx="649" cy="284" r="1.4" opacity="0.55"/><circle cx="583" cy="424" r="2" opacity="0.85"/><circle cx="532" cy="532" r="1" opacity="0.35"/><circle cx="982" cy="233" r="1.4" opacity="0.55"/><circle cx="1450" cy="458" r="2" opacity="0.85"/><circle cx="1381" cy="635" r="1" opacity="0.35"/><circle cx="1015" cy="516" r="1.4" opacity="0.55"/><circle cx="808" cy="689" r="2" opacity="0.85"/><circle cx="1503" cy="397" r="1" opacity="0.35"/><circle cx="1133" cy="251" r="1.4" opacity="0.55"/><circle cx="939" cy="351" r="2" opacity="0.85"/><circle cx="529" cy="391" r="1" opacity="0.35"/><circle cx="1272" cy="878" r="1.4" opacity="0.55"/><circle cx="178" cy="819" r="2" opacity="0.85"/><circle cx="124" cy="407" r="1" opacity="0.35"/><circle cx="246" cy="78" r="1.4" opacity="0.55"/><circle cx="1594" cy="220" r="2" opacity="0.85"/><circle cx="1012" cy="144" r="1" opacity="0.35"/><circle cx="731" cy="593" r="1.4" opacity="0.55"/><circle cx="220" cy="922" r="2" opacity="0.85"/><circle cx="1415" cy="891" r="1" opacity="0.35"/><circle cx="1416" cy="908" r="1.4" opacity="0.55"/><circle cx="1218" cy="275" r="2" opacity="0.85"/><circle cx="17" cy="248" r="1" opacity="0.35"/><circle cx="122" cy="2" r="1.4" opacity="0.55"/><circle cx="987" cy="231" r="2" opacity="0.85"/><circle cx="1186" cy="489" r="1" opacity="0.35"/><circle cx="1100" cy="238" r="1.4" opacity="0.55"/><circle cx="1411" cy="235" r="2" opacity="0.85"/><circle cx="598" cy="894" r="1" opacity="0.35"/><circle cx="189" cy="489" r="1.4" opacity="0.55"/><circle cx="5" cy="913" r="2" opacity="0.85"/><circle cx="1019" cy="922" r="1" opacity="0.35"/><circle cx="34" cy="900" r="1.4" opacity="0.55"/><circle cx="301" cy="969" r="2" opacity="0.85"/><circle cx="904" cy="679" r="1" opacity="0.35"/><circle cx="426" cy="223" r="1.4" opacity="0.55"/><circle cx="334" cy="564" r="2" opacity="0.85"/><circle cx="84" cy="769" r="1" opacity="0.35"/><circle cx="1121" cy="714" r="1.4" opacity="0.55"/><circle cx="797" cy="33" r="2" opacity="0.85"/><circle cx="176" cy="919" r="1" opacity="0.35"/></g><g opacity=".3"><circle cx="1470" cy="880" r="215" fill="none" stroke="url(#rim)" stroke-width="24" filter="url(#glow)"/><circle cx="1470" cy="880" r="215" fill="#04060f" stroke="url(#rim)" stroke-width="8"/></g></svg>
+<div id="home">
+  <header><img src="/ui/icon.png" alt=""><div><h1>Orbitals ExoLink</h1><p>A lightweight satellite app for joining a game running in your home.</p></div></header>
+  <main>
+    <section><h2>Games in your home</h2><div id="list"></div><p class="hint" id="found">Looking&hellip;</p>
+      <div id="how" hidden><h2 id="howName"></h2>
+        <button class="row main" id="p2"><span>Play as player 2<small>For two people: this screen shows your own view</small></span></button>
+        <button class="row" id="p1"><span>Use as my own controller<small>You are player 1. At first, this screen shows the other player's view</small></span></button></div>
+      <h2>By address</h2><div class="row" style="cursor:default"><input type="text" id="addr" placeholder="192.168.x.x" aria-label="Address of the other device"><button class="row" id="go" style="width:auto;margin:0;flex:none">Connect</button></div>
+    </section>
+    <section><h2>Options</h2><div id="opts"></div>
+      <h2>Something went wrong?</h2><button class="row" id="rep"><span>Generate a bug report<small>Creates a text without your name, folders or addresses. Nothing is sent automatically</small></span></button>
+      <div id="repBox" hidden><textarea id="repText" aria-label="Bug report"></textarea><button class="row" id="copy">Copy</button></div></section>
+  </main>
+  <footer>v@VERSION@ &middot; On the other device: Settings, <b>Play with a phone or handheld</b> on. Controller: R3 next picture, L3 swap players. No controller: arrow keys, X = A, Z = B, S = X, A = Y, Enter = +.</footer>
+</div>
+<div id="game" hidden><canvas id="pic"></canvas><div id="say"></div><button id="gear">Menu (Esc)</button><div id="menu" hidden></div></div>
+<script>
+'use strict';
+const $ = i => document.getElementById(i), B = {A:0,B:1,X:2,Y:3,LS:4,RS:5,L:6,R:7,ZL:8,ZR:9,PLUS:10,MINUS:11,LEFT:12,UP:13,RIGHT:14,DOWN:15}, bit = n => 1 << B[n];
+const note = t => fetch('/api/note?t=' + encodeURIComponent(t), {method: 'POST'}).catch(() => {});
+const mem = JSON.parse(localStorage.exo || '{}'), O = Object.assign({labels: false, volume: 100, rumble: true, fov: null, last: ''}, mem), keep = () => { localStorage.exo = JSON.stringify(O); };
+{ const s = new WebSocket(`ws://${location.host}/alive`); s.onclose = () => { document.title = 'Orbitals ExoLink (ended)'; }; }
+
+// ---- the start page
+function row(label, small, value, f, cls = '') { const b = document.createElement('button'); b.className = 'row ' + cls; const t = document.createElement('span'); t.textContent = label; if (small) { const s = document.createElement('small'); s.textContent = small; t.append(s); } b.append(t); if (value) { const v = document.createElement('span'); v.textContent = value; b.append(v); } b.onclick = f; return b; }
+function options() {
+  $('opts').replaceChildren(
+    row('Button layout', 'By position: the lower button is B, as on a Switch. By name: the button marked A is A', O.labels ? 'By name' : 'By place', () => { O.labels = !O.labels; keep(); options(); }),
+    row('Volume', 'The game\'s sound on this computer', O.volume + ' %', () => { O.volume = O.volume >= 100 ? 0 : O.volume + 25; keep(); options(); }),
+    row('Vibration', 'Lets the game vibrate your controller', O.rumble ? 'On' : 'Off', () => { O.rumble = !O.rumble; keep(); options(); }));
+}
+let pick = null, looking = false;
+async function look() {
+  if (!$('game').hidden || looking) return; looking = true;
+  try {
+    const g = await (await fetch('/api/find')).json(), key = JSON.stringify(g);
+    if (key !== look.last) { look.last = key; $('list').replaceChildren(...g.map(x => row(x.name, x.host, 'Join', () => choose(x)))); if (!pick) $('list').querySelector('button')?.focus(); }
+    $('found').textContent = g.length ? '' : 'No game has been found yet. Start Orbitals on the other device and switch on "Play with a phone or handheld". Both must be in the same network.';
+  } catch (e) { $('found').textContent = 'ExoLink has been closed. Please start it again.'; }
+  looking = false;
+}
+function choose(x) { pick = x; $('howName').textContent = x.name; $('how').hidden = false; $('p2').focus(); }
+$('p2').onclick = () => join(false); $('p1').onclick = () => join(true);
+$('go').onclick = () => { const a = $('addr').value.trim(); if (a) choose({name: a, host: a, port: 47800}); };
+$('addr').onkeydown = e => { if (e.key === 'Enter') $('go').click(); };
+$('rep').onclick = async () => { $('repText').value = (await (await fetch('/api/report')).json()).text; $('repBox').hidden = false; };
+$('copy').onclick = async () => { try { await navigator.clipboard.writeText($('repText').value); } catch (e) { $('repText').select(); document.execCommand('copy'); } $('copy').textContent = 'Copied'; };
+
+// ---- the game
+let ws = null, own = false, ctx = null, sound = null, gain = null, dec = [null, null], pic = [null, null], fresh = false, play = null, got1 = false, mode = 0, wantMode = 0, swap = false, wantSwap = false, homeSwap = false, chosen = false, side = -1, fov = {k: 1, min: -0.6, max: 3, def: 1};
+let lostAt = 0, openAt = 0, everOpen = false, leaving = false, sent = '', lastPad = '', padAt = 0, prevView = 0, frames = [0, 0], rtt = 0, sayT = 0, menuI = 0, padPrev = 0, wake = null;
+const send = (t, body) => { if (ws && ws.readyState === 1) { const b = new Uint8Array(1 + body.length); b[0] = t; b.set(body, 1); ws.send(b); } };
+const json = o => send(0x14, new TextEncoder().encode(JSON.stringify(o)));
+function say(t, ms = 2500) { $('say').textContent = t; $('say').hidden = !t; clearTimeout(sayT); if (t && ms) sayT = setTimeout(() => { $('say').hidden = true; }, ms); }
+async function join(asOwn) {
+  own = asOwn; O.last = pick.host; keep(); leaving = false; everOpen = false; lostAt = 0; mode = wantMode = 0; swap = false; wantSwap = homeSwap = own; chosen = false; side = -1; play = null; got1 = false; pic.forEach(p => p?.close()); pic = [null, null];
+  if (!('VideoDecoder' in window)) { $('found').className = 'hint bad'; $('found').textContent = 'This browser cannot display the game\'s picture. Install Google Chrome or Microsoft Edge and start ExoLink again.'; note('no VideoDecoder: ' + navigator.userAgent); return; }
+  $('home').hidden = true; $('game').hidden = false; say('Connecting to ' + pick.name + '…', 0);
+  if (!ctx) { ctx = new AudioContext({sampleRate: 48000, latencyHint: 'interactive'}); await ctx.audioWorklet.addModule('/sound.js'); sound = new AudioWorkletNode(ctx, 'game', {numberOfInputs: 0, outputChannelCount: [2]}); gain = ctx.createGain(); sound.connect(gain).connect(ctx.destination); }
+  ctx.resume(); gain.gain.value = O.volume / 100; try { wake = await navigator.wakeLock?.request('screen'); } catch (e) { }
+  open(); requestAnimationFrame(draw);
+}
+function open() {
+  const s = ws = new WebSocket(`ws://${location.host}/play?host=${encodeURIComponent(pick.host)}&port=${pick.port}`); s.binaryType = 'arraybuffer';
+  s.onmessage = e => message(new Uint8Array(e.data));
+  s.onclose = e => {
+    if (s !== ws) return; ws = null; for (const i of [0, 1]) { try { dec[i]?.close(); } catch (x) { } dec[i] = null; }
+    if (leaving) return home();
+    const now = performance.now(), short = everOpen && lostAt && openAt && now - openAt < 5000 && openAt > lostAt;   // back and gone at once: another device took this place
+    if (!everOpen || short) return home(e.reason || 'The game did not answer.');
+    if (!lostAt || openAt > lostAt) lostAt = now;
+    if (now - lostAt > 15000) return home('The connection to the game was lost.');
+    say('Connection lost. Trying again…', 0); setTimeout(() => { if (!leaving) open(); }, 500);
+  };
+}
+function home(why) { leaving = true; ws?.close(); ws = null; wake?.release?.(); wake = null; ctx?.suspend(); $('game').hidden = true; $('menu').hidden = true; $('home').hidden = false; $('how').hidden = true; pick = null; look.last = ''; $('found').className = why ? 'hint bad' : 'hint'; look().then(() => { if (why) $('found').textContent = why; }); if (document.fullscreenElement) document.exitFullscreen(); }
+function decoder(st, data) {   // the picture's kind stands in its first part (SPS)
+  let c = 'avc1.640028'; for (let i = 0; i + 7 < Math.min(data.length, 400); i++) if (data[i] === 0 && data[i + 1] === 0 && data[i + 2] === 1 && (data[i + 3] & 31) === 7) { c = 'avc1.' + [4, 5, 6].map(k => data[i + k].toString(16).padStart(2, '0')).join(''); break; }
+  const d = new VideoDecoder({output: f => { frames[st]++; pic[st]?.close(); pic[st] = f; fresh = true; if (st === 1 && !got1) { got1 = true; apply(); } }, error: e => { note('decoder ' + st + ': ' + e.message); if (dec[st] === d) dec[st] = null; send(0x12, []); }});
+  d.configure({codec: c, optimizeForLatency: true}); return d;
+}
+function message(m) {
+  const t = m[0], p = m.subarray(1);
+  if (t === 0x02) { const key = p[0] & 1, st = p[0] >> 1 & 1, data = p.subarray(9); let d = dec[st];
+    if (!d || d.state === 'closed') { if (!key) return; d = dec[st] = decoder(st, data); }
+    if (d.decodeQueueSize > 8) { if (!key) return; d.reset(); dec[st] = d = decoder(st, data); }
+    try { d.decode(new EncodedVideoChunk({type: key ? 'key' : 'delta', timestamp: Number(new DataView(p.buffer, p.byteOffset + 1, 8).getBigUint64(0, true)), data})); } catch (e) { dec[st] = null; send(0x12, []); } }
+  else if (t === 0x03) { const b = p.slice(8).buffer; sound.port.postMessage(b, [b]); }
+  else if (t === 0x04) rtt = Number(new DataView(p.buffer, p.byteOffset, 8).getBigUint64(0, true)) / 1000;
+  else if (t === 0x01) { openAt = performance.now(); if (everOpen) say('Connected again'); else say('Connected, waiting for the picture…'); everOpen = true; sent = ''; lastPad = ''; json(own ? {pan: 0, gamepad: 1} : {pan: 0}); if (O.fov !== null) json({fov: O.fov}); sizes(); }
+  else if (t === 0x05) { const o = JSON.parse(new TextDecoder().decode(p)); if ('side' in o) side = o.side; const h = own && (o.pads ?? 1) < 2; if (h !== homeSwap) { homeSwap = h; if (!chosen) { wantSwap = h; apply(); } } if ('fov' in o) fov = {k: o.fov, min: o.fov_min, max: o.fov_max, def: o.fov_default ?? (O.fov === null ? o.fov : fov.def)}; fresh = true; }
+  else if (t === 0x06) { play = p[0] !== 0; apply(); }
+  else if (t === 0x08 && O.rumble) { const g = pad(), a = g?.vibrationActuator, v = p[0] / 255; if (a) v ? a.playEffect('dual-rumble', {duration: 1000, strongMagnitude: v, weakMagnitude: v}).catch(() => {}) : a.reset?.(); }
+}
+// the views, the same on every device: 0 one player whole, 1 one player whole with the other small, 2 split screen. R3 or D-pad right: next; L3: swap. Only in play; nothing of it changes the other device
+function apply(tell) { const both = play !== false && got1; mode = both ? wantMode : 0; swap = both && wantSwap; sizes(); fresh = true; if (tell) say(mode === 2 ? 'Split screen' : (swap ? 'The other player\'s view' : 'Your view') + (mode === 1 ? (swap ? ', yours small' : ', the other player small') : '')); }
+function viewKeys(b) {
+  if (!got1) { prevView = 0; return b; }
+  const m = bit('RS') | bit('LS') | bit('RIGHT'), now = b & m, down = now & ~prevView; prevView = now; const mask = bit('RS') | bit('LS') | (play ? bit('RIGHT') : 0);
+  if (play !== false && down & mask) { if (down & mask & ~bit('LS')) { chosen = true; wantMode = (wantMode + 1) % 3; if (!wantMode) wantSwap = homeSwap; apply(true); } else if (wantMode !== 2) { chosen = true; wantSwap = !wantSwap; apply(true); } }
+  return b & ~mask;
+}
+const even = v => Math.max(64, Math.round(v / 2) * 2);
+function sizes() {   // which size each picture is shown in
+  const c = $('pic'), r = Math.min(devicePixelRatio || 1, 1920 / innerWidth, 1080 / innerHeight), W = even(innerWidth * r), H = even(innerHeight * r); if (c.width !== W || c.height !== H) { c.width = W; c.height = H; fresh = true; }
+  const big = mode === 2 ? [even(W / 2), H] : [W, H], small = mode === 2 ? big : [even(Math.min(H, W * 9 / 16) * .33 * 16 / 9), even(Math.min(H, W * 9 / 16) * .33)], v = swap ? [small, big] : [big, small], k = v.join();
+  if (k === sent || !ws) return; sent = k; v.forEach(([w, h], i) => { const b = new Uint8Array(5), d = new DataView(b.buffer); d.setUint16(0, w, true); d.setUint16(2, h, true); b[4] = i; send(0x15, b); }); send(0x12, []);
+}
+addEventListener('resize', () => { clearTimeout(sizes.t); sizes.t = setTimeout(sizes, 250); });
+function put(g, f, x, y, w, h, fill) { if (!f) return; const s = (fill ? Math.max : Math.min)(w / f.displayWidth, h / f.displayHeight), a = f.displayWidth * s, b = f.displayHeight * s; g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.drawImage(f, x + (w - a) / 2, y + (h - b) / 2, a, b); g.restore(); }
+let g2 = null, statAt = 0;
+function draw(now) {
+  if ($('game').hidden) return; requestAnimationFrame(draw); input(now);
+  if (now - statAt > 5000) { if (statAt) note(`${(frames[0] / (now - statAt) * 1000).toFixed(1)} / ${(frames[1] / (now - statAt) * 1000).toFixed(1)} fps, ${rtt.toFixed(1)} ms, view ${mode}${swap ? ' swapped' : ''}, ${play === false ? 'one picture' : 'two views'}`); statAt = now; frames = [0, 0]; }
+  if (!fresh) return; fresh = false; const c = $('pic'), W = c.width, H = c.height, big = pic[swap ? 1 : 0], other = pic[swap ? 0 : 1]; g2 ??= c.getContext('2d', {alpha: false, desynchronized: true}); g2.fillStyle = '#000'; g2.fillRect(0, 0, W, H);
+  if (mode === 2) { const left = side >= 0 ? side === 0 : own; put(g2, pic[left ? 0 : 1], 0, 0, W / 2, H, true); put(g2, pic[left ? 1 : 0], W / 2, 0, W / 2, H, true); }
+  else { put(g2, big, 0, 0, W, H); if (mode === 1 && other) { const P = Math.min(H, W * 9 / 16), h = P * .33, w = h * 16 / 9, m = P * .015, mine = side >= 0 ? side === 0 : own, left = swap ? mine : !mine, x = left ? (W - P * 16 / 9) / 2 + m : (W + P * 16 / 9) / 2 - w - m, y = (H + P) / 2 - h - m;   /* a third of the height, in the bottom corner on the side of the player it shows (24 Dec) */ g2.fillStyle = '#fff'; g2.fillRect(x - 2, y - 2, w + 4, h + 4); put(g2, other, x, y, w, h, true); } }
+  if (openAt && $('say').textContent.startsWith('Connected, waiting')) say('');
+}
+// ---- the controller, or the keyboard
+const keys = new Set(), KEY = {KeyX: 'A', KeyZ: 'B', KeyS: 'X', KeyA: 'Y', KeyQ: 'L', KeyW: 'R', Digit1: 'ZL', Digit2: 'ZR', Enter: 'PLUS', Backspace: 'MINUS', Numpad4: 'LEFT', Numpad8: 'UP', Numpad6: 'RIGHT', Numpad2: 'DOWN', KeyF: 'LS', KeyG: 'RS'};
+const pad = () => [...navigator.getGamepads()].find(p => p && p.connected && p.mapping === 'standard') || [...navigator.getGamepads()].find(p => p && p.connected);
+const dead = v => Math.abs(v) < .1 ? 0 : Math.max(-1, Math.min(1, v));
+function read() {
+  let b = 0, a = [0, 0, 0, 0]; const p = pad();
+  if (p) { const n = O.labels ? ['A', 'B', 'X', 'Y'] : ['B', 'A', 'Y', 'X']; [...n, 'L', 'R', 'ZL', 'ZR', 'MINUS', 'PLUS', 'LS', 'RS', 'UP', 'DOWN', 'LEFT', 'RIGHT'].forEach((k, i) => { const q = p.buttons[i]; if (q && (q.pressed || q.value > .4)) b |= bit(k); }); a = [dead(p.axes[0] || 0), -dead(p.axes[1] || 0), dead(p.axes[2] || 0), -dead(p.axes[3] || 0)]; }
+  if (document.hasFocus()) { for (const k of keys) if (KEY[k]) b |= bit(KEY[k]); const d = (x, y) => (keys.has(x) ? 1 : 0) - (keys.has(y) ? 1 : 0), k = [d('ArrowRight', 'ArrowLeft'), d('ArrowUp', 'ArrowDown'), d('KeyL', 'KeyJ'), d('KeyI', 'KeyK')]; a = a.map((v, i) => k[i] || v); }
+  return [b, a];
+}
+function input(now) {
+  let [b, a] = read(); const down = b & ~padPrev; padPrev = b;
+  if (b & bit('PLUS') && b & bit('MINUS') && down & (bit('PLUS') | bit('MINUS'))) return menu($('menu').hidden);
+  if (!$('menu').hidden) { const r = [...$('menu').querySelectorAll('button')]; if (down & bit('UP')) r[menuI = (menuI + r.length - 1) % r.length].focus(); if (down & bit('DOWN')) r[menuI = (menuI + 1) % r.length].focus(); if (down & bit('A') && !keys.size) r[menuI]?.click(); if (down & bit('B') && !keys.size) menu(false); b = 0; a = [0, 0, 0, 0]; }
+  else b = viewKeys(b);
+  if (menuHeld) { menuHeld &= padPrev; b &= ~menuHeld; }
+  const v = a.map(x => Math.round(x * 32767)), k = b + ',' + v, idle = !b && v.every(x => !x);
+  if (k === lastPad && (idle || now - padAt < 90)) return; lastPad = k; padAt = now; const u = new Uint8Array(24), d = new DataView(u.buffer); d.setUint32(0, b, true); v.forEach((x, i) => d.setInt32(8 + 4 * i, x, true)); send(0x11, u);
+}
+let menuHeld = 0;
+function menu(on) {
+  $('menu').hidden = !on; menuHeld = padPrev; if (!on) return document.activeElement?.blur();
+  const h = document.createElement('h2'); h.textContent = 'ExoLink'; const step = (e) => { const ks = [fov.min, 0, .5, 1, 1.5, 2, fov.max].filter((v, i, l) => v >= fov.min && v <= fov.max && l.indexOf(v) === i); fov.k = O.fov = ks.find(v => v > fov.k + .01) ?? ks[0]; keep(); json({fov: O.fov}); again(); }, again = () => { const i = menuI; menu(true); menuI = i; $('menu').querySelectorAll('button')[i]?.focus(); };
+  const L = [row('Resume', '', '', () => menu(false), 'main'), row('Field of view', '', fov.k.toFixed(1), step), row('Reset field of view', '', '', () => { O.fov = null; keep(); json({fov: null}); fov.k = fov.def; again(); }),
+    row('Volume', '', O.volume + ' %', () => { O.volume = O.volume >= 100 ? 0 : O.volume + 25; keep(); gain.gain.value = O.volume / 100; again(); }), row('Full screen (F11)', '', document.fullscreenElement ? 'On' : 'Off', () => { full(); setTimeout(again, 300); }), row('Leave the game', '', '', () => home())];
+  $('menu').replaceChildren(h, ...L); menuI = 0; L[0].focus();
+}
+const full = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {});
+addEventListener('keydown', e => { if ($('game').hidden) return; if (e.code === 'F11') { e.preventDefault(); full(); return; } if (e.code === 'Escape') { menu($('menu').hidden); return; } if ($('menu').hidden) { e.preventDefault(); keys.add(e.code); } });
+addEventListener('keyup', e => keys.delete(e.code)); addEventListener('blur', () => keys.clear());
+$('gear').onclick = () => menu($('menu').hidden); let mt = 0; addEventListener('mousemove', () => { $('game').classList.add('mouse'); clearTimeout(mt); mt = setTimeout(() => $('game').classList.remove('mouse'), 2000); }); $('pic').ondblclick = full;
+$('pic').onclick = e => { if (!$('menu').hidden) return menu(false); if (mode === 1) { const x = e.offsetX / innerWidth, y = e.offsetY / innerHeight; if (Math.abs(x - .5) < .12 && y < .3) { wantSwap = !wantSwap; apply(true); } } };
+// a controller also works on the start page
+let hp = 0; setInterval(() => { if ($('home').hidden) return; const [b] = read(), d = b & ~hp; hp = b; if (keys.size) return; const r = [...$('home').querySelectorAll('button')].filter(x => x.offsetParent), i = r.indexOf(document.activeElement); if (d & bit('DOWN')) r[(i + 1) % r.length].focus(); if (d & bit('UP')) r[(i + r.length - 1) % r.length].focus(); if (d & bit('A') && i >= 0) r[i].click(); }, 50);
+options(); look(); setInterval(look, 3000);
+const q = new URLSearchParams(location.search); if (q.has('join')) choose({name: q.get('join'), host: q.get('join'), port: +(q.get('port') || 47800)});
+</script></body></html>

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Our own drawing: a planet in eclipse, a blue and a red signal with a moon each (player 1 and player 2) -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@drawable/icon_picture" />
+    <foreground android:drawable="@android:color/transparent" />
+</adaptive-icon>

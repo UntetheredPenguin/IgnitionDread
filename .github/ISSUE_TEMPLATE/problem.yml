@@ -1,0 +1,62 @@
+name: Something does not work
+description: Building, starting, picture, sound, controls or online play
+labels: [problem]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Please read the *Known issues* in the README first.** Never attach game files (`.nup`, `.ipa`, `.app`).
+        Your GitHub name is public. Please check every file before you attach it.
+  - type: dropdown
+    id: what
+    attributes:
+      label: What does the problem concern?
+      options: [Building the apps, The game does not start or closes, Picture, Sound, Controllers or touch, Playing with a second device, Online play, Saves, Something else]
+    validations: {required: true}
+  - type: dropdown
+    id: device
+    attributes:
+      label: Where does it happen?
+      multiple: true
+      options: [Mac, iPhone or iPad, "Android: the full game", ExoLink for Android, ExoLink for iPhone, ExoLink for Windows or Linux, ExoLink Builder]
+    validations: {required: true}
+  - type: input
+    id: model
+    attributes:
+      label: Which device and system version?
+      placeholder: "For example: MacBook Air M3, macOS 27.2"
+    validations: {required: true}
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Shown at the bottom of the launcher's first page.
+      placeholder: 0.0.21
+    validations: {required: true}
+  - type: textarea
+    id: steps
+    attributes:
+      label: What did you do, and what happened?
+      placeholder: "1. I started ...  2. I pressed ...  3. Then ..."
+    validations: {required: true}
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect to happen?
+  - type: dropdown
+    id: again
+    attributes:
+      label: How often does it happen?
+      options: [Every time, Sometimes, Only once so far, I have not tried it again]
+  - type: textarea
+    id: files
+    attributes:
+      label: Bug report
+      description: "Mac: Tools, Bug Report in the launcher. All other apps: Generate a bug report. Drag the file here. For online play, reports from both devices are the most helpful."
+  - type: checkboxes
+    id: sure
+    attributes:
+      label: Before you submit
+      options:
+        - label: I have checked the files. They contain nothing private and no game files.
+          required: true

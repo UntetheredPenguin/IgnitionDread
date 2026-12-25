@@ -1,0 +1,25 @@
+name: OrbitalsShare
+options:
+  bundleIdPrefix: com.orbitals
+  deploymentTarget:
+    iOS: "17.0"
+targets:
+  OrbitalsShare:
+    type: application
+    platform: iOS
+    sources:
+      - path: Sources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: local.orbitals.share
+        PRODUCT_NAME: OrbitalsShare
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        GENERATE_INFOPLIST_FILE: NO
+        INFOPLIST_FILE: Sources/Info.plist
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        CODE_SIGNING_ALLOWED: NO
+        CODE_SIGNING_REQUIRED: NO
+        CODE_SIGN_IDENTITY: ""
+        MARKETING_VERSION: "0.0.21"
+        CURRENT_PROJECT_VERSION: "1"

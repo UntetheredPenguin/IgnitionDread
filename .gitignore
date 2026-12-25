@@ -1,0 +1,17 @@
+# Planning notes kept out of the public repository
+OrbitalsANONYMOUSEOSPlan.md
+phase3prompt.txt
+phase4prompt.txt
+_private/
+# Build output, downloads, the user's game files
+work/
+/out/
+share/out/
+*.nup
+*.nsp
+*.xci
+*.keys
+.DS_Store
+*.xcodeproj/
+build/
+__pycache__/

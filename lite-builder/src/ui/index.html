@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IgnitionDread ExoLink Builder v0.0.21</title>
+<link rel="icon" href="/ui/icon.png">
+<style>
+  /* the look of our icons: black space, one blue and one red light; fonts: Barlow (SIL Open Font License, ui/fonts) */
+  @font-face { font-family: Barlow; src: url(/ui/fonts/Barlow-Regular.ttf); font-weight: 400; }
+  @font-face { font-family: Barlow; src: url(/ui/fonts/Barlow-SemiBold.ttf); font-weight: 600; }
+  @font-face { font-family: BarlowX; src: url(/ui/fonts/Barlow-ExtraBoldItalic.ttf); }
+  :root { --ink: #04060f; --page: #070b1c; --row: #111b3a; --line: #22305e; --blue: #2f86ff; --sky: #82bdff; --red: #ff3345; --white: #eef1ff; --dim: #a9b6da; --slant: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%); }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; color: var(--white); font: 16px/1.5 Barlow, "Segoe UI", sans-serif; background: radial-gradient(120% 90% at 62% 40%, #101b3f, var(--page) 58%, #020308) fixed; }
+  #sky { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; }
+  .banner-inner { max-width: 1040px; margin: 0 auto; padding: 24px 24px 14px; display: flex; justify-content: space-between; align-items: center; gap: 24px; flex-wrap: wrap; border-bottom: 1px solid; border-image: linear-gradient(90deg, var(--blue), #24335f 35%, #24335f 65%, var(--red)) 1; }
+  .brand { display: flex; align-items: center; gap: 16px; } .brand img { width: 58px; height: 58px; }
+  .brand h1 { margin: 0; font: 28px/1.1 BarlowX; text-transform: uppercase; } .badge { color: var(--dim); }
+  .chip-label { color: var(--dim); font-size: 14px; } .chip-val { font: 20px BarlowX; } .status-chips > div { border-left: 3px solid var(--blue); padding-left: 11px; }
+  main { max-width: 1040px; margin: 20px auto 48px; padding: 0 24px; display: grid; grid-template-columns: 1.5fr 0.9fr; gap: 26px; }
+  @media (max-width: 820px) { main { grid-template-columns: 1fr; } }
+  h2 { margin: 3px 0 6px; font: 21px/1.2 BarlowX; text-transform: uppercase; }
+  .step { display: flex; gap: 16px; margin-bottom: 12px; padding: 16px 18px; background: #111b3acc; border: 1px solid var(--line); } .step > div:last-child { flex: 1; min-width: 0; }
+  .num { flex: none; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; font: 18px BarlowX; background: var(--ink); border: 2px solid var(--blue); box-shadow: 0 0 12px #2f86ff66; } .step:nth-child(even) .num { border-color: var(--red); box-shadow: 0 0 12px #ff334566; }
+  aside { border-left: 4px solid var(--blue); padding-left: 20px; align-self: start; } aside h2:not(:first-child) { margin-top: 26px; } .note-box { color: #cbd5f3; } .note-box p { margin: 0 0 10px; }
+  label { display: block; font-weight: 600; margin: 12px 0 6px; } input[type="text"], select, textarea { width: 100%; padding: 10px 12px; background: var(--ink); color: var(--white); border: 1px solid #35498a; font: inherit; }
+  .row-actions { display: flex; gap: 10px; margin-top: 12px; flex-wrap: wrap; align-items: center; }
+  button { cursor: pointer; border: 0; padding: 9px 26px; font: 19px BarlowX; text-transform: uppercase; background: var(--red); color: #fff; clip-path: var(--slant); } button:hover:enabled { filter: brightness(1.1); }
+  button.secondary { background: #1b2c66; color: var(--sky); font-size: 17px; } button:disabled { opacity: 0.4; cursor: not-allowed; } :focus-visible { outline: 2px solid var(--sky); outline-offset: 2px; } button:focus-visible { outline: 0; box-shadow: inset 0 0 0 3px #fff; }
+  .msg { margin: 6px 0 0; color: var(--dim); } .msg.ok { color: #6fe3a5; } .msg.err { color: #ff9aa3; }
+  pre#log { margin: 14px 0 0; background: var(--ink); border: 1px solid var(--line); padding: 12px; font-size: 13px; max-height: 260px; overflow: auto; white-space: pre-wrap; color: #cfd8f3; }
+  .pick { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0; } .pick label { margin: 0; cursor: pointer; } .pick input { position: absolute; opacity: 0; } .pick span { display: block; padding: 7px 24px; font: 17px BarlowX; text-transform: uppercase; background: #1b2c66; color: var(--sky); clip-path: var(--slant); } .pick input:checked + span { background: var(--blue); color: #fff; } .pick input:focus-visible + span { box-shadow: inset 0 0 0 3px #fff; }
+  details { margin-top: 12px; } summary { cursor: pointer; font-weight: 600; color: var(--sky); } ol { padding-left: 20px; margin: 8px 0; } li { margin: 6px 0; } .file { word-break: break-all; }
+</style>
+</head>
+<body>
+<svg id="sky" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="rim" x1="0" y1=".7" x2="1" y2=".3"><stop offset="0" stop-color="#2380ff"/><stop offset=".48" stop-color="#eef0ff"/><stop offset="1" stop-color="#ff2438"/></linearGradient><filter id="glow" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="26"/></filter></defs><g fill="#cfe0ff"><circle cx="0" cy="921" r="1" opacity="0.35"/><circle cx="463" cy="211" r="1.4" opacity="0.55"/><circle cx="1167" cy="533" r="2" opacity="0.85"/><circle cx="527" cy="752" r="1" opacity="0.35"/><circle cx="1208" cy="543" r="1.4" opacity="0.55"/><circle cx="1095" cy="636" r="2" opacity="0.85"/><circle cx="1307" cy="242" r="1" opacity="0.35"/><circle cx="599" cy="708" r="1.4" opacity="0.55"/><circle cx="1117" cy="54" r="2" opacity="0.85"/><circle cx="1094" cy="468" r="1" opacity="0.35"/><circle cx="1476" cy="807" r="1.4" opacity="0.55"/><circle cx="197" cy="513" r="2" opacity="0.85"/><circle cx="1477" cy="689" r="1" opacity="0.35"/><circle cx="1030" cy="577" r="1.4" opacity="0.55"/><circle cx="1459" cy="908" r="2" opacity="0.85"/><circle cx="596" cy="335" r="1" opacity="0.35"/><circle cx="1339" cy="332" r="1.4" opacity="0.55"/><circle cx="244" cy="298" r="2" opacity="0.85"/><circle cx="686" cy="295" r="1" opacity="0.35"/><circle cx="1500" cy="557" r="1.4" opacity="0.55"/><circle cx="1167" cy="878" r="2" opacity="0.85"/><circle cx="94" cy="273" r="1" opacity="0.35"/><circle cx="897" cy="509" r="1.4" opacity="0.55"/><circle cx="674" cy="193" r="2" opacity="0.85"/><circle cx="1454" cy="55" r="1" opacity="0.35"/><circle cx="585" cy="344" r="1.4" opacity="0.55"/><circle cx="1063" cy="924" r="2" opacity="0.85"/><circle cx="824" cy="166" r="1" opacity="0.35"/><circle cx="649" cy="284" r="1.4" opacity="0.55"/><circle cx="583" cy="424" r="2" opacity="0.85"/><circle cx="532" cy="532" r="1" opacity="0.35"/><circle cx="982" cy="233" r="1.4" opacity="0.55"/><circle cx="1450" cy="458" r="2" opacity="0.85"/><circle cx="1381" cy="635" r="1" opacity="0.35"/><circle cx="1015" cy="516" r="1.4" opacity="0.55"/><circle cx="808" cy="689" r="2" opacity="0.85"/><circle cx="1503" cy="397" r="1" opacity="0.35"/><circle cx="1133" cy="251" r="1.4" opacity="0.55"/><circle cx="939" cy="351" r="2" opacity="0.85"/><circle cx="529" cy="391" r="1" opacity="0.35"/><circle cx="1272" cy="878" r="1.4" opacity="0.55"/><circle cx="178" cy="819" r="2" opacity="0.85"/><circle cx="124" cy="407" r="1" opacity="0.35"/><circle cx="246" cy="78" r="1.4" opacity="0.55"/><circle cx="1594" cy="220" r="2" opacity="0.85"/><circle cx="1012" cy="144" r="1" opacity="0.35"/><circle cx="731" cy="593" r="1.4" opacity="0.55"/><circle cx="220" cy="922" r="2" opacity="0.85"/><circle cx="1415" cy="891" r="1" opacity="0.35"/><circle cx="1416" cy="908" r="1.4" opacity="0.55"/><circle cx="1218" cy="275" r="2" opacity="0.85"/><circle cx="17" cy="248" r="1" opacity="0.35"/><circle cx="122" cy="2" r="1.4" opacity="0.55"/><circle cx="987" cy="231" r="2" opacity="0.85"/><circle cx="1186" cy="489" r="1" opacity="0.35"/><circle cx="1100" cy="238" r="1.4" opacity="0.55"/><circle cx="1411" cy="235" r="2" opacity="0.85"/><circle cx="598" cy="894" r="1" opacity="0.35"/><circle cx="189" cy="489" r="1.4" opacity="0.55"/><circle cx="5" cy="913" r="2" opacity="0.85"/><circle cx="1019" cy="922" r="1" opacity="0.35"/><circle cx="34" cy="900" r="1.4" opacity="0.55"/><circle cx="301" cy="969" r="2" opacity="0.85"/><circle cx="904" cy="679" r="1" opacity="0.35"/><circle cx="426" cy="223" r="1.4" opacity="0.55"/><circle cx="334" cy="564" r="2" opacity="0.85"/><circle cx="84" cy="769" r="1" opacity="0.35"/><circle cx="1121" cy="714" r="1.4" opacity="0.55"/><circle cx="797" cy="33" r="2" opacity="0.85"/><circle cx="176" cy="919" r="1" opacity="0.35"/></g><g opacity=".3"><circle cx="1470" cy="880" r="215" fill="none" stroke="url(#rim)" stroke-width="24" filter="url(#glow)"/><circle cx="1470" cy="880" r="215" fill="#04060f" stroke="url(#rim)" stroke-width="8"/></g></svg>
+<header class="banner">
+  <div class="banner-inner">
+    <div class="brand">
+      <img src="/ui/icon.png" alt="">
+      <div><h1>IgnitionDread ExoLink Builder</h1><div class="badge">v0.0.21 · Windows &amp; Linux / Steam Deck</div></div>
+    </div>
+    <div class="status-chips">
+            <div><div class="chip-label">Game File</div><div class="chip-val" id="nupChip">Not chosen yet</div></div>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section>
+    <div class="step"><div class="num">1</div><div>
+      <h2>Choose your game file</h2>
+      <p class="msg">Your own copy of Orbitals, a file ending in <b>.nup</b>. The file is only checked on this computer; nothing is copied or sent.</p>
+      <div class="row-actions"><button onclick="pick()">Choose file&hellip;</button></div>
+      <div id="found"></div>
+      <div class="msg" id="nupMsg"></div>
+      <details><summary>Enter the path instead</summary>
+        <input type="text" id="nupPath" aria-label="Path of the game file"><div class="row-actions"><button class="secondary" onclick="checkNup()">Use this file</button></div></details>
+    </div></div>
+
+    <div class="step"><div class="num">2</div><div>
+      <h2>Make the app</h2>
+      <div class="pick" role="radiogroup" aria-label="Which device do you want to use?">
+        <label><input type="radio" name="dev" value="android" checked onchange="device()"><span>Android</span></label>
+        <label><input type="radio" name="dev" value="ios" onchange="device()"><span>iPhone / iPad</span></label>
+        <label><input type="radio" name="dev" value="windows" onchange="device()"><span>Windows PC</span></label>
+        <label><input type="radio" name="dev" value="linux" onchange="device()"><span>Linux / Steam Deck</span></label></div>
+      <p class="msg" id="devNote"></p>
+      <div class="row-actions"><button id="buildBtn" onclick="startBuild()" disabled>Make the app</button></div>
+      <div class="msg" id="buildMsg"></div>
+      <details><summary>Advanced</summary>
+        <label for="target">What to build</label>
+        <select id="target">
+          <option value="">The app for the device selected above</option>
+          <option value="ios-bundle">iPhone / iPad: project for Xcode on a Mac</option>
+          <option value="android-source">Android app, compiled on this computer from source</option>
+        </select>
+        <p class="msg">Compiling from source requires Java 17, the Android SDK and the NDK. <span id="envNote"></span></p>
+        <label for="outDir">Destination folder (if left empty, a folder named "out" next to this program)</label>
+        <input type="text" id="outDir">
+        <pre id="log">Nothing has been built yet.</pre>
+      </details>
+    </div></div>
+
+    <div class="step"><div class="num">3</div><div>
+      <h2>Install it on your device</h2>
+      <ol id="stepsAndroid"><li>Copy <b>OrbitalsExoLink.apk</b> to the device, by USB cable or a cloud folder.</li>
+        <li>Open it there. When Android asks whether to allow apps from this source, allow it.</li>
+        <li>Start the game on the Mac with <b>Play with a phone or handheld</b> switched on. Open the app and tap the Mac's name.</li></ol>
+      <ol id="stepsWindows" hidden><li>Put <b>OrbitalsExoLink.exe</b> on the PC you want to play on. If Windows warns you about an unknown program, choose <b>More info, Run anyway</b>.</li>
+        <li>Start the game on the other device with <b>Play with a phone or handheld</b> switched on.</li><li>Start ExoLink and choose the game. If Windows asks, allow access to private networks.</li></ol>
+      <ol id="stepsLinux" hidden><li>Put <b>OrbitalsExoLink</b> on the computer you want to play on. It requires Chrome, Edge, Brave or Chromium. On a Steam Deck, install Google Chrome from Discover in Desktop Mode.</li>
+        <li>Right-click it, <b>Properties, Permissions</b>: allow it to run. On a Steam Deck, right-click it and choose <b>Add to Steam</b>.</li>
+        <li>Start the game on the other device with <b>Play with a phone or handheld</b> switched on. Start ExoLink and choose the game.</li></ol>
+      <ol id="stepsIos" hidden><li>Install <b>Sideloadly</b> from <b>sideloadly.io</b> on a Windows PC or a Mac. On Windows, it also requires iTunes and iCloud from Apple's website rather than the Microsoft Store.</li>
+        <li>Connect the iPhone with a cable, unlock it and tap <b>Trust</b>. Drag <b>OrbitalsExoLink.ipa</b> into Sideloadly, enter your Apple ID and press <b>Start</b>.</li>
+        <li>On the iPhone: <b>Settings, Privacy &amp; Security, Developer Mode</b>: on. It restarts once.</li>
+        <li>Then <b>Settings, General, VPN &amp; Device Management</b>: tap your Apple ID, then <b>Trust</b>.</li>
+        <li>Start the game on the other device with <b>Play with a phone or handheld</b> switched on. Open the app, allow <b>Local Network</b>, tap the game's name.</li>
+        <li>With a free Apple ID, the app works for 7 days. After that, repeat step 2.</li></ol>
+      <div class="row-actions"><button class="secondary" id="openBtn" onclick="post('/api/open')" disabled>Show the file</button></div>
+    </div></div>
+  </section>
+
+  <aside>
+    <h2>What is this?</h2>
+    <div class="note-box">
+      <p>The <b>ExoLink app</b> turns a phone, handheld or computer into a second screen and controller for a game running on another device in your home.</p>
+      <p>It contains no part of the game, which is why it is so small and why the game must be running on the other device.</p>
+      <p>This program cannot build the full game. For that, you need a Mac, or the full Android app on a powerful handheld.</p>
+      <p>The Android app is signed with a key that is created on this computer and never leaves it. Use the same computer for updates, or remove the old app from the device first.</p>
+    </div>
+    <h2>Something went wrong?</h2>
+    <p class="msg">This creates a text with the most recent messages from this program. Your name, folders and addresses are removed. Please read it, then paste it into an Issue on the project page. Nothing is sent automatically.</p>
+    <p><button class="secondary" id="reportBtn" onclick="makeReport()">Generate a bug report</button> <button class="secondary" id="copyBtn" onclick="copyReport()" hidden>Copy</button> <span id="reportMsg"></span></p>
+    <textarea id="reportText" rows="10" style="width:100%" hidden aria-label="Bug report"></textarea>
+  </aside>
+</main>
+
+<script>
+let nupValid = false, pollTimer = null;
+const $ = id => document.getElementById(id);
+const post = (u, o) => fetch(u, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(o || {})});
+function say(id, cls, text) { $(id).className = 'msg ' + cls; $(id).textContent = text; }
+
+const dev = () => document.querySelector('input[name=dev]:checked').value;
+function device() {
+  const d = dev(), ios = d === 'ios'; for (const [k, v] of [['android', 'stepsAndroid'], ['ios', 'stepsIos'], ['windows', 'stepsWindows'], ['linux', 'stepsLinux']]) $(v).hidden = k !== d; $('target').value = ''; $('openBtn').disabled = true; say('buildMsg', '', '');
+  $('devNote').textContent = 'Your game file is required to build the app.' + (ios ? ' You sign it with your own Apple ID in step 3.' : ' It takes a few seconds and needs nothing else installed.');
+}
+async function init() {
+  device();
+  const env = (await (await fetch('/api/info')).json()).env;
+  $('envNote').textContent = env.can_android ? 'Everything required was found on this computer.' : env.prereq_note;
+  const files = (await (await fetch('/api/find')).json()).files || [];
+  if (files.length && !nupValid) {
+    const box = $('found'); box.className = 'msg'; box.textContent = 'Found on this computer:';
+    for (const f of files.slice(0, 3)) {
+      const d = document.createElement('div'), b = document.createElement('button'), t = document.createElement('span');
+      d.className = 'row-actions'; b.className = 'secondary'; b.textContent = 'Use this'; b.onclick = () => { $('nupPath').value = f; checkNup(); };
+      t.className = 'file'; t.textContent = f.split(/[\\/]/).pop(); d.append(b, t); box.append(d);
+    }
+  }
+}
+async function pick() {
+  say('nupMsg', '', 'A file selection window has opened. It may be behind this one.');
+  const r = await post('/api/pick'), d = await r.json();
+  if (!r.ok) return say('nupMsg', 'err', d.error);
+  if (!d.path) return say('nupMsg', '', 'No file selected.');
+  $('nupPath').value = d.path; checkNup();
+}
+async function checkNup() {
+  nupValid = false; $('buildBtn').disabled = true; say('nupMsg', '', 'Checking the file...');
+  const r = await post('/api/validate-nup', {path: $('nupPath').value.trim().replace(/^"|"$/g, '')}), d = await r.json();
+  if (!r.ok) { $('nupChip').textContent = 'Not usable'; return say('nupMsg', 'err', 'This file cannot be used: ' + (d.error || 'unknown reason')); }
+  nupValid = true; $('buildBtn').disabled = false; $('nupChip').textContent = 'OK';
+  say('nupMsg', 'ok', 'This is a valid Orbitals game file. Please continue with step 2.');
+}
+async function startBuild() {
+  if (!nupValid) return;
+  $('buildBtn').disabled = true; say('buildMsg', '', 'Working...');
+  const r = await post('/api/build', {nup: $('nupPath').value.trim().replace(/^"|"$/g, ''), target: $('target').value || dev(), out: $('outDir').value.trim()});
+  if (!r.ok) { $('buildBtn').disabled = false; let t = await r.text(); try { t = JSON.parse(t).error; } catch (e) { } return say('buildMsg', 'err', t); }
+  clearInterval(pollTimer); pollTimer = setInterval(pollStatus, 500);
+}
+async function makeReport() {
+  $('reportText').value = (await (await fetch('/api/report')).json()).text; $('reportText').hidden = $('copyBtn').hidden = false; $('reportMsg').textContent = '';
+}
+async function copyReport() {
+  try { await navigator.clipboard.writeText($('reportText').value); } catch (e) { $('reportText').select(); document.execCommand('copy'); }
+  $('reportMsg').textContent = 'Copied.';
+}
+async function pollStatus() {
+  const st = await (await fetch('/api/status')).json();
+  $('log').textContent = (st.logs || []).join('\n'); $('log').scrollTop = 1e6;
+  if (st.running || !st.done) return;
+  clearInterval(pollTimer); $('buildBtn').disabled = false;
+  if (st.error) return say('buildMsg', 'err', st.error);
+  $('openBtn').disabled = false; say('buildMsg', 'ok', 'Done: ' + st.output);
+}
+init();
+</script>
+</body>
+</html>

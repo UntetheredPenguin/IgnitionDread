@@ -1,0 +1,149 @@
+# Orbitals online multiplayer: wire protocol, version 1 (draft 2026-11-30)
+
+For anyone building a compatible client (for example another port of the game). Two apps that follow this document can find each other, connect, play
+online, and stream video and sound to each other. Reference code: `dm/host/ldn_link.c` (link), `dm/host/ldn_rendezvous.c` (meeting point),
+`dm/host/hle_ldnnet.c` (the game's virtual local-wireless network), `dm/host/hle_sharelink.c` (video over the link) and `share/PROTOCOL.md` (the share stream).
+Cryptography: Monocypher 4 (X25519, Elligator 2, BLAKE2b, XChaCha20-Poly1305) and SHA-256. All integers are little-endian unless stated otherwise.
+
+Compatibility rule: a change that an older app cannot follow bumps the version strings in this document ("orbitals-link-1", "ORH1", "orbitals-quick-1", ...),
+so old and new apps never meet instead of meeting and failing.
+
+## 1. Sessions
+
+| Session | Apps | What crosses the link |
+|---|---|---|
+| Online play | both run the game | the game's local-wireless traffic (section 4); optionally each player's own view as video (section 5, "Video in online play") |
+| Online GameShare | a host runs the game; the other runs a viewer (no game files) | the share stream (section 5): video of both players' views, sound, the viewer's pad |
+
+## 2. Finding the other app (meeting point)
+
+The BitTorrent mainline DHT (BEP 5), on the link's own UDP socket. Each app announces itself (`announce_peer` with `implied_port` = 1, so the DHT stores the
+NAT's mapping of the link socket) and asks for the others (`get_peers`) under a 20-byte key; every address returned is sent HELLOs (section 3), which also
+opens both NATs (hole punching). DHT packets are told apart from link packets by their first byte, `d` (a bencoded dictionary). Bootstrap: the public routers
+(router.bittorrent.com:6881, dht.transmissionbt.com:6881, router.utorrent.com:6881, dht.libtorrent.org:25401). The DHT learns an app's address and port, a
+random node ID (new each run) and the key; no name and no version string.
+
+Searching: start a round 3 s after start-up, then 5 s after each IPv4 round finishes, or 30 s after it started. A round still running is not restarted before
+120 s (restarting resets the DHT library's per-node retry counts, so with dead nodes a round would never finish and never announce).
+
+| Mode | Key (BLAKE2b, 20-byte output, of the UTF-8 string) | Notes |
+|---|---|---|
+| Room code | `orbitals-room-1\|<locator>` | code = four words `w1-w2-w3-w4` (each consonant-vowel-consonant-vowel); locator = `w1-w2` lowercase; `w3-w4` never leaves the app |
+| Friend | `orbitals-friend-1\|<fp1 hex>\|<fp2 hex>\|<UTC day>` | fp = friend fingerprint (section 3.2), 10 bytes as 20 hex digits, the two sorted bytewise; UTC day = floor(unix time / 86400); keys for today and yesterday |
+| Quick Match | `orbitals-quick-1\|<tag>\|<quarter>` | quarter = floor(unix time / 900); keys for this quarter and the last; one pair per tag (below) |
+
+Quick Match tags: an app announces and searches every tag it offers; two apps meet when they share one. Online play uses `play|...`, online GameShare
+`gameshare|...`, so the two never meet.
+- A game-running app: `<kind>|any` plus `<kind>|<chapter id>` for every chapter its save has reached, or only `<kind>|<chapter id>` when its player picked one.
+- A viewer (no save): `gameshare|<chapter id>` for the chapter picked, or `gameshare|any`.
+- Chapter ids (the game's own chapter names; the order below is provisional): SettlementInterior, FirstArrival, MusicHulk, ColourHulk, GravityHulk, PumpHulk,
+  CargoShip, ShipGraveyard, FactoryTrench, SecretGardens, TogenBossFight. How far a save has reached: its ProfileSave's `HighestCheckpointName`.
+- Who hosts in Quick Match online play: the app whose HELLO key (Y, section 3) is bytewise lower.
+
+## 3. The link
+
+One UDP socket (IPv6, IPv4 mapped). Packets:
+
+| First bytes | Packet |
+|---|---|
+| `ORH1` | room-code HELLO: `ORH1` \| Y (32) \| tag (8 random bytes, new each run) = 44 bytes |
+| `ORF1` | friend HELLO: `ORF1` \| E (32) \| S (32) \| tag (8) = 76 bytes |
+| `0xD1` | DATA: `D1` \| counter (u64) \| MAC (16) \| ciphertext |
+| `d` | DHT (section 2) |
+
+HELLOs repeat every 250 ms until the first authenticated DATA arrives. At most 30 distinct HELLOs are tried per run, and at most one new one a second.
+Inbound packets beyond 20 000 a second are dropped before any work. The link is lost after 15 s without an authenticated packet. An authenticated packet
+from a new address moves the link there (a NAT rebinding).
+
+### 3.1 Room code (and Quick Match, whose "code" is the public string `quick`): CPace
+- sid = BLAKE2b-256(`orbitals-link-1`)
+- code' = the code lowercased with spaces and dashes removed
+- G = Elligator2-map(BLAKE2b-256(`orbitals-cpace-1` \| sid \| code'))
+- y = 32 random bytes; Y = X25519(y, G); send Y in the HELLO
+- K = X25519(y, Y'), where Y' is the other app's Y; reject an all-zero K
+- lo = (Y < Y' bytewise); transcript = sid \| min(Y, Y') \| max(Y, Y')
+- okm = BLAKE2b-512 keyed with K over the transcript; the app with lo sends with okm[0..32] and receives with okm[32..64]; the other app the reverse
+
+### 3.2 Friend
+- Each app has a permanent X25519 key pair (s, S). Fingerprint fp = SHA-256(`orbitals-friend-1` \| S)[0..10].
+- Friend code: fp's 80 bits in 16 Crockford base32 characters (`0123456789ABCDEFGHJKMNPQRSTVWXYZ`), most significant bit first, as `XXXX-XXXX-XXXX-XXXX`.
+  When reading one, ignore dashes and spaces, read I and L as 1 and O as 0.
+- HELLO carries an ephemeral E = X25519 public key of e, and S. Accept it only when fp(S) is the friend's.
+- lo = (S < S' bytewise). dh = [X25519(e, E'), X25519(s, S'), X25519(e_lo, S_hi), X25519(s_lo, E_hi)]; reject if any is all zero.
+- K = BLAKE2b-256(dh[0] \| dh[1] \| dh[2] \| dh[3])
+- transcript = `orbitals-friend-kx-1` \| S_lo \| E_lo \| S_hi \| E_hi
+- okm = BLAKE2b-512 keyed with K over the transcript; directions as in 3.1 (lo = the app with the lower S)
+
+### 3.3 DATA
+- XChaCha20-Poly1305: key = this direction's key; nonce = counter (u64) followed by 16 zero bytes; associated data = the single byte `D1`.
+- The counter starts at 1 after keys are derived and increases by one per packet. The receiver keeps a 64-packet replay window.
+- The plaintext is one message, at most 2048 bytes:
+  - `K` (1 byte): keepalive, sent every second
+  - first byte an ASCII capital letter: the game's virtual network (section 4)
+  - first byte `0xD5`: video and sound (section 5)
+
+## 4. The game's virtual local-wireless network (online play)
+
+The game believes it is in local-wireless (ldn) play: an access point (the host) at 169.254.1.1 and a station at 169.254.1.2, mask 255.255.0.0.
+Messages: one type letter, then the body. Layouts of NetworkInfo (0x480 bytes) and NodeInfo follow Switchbrew's "LDN services".
+
+| Type | Body | Sent by / when |
+|---|---|---|
+| `A` | NetworkInfo (0x480) | access point, every 500 ms (advertisement) |
+| `J` | 0x24 bytes: the station's user name (0x20, zero-padded) and 4 bytes | station, to join |
+| `W` | u32 the station's address (169.254.1.2) \| NetworkInfo (0x480) | access point, welcome |
+| `D` | u32 source address, u16 source port, u32 destination address, u16 destination port, payload (at most 1900 bytes) | either: one UDP datagram of the game |
+| `I` | the game's invitation data (at most 1800 bytes) | either |
+| `B` | (empty) | either: leaving |
+
+Every message is checked for its exact size and for the state it may arrive in; `D` must come from the other node's address and go to ours or to broadcast.
+
+## 5. Video and sound over the link (`0xD5` messages)
+
+The stream is the share protocol of `share/PROTOCOL.md` (messages: u8 type, payload). Over the link it is cut into packets; byte 1 = kind, byte 2 = the role
+the packet is for (0 = the receiver of the picture, 1 = its sender), byte 3 = flags.
+
+| Kind | Layout | Use |
+|---|---|---|
+| `V` | `D5 'V' 0 flags` \| u32 seq \| u32 frame id \| u16 index \| u16 count \| u64 0 \| up to 1100 bytes of the VIDEO payload | one video frame in `count` pieces; flags bit 0 key frame, bit 1 stream 1 |
+| `C` | `D5 'C' to 0` \| u8 type \| payload | one share message in one packet (control, sound) |
+| `N` | `D5 'N' 1 0` \| u16 n \| u16 0 \| u32 seq[n] | receiver: missing pieces, asked again at once, up to 3 times 40 ms apart |
+| `K` | `D5 'K' 1 0` | receiver: a key frame please (after skipping a frame not complete 150 ms after a newer one began) |
+| `R` | `D5 'R' 1 0` \| u32 pieces received \| u32 pieces re-asked \| u32 pieces lost \| u32 frames skipped | receiver, every 250 ms (counts since the last report) |
+
+Sender: paced (20 Mbit/s ceiling), the last 4096 pieces kept for re-sending. Rate: every second, more than 8 % re-asked, any loss or a skipped frame → the video
+bit rate drops 30 % (floor 800 kbit/s); three calm seconds → up 15 % (ceiling: the start rate, 3000 kbit/s per stream). The sender's encoder follows through
+SETTINGS `{"kbps":N}`.
+
+Rumble: RUMBLE (type 0x08, u8 strength 0..255, the client player's motors) goes as a `C` packet like other control messages.
+
+The first message after the link is up, once a second for 10 s: 0xC1 "v1 full=<0|1> share=<0|1> eff=<0|1> ch=<chapter|any> reached=<n> step=<n> cp=<checkpoint>" (each app's
+choices). The game's virtual network starts only when both apps' choices allow the pair (or after 3 s without a choices message: an older app). Quick Match pairs
+that are not allowed drop the link; room and friend codes keep it and show a note. `step` (since 24 Dec 2026) = game steps a second; one app above 45 and one at 45 or below never start the
+game's network, however they met; a missing `step` (older app) is accepted. A view is sent only to an app in efficiency mode (eff=1) or a lite app (full=0).
+
+### 5.1 Staying together: loading, skipping, pausing
+An app that does not know these messages ignores them; skips are then not in step and a pause ends the session.
+
+| First byte | Text after it | Sent | Rule |
+|---|---|---|---|
+| `0xC2` | `v1 play=<0\|1> b=<0\|1>` | every 100 ms and on a change | `play` = this game has laid out the two players' views and shows no movie. In today's apps it turns 1 several seconds BEFORE a loading screen ends, so it does not mean that the player has control, `b` = its player holds B. Holding B to skip reaches the game only while the partner holds it too, or has been in play for more than 10 s. A message older than 5 s does not count. A press under 0.35 s is "back" in a menu and always passes |
+| `0xC3` | `v1 id=<n> paused=<0\|1> hold=<s>` | when the app goes to the background and when it returns | the partner stops its own game's clock and offers "Stop waiting"; it waits `hold` seconds at most (120) |
+| `0xC3` | `v1 id=<n> ended=1` | by the waiting side | it has stopped waiting: the session is over |
+
+**Frame rate.** Both games must advance at the same nominal rate. 30 against 60 steps a second puts puzzles out of step from the start of a level. Online play uses 30 on both sides; a device that
+only reaches 20-24 stayed in step with one at 30 in our tests.
+
+Control messages are not re-sent: a receiver repeats VIEW (and its other settings) every second.
+
+Sound:
+- Online play: none (each app plays its own game's sound).
+- Online GameShare: AUDIO_OPUS (type 0x07): u64 pts in µs, then one Opus packet of 10 ms (480 frames), 48 kHz stereo, 256 kbit/s, pre-skip 312. Raw AUDIO
+  (0x03, 1920 bytes of PCM) is local-network only: it does not fit one internet packet.
+
+Video in online play (both run the game): each app sends its own player's view as stream 0 and shows the other's (DM_SHARE_LINK, on by default in online
+play). The other player's view is captured without the screen HUD's objective text; in-world prompts and markers stay.
+
+## 6. Version history
+- v1 (2026-11-30): this document.
+- 2026-12-24: 0xC2, 0xC3 and the frame rate rule described (already sent by the reference apps; no change on the wire).

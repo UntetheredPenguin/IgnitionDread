@@ -1,0 +1,2 @@
+# The patches and scripts must keep their exact bytes: no line-end conversion on any system
+* -text

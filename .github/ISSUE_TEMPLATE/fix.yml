@@ -1,0 +1,52 @@
+name: Share a fix or an improvement
+description: You have improved your own copy, alone or with an AI agent
+labels: [fix offered]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you. Please read CONTRIBUTING.md first. Never attach game files or apps you built, and check every file for names, addresses and codes.
+        The owner reads and tests every change before it goes into a release. This may take some time, and not every change can be included.
+  - type: dropdown
+    id: part
+    attributes:
+      label: Which part?
+      multiple: true
+      options: [Mac, iPhone or iPad, "Android: the full game", Orbitals ExoLink, Builders, Online play or streaming, Guides]
+    validations: {required: true}
+  - type: textarea
+    id: problem
+    attributes:
+      label: What was wrong, and what was the cause?
+    validations: {required: true}
+  - type: textarea
+    id: change
+    attributes:
+      label: What did you change?
+      description: Attach a ZIP with the patch file, or provide the address of your fork.
+    validations: {required: true}
+  - type: textarea
+    id: proof
+    attributes:
+      label: How do you know that it works?
+      description: Your device, the place in the game, and measurements from before and after.
+    validations: {required: true}
+  - type: textarea
+    id: untested
+    attributes:
+      label: What have you not tested?
+    validations: {required: true}
+  - type: input
+    id: version
+    attributes:
+      label: Which version did you start from?
+      placeholder: 0.0.21
+    validations: {required: true}
+  - type: checkboxes
+    id: ok
+    attributes:
+      label: Before you submit
+      options:
+        - {label: "I may share this change, and it may be published under the licence of its part.", required: true}
+        - {label: "No game files, built apps, names, addresses or codes are attached.", required: true}
+        - {label: "I have run it myself.", required: true}
