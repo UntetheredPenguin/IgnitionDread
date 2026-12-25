@@ -1,6 +1,6 @@
 # IgnitionDread: A reimagined way to play Orbitals on a Mac, iPhone, Android, and more!
 
-**IgnitionDread, version 0.0.21.** Orbitals is a co-operative game for two players. IgnitionDread turns **your own copy** of it into apps that let you play on one screen, on two devices in your home, or online.
+**IgnitionDread, version 0.0.22.** Orbitals is a co-operative game for two players. IgnitionDread turns **your own copy** of it into apps that let you play on one screen, on two devices in your home, or online.
 
 <h6>You need your own copy of the game. This project contains no game files, keys or console software. You supply a <code>.nup</code> file made from your own legally dumped copy of the game (Standard or Deluxe edition with update 1.0.5; the title screen shows 1.1.2). The project is not affiliated with or endorsed by the makers of the game or Nintendo.</h6>
 
@@ -11,6 +11,12 @@
 <h6>Consider supporting the project by contributing bug reports wherever you encounter issues. Additionally, if you work on the code yourself or with an AI agent, consider sharing your patch info. Details are provided in <a href="CONTRIBUTING.md">CONTRIBUTING.md</a>.</h6>
 
 <h6>Please be patient and understanding with regard to updates and bugs. This project has been largely vibe-coded by myself using Claude AI over the course of several weeks in my spare time. I am a novice developer testing alone.</h6>
+
+**A handheld with two screens.** Here an AYN Thor runs [Orbitals ExoLink](#exolink-phones-handhelds-and-computers) as the second device while the game itself runs on a Mac: your view is on the upper screen and the other player's on the lower one. Both pictures were taken during play; the device around them is an illustration.
+
+<p align="center"><img alt="Orbitals ExoLink on a handheld with two screens" src="docs/screens/exolink_dual.jpg" width="640"></p>
+
+*The pictures from the Mac show the game at its highest settings; faster settings, and the iPhone, look softer. All artwork belongs to its respective owners.*
 
 <table>
 <tr>
@@ -30,12 +36,6 @@
 <td width="50%" valign="top" align="center"><img src="docs/screens/exolink.jpg" alt="Orbitals ExoLink finds the games in your home" width="100%"><br><b>Orbitals ExoLink</b> finds the games in your home</td>
 </tr>
 </table>
-
-**A handheld with two screens.** Here an AYN Thor runs [Orbitals ExoLink](#exolink-phones-handhelds-and-computers) as the second device while the game itself runs on a Mac: your view is on the upper screen and the other player's on the lower one. Both pictures were taken during play; the device around them is an illustration.
-
-<p align="center"><img alt="Orbitals ExoLink on a handheld with two screens" src="docs/screens/exolink_dual.jpg" width="640"></p>
-
-*The pictures from the Mac show the game at its highest settings; faster settings, and the iPhone, look softer. All artwork belongs to its respective owners.*
 
 ## Which version do I need?
 
