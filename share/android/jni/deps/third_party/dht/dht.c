@@ -210,7 +210,7 @@ struct peer {
 
 /* The retransmit timeout when performing searches. */
 #ifndef DHT_SEARCH_RETRANSMIT
-#define DHT_SEARCH_RETRANSMIT 10
+#define DHT_SEARCH_RETRANSMIT 2   /* (local change; upstream: 10) an address that does not answer held a search, and the announcement after it, for 30 s and more */
 #endif
 
 struct storage {

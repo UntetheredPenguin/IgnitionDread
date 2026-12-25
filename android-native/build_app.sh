@@ -23,7 +23,7 @@ if ! python3 -c 'import fontTools' 2>/dev/null; then
 fi
 echo "== the app"
 cd $S/android/app
-./gradlew --no-daemon assembleRelease -PnxGames=040032B023CA4000 -PnxPackStage=$W/packer/stage -PnxOrbitals=true -PnxInternetPlay=true -PnxVersion=0.0.21 -PnxLsfg=false
+./gradlew --no-daemon assembleRelease -PnxGames=040032B023CA4000 -PnxPackStage=$W/packer/stage -PnxOrbitals=true -PnxInternetPlay=true -PnxVersion=0.0.22 -PnxVersionCode=22 -PnxLsfg=false
 cp build/outputs/apk/release/*.apk $W/Orbitals-Android.apk
 unzip -l $W/Orbitals-Android.apk | grep -q fonts/nintendo_ext.ttf || { echo "The button icons are missing from the app"; exit 1; }
 echo "Finished: $W/Orbitals-Android.apk"

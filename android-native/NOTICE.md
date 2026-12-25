@@ -47,7 +47,7 @@ It is a fan project and contains no part of the game. It is not made, endorsed o
 
 ## Graphics driver, fonts and libraries
 
-- [Mesa](https://gitlab.freedesktop.org/mesa/mesa) Turnip 27.0.0-20261222-r4: MIT, with the C++ library under Apache-2.0 with LLVM exceptions. It is the unchanged file from [The412Banner/Banners-Turnip](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261222-r4), SHA-256 `5422bb5499c5300ff811495b7ea862d08a84093ccb9cdb28efba99ef857b1138`. The app shows its licences under *About > Graphics driver licences*.
+- [Mesa](https://gitlab.freedesktop.org/mesa/mesa) Turnip 27.0.0-20261107-r3: MIT, with the C++ library under Apache-2.0 with LLVM exceptions. It is the unchanged file from [The412Banner/Banners-Turnip](https://github.com/The412Banner/Banners-Turnip/releases/tag/v27.0.0-20261107-r3), SHA-256 `da624c061497021548d84e0c2fc7a0bea340fc8c1bb2386c33701db6fc03c77c`. The app shows its licences under *About > Graphics driver licences*.
 - Other drivers are not included. If you choose one, the app downloads it from its author's page on GitHub: [Swap2 Turnip](https://github.com/mamcjr/Swap2-Turnip), [Mesa Turnip](https://github.com/The412Banner/Banners-Turnip) or [Mr. Purple Turnip](https://github.com/MrPurple666/purple-turnip). Each keeps its own licence.
 - [Barlow](https://github.com/jpt/barlow), [Unbounded](https://github.com/googlefonts/unbounded) and [Noto Sans](https://github.com/notofonts): SIL Open Font License 1.1. The button symbols in the game's text are this project's drawings with letters from Noto Sans.
 - Kotlin standard library by JetBrains: Apache-2.0.

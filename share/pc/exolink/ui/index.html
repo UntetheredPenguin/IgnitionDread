@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Orbitals ExoLink</title><link rel="icon" href="/ui/icon.png">
 <style>
+  .still { cursor: default; } .row.side { width: auto; margin: 0; flex: none; } h3 { margin: 14px 0 8px; font: 600 17px Barlow; } #mine { color: var(--white); user-select: all; } #mineCopy { background: none; border: 1px solid #35498a; color: var(--sky); font: 14px Barlow; padding: 2px 10px; cursor: pointer; } #mineCopy:focus-visible { outline: 2px solid var(--blue); }
+  select:focus-visible { outline: 2px solid var(--blue); } select { flex: 1; min-width: 0; background: var(--ink); border: 1px solid #35498a; color: var(--white); font: 16px Barlow; padding: 7px 8px; } .friend { display: flex; gap: 7px; } .friend .row:first-child { flex: 1; } .friend .row:last-child { width: auto; flex: none; }
   @font-face { font-family: Barlow; src: url(/ui/fonts/Barlow-Regular.ttf); font-weight: 400; } @font-face { font-family: Barlow; src: url(/ui/fonts/Barlow-SemiBold.ttf); font-weight: 600; } @font-face { font-family: BarlowX; src: url(/ui/fonts/Barlow-ExtraBoldItalic.ttf); }
   :root { --ink: #04060f; --page: #070b1c; --row: #111b3a; --sel: #1b2c66; --blue: #2f86ff; --sky: #82bdff; --red: #ff3345; --white: #eef1ff; --dim: #a9b6da; --slant: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%); }
   * { box-sizing: border-box; } html, body { height: 100%; } body { margin: 0; color: var(--white); font: 16px/1.45 Barlow, "Segoe UI", sans-serif; background: radial-gradient(120% 90% at 62% 40%, #101b3f, var(--page) 58%, #020308) fixed; overflow: hidden; } [hidden] { display: none !important; }
@@ -19,33 +21,40 @@
 </style></head><body>
 <svg id="sky" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="rim" x1="0" y1=".7" x2="1" y2=".3"><stop offset="0" stop-color="#2380ff"/><stop offset=".48" stop-color="#eef0ff"/><stop offset="1" stop-color="#ff2438"/></linearGradient><filter id="glow" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="26"/></filter></defs><g fill="#cfe0ff"><circle cx="0" cy="921" r="1" opacity="0.35"/><circle cx="463" cy="211" r="1.4" opacity="0.55"/><circle cx="1167" cy="533" r="2" opacity="0.85"/><circle cx="527" cy="752" r="1" opacity="0.35"/><circle cx="1208" cy="543" r="1.4" opacity="0.55"/><circle cx="1095" cy="636" r="2" opacity="0.85"/><circle cx="1307" cy="242" r="1" opacity="0.35"/><circle cx="599" cy="708" r="1.4" opacity="0.55"/><circle cx="1117" cy="54" r="2" opacity="0.85"/><circle cx="1094" cy="468" r="1" opacity="0.35"/><circle cx="1476" cy="807" r="1.4" opacity="0.55"/><circle cx="197" cy="513" r="2" opacity="0.85"/><circle cx="1477" cy="689" r="1" opacity="0.35"/><circle cx="1030" cy="577" r="1.4" opacity="0.55"/><circle cx="1459" cy="908" r="2" opacity="0.85"/><circle cx="596" cy="335" r="1" opacity="0.35"/><circle cx="1339" cy="332" r="1.4" opacity="0.55"/><circle cx="244" cy="298" r="2" opacity="0.85"/><circle cx="686" cy="295" r="1" opacity="0.35"/><circle cx="1500" cy="557" r="1.4" opacity="0.55"/><circle cx="1167" cy="878" r="2" opacity="0.85"/><circle cx="94" cy="273" r="1" opacity="0.35"/><circle cx="897" cy="509" r="1.4" opacity="0.55"/><circle cx="674" cy="193" r="2" opacity="0.85"/><circle cx="1454" cy="55" r="1" opacity="0.35"/><circle cx="585" cy="344" r="1.4" opacity="0.55"/><circle cx="1063" cy="924" r="2" opacity="0.85"/><circle cx="824" cy="166" r="1" opacity="0.35"/><circle cx="649" cy="284" r="1.4" opacity="0.55"/><circle cx="583" cy="424" r="2" opacity="0.85"/><circle cx="532" cy="532" r="1" opacity="0.35"/><circle cx="982" cy="233" r="1.4" opacity="0.55"/><circle cx="1450" cy="458" r="2" opacity="0.85"/><circle cx="1381" cy="635" r="1" opacity="0.35"/><circle cx="1015" cy="516" r="1.4" opacity="0.55"/><circle cx="808" cy="689" r="2" opacity="0.85"/><circle cx="1503" cy="397" r="1" opacity="0.35"/><circle cx="1133" cy="251" r="1.4" opacity="0.55"/><circle cx="939" cy="351" r="2" opacity="0.85"/><circle cx="529" cy="391" r="1" opacity="0.35"/><circle cx="1272" cy="878" r="1.4" opacity="0.55"/><circle cx="178" cy="819" r="2" opacity="0.85"/><circle cx="124" cy="407" r="1" opacity="0.35"/><circle cx="246" cy="78" r="1.4" opacity="0.55"/><circle cx="1594" cy="220" r="2" opacity="0.85"/><circle cx="1012" cy="144" r="1" opacity="0.35"/><circle cx="731" cy="593" r="1.4" opacity="0.55"/><circle cx="220" cy="922" r="2" opacity="0.85"/><circle cx="1415" cy="891" r="1" opacity="0.35"/><circle cx="1416" cy="908" r="1.4" opacity="0.55"/><circle cx="1218" cy="275" r="2" opacity="0.85"/><circle cx="17" cy="248" r="1" opacity="0.35"/><circle cx="122" cy="2" r="1.4" opacity="0.55"/><circle cx="987" cy="231" r="2" opacity="0.85"/><circle cx="1186" cy="489" r="1" opacity="0.35"/><circle cx="1100" cy="238" r="1.4" opacity="0.55"/><circle cx="1411" cy="235" r="2" opacity="0.85"/><circle cx="598" cy="894" r="1" opacity="0.35"/><circle cx="189" cy="489" r="1.4" opacity="0.55"/><circle cx="5" cy="913" r="2" opacity="0.85"/><circle cx="1019" cy="922" r="1" opacity="0.35"/><circle cx="34" cy="900" r="1.4" opacity="0.55"/><circle cx="301" cy="969" r="2" opacity="0.85"/><circle cx="904" cy="679" r="1" opacity="0.35"/><circle cx="426" cy="223" r="1.4" opacity="0.55"/><circle cx="334" cy="564" r="2" opacity="0.85"/><circle cx="84" cy="769" r="1" opacity="0.35"/><circle cx="1121" cy="714" r="1.4" opacity="0.55"/><circle cx="797" cy="33" r="2" opacity="0.85"/><circle cx="176" cy="919" r="1" opacity="0.35"/></g><g opacity=".3"><circle cx="1470" cy="880" r="215" fill="none" stroke="url(#rim)" stroke-width="24" filter="url(#glow)"/><circle cx="1470" cy="880" r="215" fill="#04060f" stroke="url(#rim)" stroke-width="8"/></g></svg>
 <div id="home">
-  <header><img src="/ui/icon.png" alt=""><div><h1>Orbitals ExoLink</h1><p>A lightweight satellite app for joining a game running in your home.</p></div></header>
+  <header><img src="/ui/icon.png" alt=""><div><h1>Orbitals ExoLink</h1><p>A lightweight satellite app for joining a game in your home or over the internet.</p></div></header>
   <main>
     <section><h2>Games in your home</h2><div id="list"></div><p class="hint" id="found">Looking&hellip;</p>
       <div id="how" hidden><h2 id="howName"></h2>
         <button class="row main" id="p2"><span>Play as player 2<small>For two people: this screen shows your own view</small></span></button>
         <button class="row" id="p1"><span>Use as my own controller<small>You are player 1. At first, this screen shows the other player's view</small></span></button></div>
       <h2>By address</h2><div class="row" style="cursor:default"><input type="text" id="addr" placeholder="192.168.x.x" aria-label="Address of the other device"><button class="row" id="go" style="width:auto;margin:0;flex:none">Connect</button></div>
+      <h2>Over the internet</h2><p class="hint">The other player shares their game with you. In their launcher, under Play Online, they switch on "The other player has no game".</p>
+      <div class="row still"><input type="text" id="room" placeholder="room code: four words" aria-label="Room code" autocomplete="off" autocapitalize="none" spellcheck="false"><button class="row side" id="roomGo">Join</button></div>
+      <div class="row still"><select id="chapter" aria-label="Chapter for Quick Match"></select><button class="row side" id="quick">Quick Match</button></div>
+      <h3>Friends</h3><div id="friends"></div>
+      <div class="row still"><input type="text" id="fName" placeholder="name" aria-label="Your friend's name" autocomplete="off" style="flex:.6"><input type="text" id="fCode" placeholder="friend code: XXXX-XXXX-XXXX-XXXX" aria-label="Friend code" autocomplete="off" spellcheck="false"><button class="row side" id="fAdd">Add friend</button></div>
+      <p class="hint" id="onHint">Your friend code: <b id="mine">@MYCODE@</b> <button id="mineCopy">Copy</button><br>Add each other's codes, then both choose Play.</p>
     </section>
     <section><h2>Options</h2><div id="opts"></div>
+      <button class="row" id="steam" hidden><span>Add to Steam<small id="steamText">Puts ExoLink into your Steam library, so that you can also start it in the Steam Deck's Gaming Mode</small></span></button>
       <h2>Something went wrong?</h2><button class="row" id="rep"><span>Generate a bug report<small>Creates a text without your name, folders or addresses. Nothing is sent automatically</small></span></button>
       <div id="repBox" hidden><textarea id="repText" aria-label="Bug report"></textarea><button class="row" id="copy">Copy</button></div></section>
   </main>
-  <footer>v@VERSION@ &middot; On the other device: Settings, <b>Play with a phone or handheld</b> on. Controller: R3 next picture, L3 swap players. No controller: arrow keys, X = A, Z = B, S = X, A = Y, Enter = +.</footer>
+  <footer>v@VERSION@ &middot; At home, on the other device: Settings, <b>Play with a phone or handheld</b> on. Controller: R3 next picture, L3 swap players. No controller: arrow keys, X = A, Z = B, S = X, A = Y, Enter = +.</footer>
 </div>
 <div id="game" hidden><canvas id="pic"></canvas><div id="say"></div><button id="gear">Menu (Esc)</button><div id="menu" hidden></div></div>
 <script>
 'use strict';
 const $ = i => document.getElementById(i), B = {A:0,B:1,X:2,Y:3,LS:4,RS:5,L:6,R:7,ZL:8,ZR:9,PLUS:10,MINUS:11,LEFT:12,UP:13,RIGHT:14,DOWN:15}, bit = n => 1 << B[n];
 const note = t => fetch('/api/note?t=' + encodeURIComponent(t), {method: 'POST'}).catch(() => {});
-const mem = JSON.parse(localStorage.exo || '{}'), O = Object.assign({labels: false, volume: 100, rumble: true, fov: null, last: ''}, mem), keep = () => { localStorage.exo = JSON.stringify(O); };
+const O = Object.assign({labels: false, volume: 100, rumble: true, fov: null, last: '', room: '', chapter: 'any', friends: []}, '@STORE@'), keep = () => fetch('/api/store', {method: 'POST', body: JSON.stringify(O)}).catch(() => {});
 { const s = new WebSocket(`ws://${location.host}/alive`); s.onclose = () => { document.title = 'Orbitals ExoLink (ended)'; }; }
 
 // ---- the start page
 function row(label, small, value, f, cls = '') { const b = document.createElement('button'); b.className = 'row ' + cls; const t = document.createElement('span'); t.textContent = label; if (small) { const s = document.createElement('small'); s.textContent = small; t.append(s); } b.append(t); if (value) { const v = document.createElement('span'); v.textContent = value; b.append(v); } b.onclick = f; return b; }
 function options() {
   $('opts').replaceChildren(
-    row('Button layout', 'By position: the lower button is B, as on a Switch. By name: the button marked A is A', O.labels ? 'By name' : 'By place', () => { O.labels = !O.labels; keep(); options(); }),
+    row('Button layout', 'By position: the lower button is B, as on a Switch. By name: the button marked A is A', O.labels ? 'By name' : 'By position', () => { O.labels = !O.labels; keep(); options(); }),
     row('Volume', 'The game\'s sound on this computer', O.volume + ' %', () => { O.volume = O.volume >= 100 ? 0 : O.volume + 25; keep(); options(); }),
     row('Vibration', 'Lets the game vibrate your controller', O.rumble ? 'On' : 'Off', () => { O.rumble = !O.rumble; keep(); options(); }));
 }
@@ -66,6 +75,35 @@ $('addr').onkeydown = e => { if (e.key === 'Enter') $('go').click(); };
 $('rep').onclick = async () => { $('repText').value = (await (await fetch('/api/report')).json()).text; $('repBox').hidden = false; };
 $('copy').onclick = async () => { try { await navigator.clipboard.writeText($('repText').value); } catch (e) { $('repText').select(); document.execCommand('copy'); } $('copy').textContent = 'Copied'; };
 
+fetch('/api/steam').then(r => r.json()).then(o => { $('steam').hidden = !o.show; }).catch(() => {});
+$('steam').onclick = async () => { $('steam').disabled = true; try { const o = await (await fetch('/api/steam', {method: 'POST'})).json(); $('steamText').textContent = o.text; $('steamText').className = o.ok ? '' : 'bad'; } catch (e) { } $('steam').disabled = false; $('steam').focus(); };
+
+// ---- over the internet
+const chapters = [['any', 'Any chapter'], ['SettlementInterior', 'The Settlement'], ['FirstArrival', 'Asteroid Fields: first arrival'], ['MusicHulk', 'The Music Hulk'], ['ColourHulk', 'The Colour Hulk'], ['GravityHulk', 'The Gravity Hulk'], ['PumpHulk', 'Frozen Depths: the Pump Hulk'], ['CargoShip', 'The Cargo Ship'], ['ShipGraveyard', 'The Ship Graveyard'], ['FactoryTrench', 'The Factory'], ['SecretGardens', 'The Secret Gardens'], ['TogenBossFight', 'Togen']];
+for (const [v, t] of chapters) $('chapter').add(new Option(t, v)); $('chapter').value = O.chapter; $('room').value = O.room;
+const online = (code, name) => { pick = {name, online: code}; join(false); };
+const wrong = (i, t) => { $(i).value = ''; $(i).placeholder = t; $(i).focus(); };
+$('roomGo').onclick = () => { const w = $('room').value.toLowerCase().split(/[\s-]+/).filter(Boolean); if (w.length !== 4) return wrong('room', 'four words, e.g. kato-mire-subo-lane'); O.room = w.join('-'); $('room').value = O.room; keep(); online(O.room, 'the other player'); };
+$('quick').onclick = () => { O.chapter = $('chapter').value; keep(); online('quick:' + O.chapter, 'a player'); };
+const friendCode = t => { const c = t.toUpperCase().replace(/[\s-]/g, '').replace(/[IL]/g, '1').replace(/O/g, '0'); return /^[0-9A-HJKMNP-TV-Z]{16}$/.test(c) ? c.match(/.{4}/g).join('-') : null; };
+function friends() {
+  if (!O.friends.length) { const p = document.createElement('p'); p.className = 'hint'; p.textContent = 'You have no friends yet. Add one using their friend code.'; return $('friends').replaceChildren(p); }
+  $('friends').replaceChildren(...O.friends.map(f => { const d = document.createElement('div'); d.className = 'friend'; d.append(row(f.name, f.code, 'Play', () => online('friend:' + f.code, f.name)), row('Remove', '', '', () => { O.friends = O.friends.filter(x => x !== f); keep(); friends(); })); return d; }));
+}
+$('fAdd').onclick = () => { const c = friendCode($('fCode').value); if (!c) return wrong('fCode', '16 characters: XXXX-XXXX-XXXX-XXXX'); if (c === $('mine').textContent) return wrong('fCode', 'this is your own code'); O.friends = O.friends.filter(f => f.code !== c).concat({name: $('fName').value.trim() || c, code: c}); $('fName').value = $('fCode').value = ''; keep(); friends(); };
+for (const [i, b] of [['room', 'roomGo'], ['fName', 'fAdd'], ['fCode', 'fAdd']]) $(i).onkeydown = e => { if (e.key === 'Enter') $(b).click(); };
+$('mineCopy').onclick = async () => { try { await navigator.clipboard.writeText($('mine').textContent); $('mineCopy').textContent = 'Copied'; } catch (e) { } };
+friends();
+let opus = null;   // the sound over the internet: one Opus packet of 10 ms
+function opusIn(p) {
+  if (!('AudioDecoder' in window)) return;
+  if (!opus || opus.state === 'closed') { opus = new AudioDecoder({error: e => { note('sound: ' + e.message); opus = null; }, output: a => {
+    const n = a.numberOfFrames, L = new Float32Array(n), R = new Float32Array(n), o = new Int16Array(2 * n); a.copyTo(L, {planeIndex: 0, format: 'f32-planar'}); a.copyTo(R, {planeIndex: a.numberOfChannels > 1 ? 1 : 0, format: 'f32-planar'}); a.close();
+    const c = v => Math.max(-32768, Math.min(32767, Math.round(v * 32768))); for (let i = 0; i < n; i++) { o[2 * i] = c(L[i]); o[2 * i + 1] = c(R[i]); } sound.port.postMessage(o.buffer, [o.buffer]); }});
+    opus.configure({codec: 'opus', sampleRate: 48000, numberOfChannels: 2}); }
+  try { opus.decode(new EncodedAudioChunk({type: 'key', timestamp: Number(new DataView(p.buffer, p.byteOffset, 8).getBigUint64(0, true)), data: p.subarray(8)})); } catch (e) { opus = null; }
+}
+
 // ---- the game
 let ws = null, own = false, ctx = null, sound = null, gain = null, dec = [null, null], pic = [null, null], fresh = false, play = null, got1 = false, mode = 0, wantMode = 0, swap = false, wantSwap = false, homeSwap = false, chosen = false, side = -1, fov = {k: 1, min: -0.6, max: 3, def: 1};
 let lostAt = 0, openAt = 0, everOpen = false, leaving = false, sent = '', lastPad = '', padAt = 0, prevView = 0, frames = [0, 0], rtt = 0, sayT = 0, menuI = 0, padPrev = 0, wake = null;
@@ -73,18 +111,18 @@ const send = (t, body) => { if (ws && ws.readyState === 1) { const b = new Uint8
 const json = o => send(0x14, new TextEncoder().encode(JSON.stringify(o)));
 function say(t, ms = 2500) { $('say').textContent = t; $('say').hidden = !t; clearTimeout(sayT); if (t && ms) sayT = setTimeout(() => { $('say').hidden = true; }, ms); }
 async function join(asOwn) {
-  own = asOwn; O.last = pick.host; keep(); leaving = false; everOpen = false; lostAt = 0; mode = wantMode = 0; swap = false; wantSwap = homeSwap = own; chosen = false; side = -1; play = null; got1 = false; pic.forEach(p => p?.close()); pic = [null, null];
+  own = asOwn; if (pick.host) { O.last = pick.host; keep(); } leaving = false; everOpen = false; lostAt = 0; mode = wantMode = 0; swap = false; wantSwap = homeSwap = own; chosen = false; side = -1; play = null; got1 = false; pic.forEach(p => p?.close()); pic = [null, null];
   if (!('VideoDecoder' in window)) { $('found').className = 'hint bad'; $('found').textContent = 'This browser cannot display the game\'s picture. Install Google Chrome or Microsoft Edge and start ExoLink again.'; note('no VideoDecoder: ' + navigator.userAgent); return; }
-  $('home').hidden = true; $('game').hidden = false; say('Connecting to ' + pick.name + '…', 0);
+  $('home').hidden = true; $('game').hidden = false; say((pick.online ? 'Looking for ' : 'Connecting to ') + pick.name + '…', 0);
   if (!ctx) { ctx = new AudioContext({sampleRate: 48000, latencyHint: 'interactive'}); await ctx.audioWorklet.addModule('/sound.js'); sound = new AudioWorkletNode(ctx, 'game', {numberOfInputs: 0, outputChannelCount: [2]}); gain = ctx.createGain(); sound.connect(gain).connect(ctx.destination); }
   ctx.resume(); gain.gain.value = O.volume / 100; try { wake = await navigator.wakeLock?.request('screen'); } catch (e) { }
   open(); requestAnimationFrame(draw);
 }
 function open() {
-  const s = ws = new WebSocket(`ws://${location.host}/play?host=${encodeURIComponent(pick.host)}&port=${pick.port}`); s.binaryType = 'arraybuffer';
+  const s = ws = new WebSocket(`ws://${location.host}/play?` + (pick.online ? `online=${encodeURIComponent(pick.online)}` : `host=${encodeURIComponent(pick.host)}&port=${pick.port}`)); s.binaryType = 'arraybuffer';
   s.onmessage = e => message(new Uint8Array(e.data));
   s.onclose = e => {
-    if (s !== ws) return; ws = null; for (const i of [0, 1]) { try { dec[i]?.close(); } catch (x) { } dec[i] = null; }
+    if (s !== ws) return; ws = null; try { opus?.close(); } catch (x) { } opus = null; for (const i of [0, 1]) { try { dec[i]?.close(); } catch (x) { } dec[i] = null; }
     if (leaving) return home();
     const now = performance.now(), short = everOpen && lostAt && openAt && now - openAt < 5000 && openAt > lostAt;   // back and gone at once: another device took this place
     if (!everOpen || short) return home(e.reason || 'The game did not answer.');
@@ -106,6 +144,8 @@ function message(m) {
     if (d.decodeQueueSize > 8) { if (!key) return; d.reset(); dec[st] = d = decoder(st, data); }
     try { d.decode(new EncodedVideoChunk({type: key ? 'key' : 'delta', timestamp: Number(new DataView(p.buffer, p.byteOffset + 1, 8).getBigUint64(0, true)), data})); } catch (e) { dec[st] = null; send(0x12, []); } }
   else if (t === 0x03) { const b = p.slice(8).buffer; sound.port.postMessage(b, [b]); }
+  else if (t === 0x07) opusIn(p);
+  else if (t === 0xF0) say(new TextDecoder().decode(p), 6000);
   else if (t === 0x04) rtt = Number(new DataView(p.buffer, p.byteOffset, 8).getBigUint64(0, true)) / 1000;
   else if (t === 0x01) { openAt = performance.now(); if (everOpen) say('Connected again'); else say('Connected, waiting for the picture…'); everOpen = true; sent = ''; lastPad = ''; json(own ? {pan: 0, gamepad: 1} : {pan: 0}); if (O.fov !== null) json({fov: O.fov}); sizes(); }
   else if (t === 0x05) { const o = JSON.parse(new TextDecoder().decode(p)); if ('side' in o) side = o.side; const h = own && (o.pads ?? 1) < 2; if (h !== homeSwap) { homeSwap = h; if (!chosen) { wantSwap = h; apply(); } } if ('fov' in o) fov = {k: o.fov, min: o.fov_min, max: o.fov_max, def: o.fov_default ?? (O.fov === null ? o.fov : fov.def)}; fresh = true; }
@@ -170,7 +210,7 @@ addEventListener('keyup', e => keys.delete(e.code)); addEventListener('blur', ()
 $('gear').onclick = () => menu($('menu').hidden); let mt = 0; addEventListener('mousemove', () => { $('game').classList.add('mouse'); clearTimeout(mt); mt = setTimeout(() => $('game').classList.remove('mouse'), 2000); }); $('pic').ondblclick = full;
 $('pic').onclick = e => { if (!$('menu').hidden) return menu(false); if (mode === 1) { const x = e.offsetX / innerWidth, y = e.offsetY / innerHeight; if (Math.abs(x - .5) < .12 && y < .3) { wantSwap = !wantSwap; apply(true); } } };
 // a controller also works on the start page
-let hp = 0; setInterval(() => { if ($('home').hidden) return; const [b] = read(), d = b & ~hp; hp = b; if (keys.size) return; const r = [...$('home').querySelectorAll('button')].filter(x => x.offsetParent), i = r.indexOf(document.activeElement); if (d & bit('DOWN')) r[(i + 1) % r.length].focus(); if (d & bit('UP')) r[(i + r.length - 1) % r.length].focus(); if (d & bit('A') && i >= 0) r[i].click(); }, 50);
+let hp = 0; setInterval(() => { if ($('home').hidden) return; const [b] = read(), d = b & ~hp; hp = b; if (keys.size) return; const r = [...$('home').querySelectorAll('button, select')].filter(x => x.offsetParent), i = r.indexOf(document.activeElement); if (d & bit('DOWN')) r[(i + 1) % r.length].focus(); if (d & bit('UP')) r[(i + r.length - 1) % r.length].focus(); if (d & bit('A') && i >= 0) { const e = r[i]; if (e.tagName === 'SELECT') e.selectedIndex = (e.selectedIndex + 1) % e.length; else e.click(); } }, 50);
 options(); look(); setInterval(look, 3000);
-const q = new URLSearchParams(location.search); if (q.has('join')) choose({name: q.get('join'), host: q.get('join'), port: +(q.get('port') || 47800)});
+const q = new URLSearchParams(location.search); if (q.has('online')) online(q.get('online'), 'the other player'); else if (q.has('join')) choose({name: q.get('join'), host: q.get('join'), port: +(q.get('port') || 47800)});
 </script></body></html>

@@ -188,6 +188,7 @@ type lostPacket struct {
 	tries       int
 }
 type media struct {
+	online        *onlineLink // set: the packets come and go through the online link (online.go)
 	s             *net.UDPConn
 	l             *link
 	token         uint32
@@ -200,6 +201,7 @@ type media struct {
 	highest       int64
 	missing       map[uint32]*lostPacket
 	lastKey       time.Time
+	reported      time.Time
 	rep           [5]uint32 // packets, lost for good, frames skipped, asked again, recovered
 }
 
@@ -218,7 +220,46 @@ func newMedia(ip net.IP, port int, token uint32, l *link) (*media, error) {
 }
 func (m *media) setRTT(d time.Duration) { m.mu.Lock(); m.rtt = max(d, time.Millisecond); m.mu.Unlock() }
 func (m *media) close()                 { m.mu.Lock(); m.closed = true; m.mu.Unlock(); m.s.Close() }
+func (m *media) giveUp() time.Duration {
+	if m.online != nil {
+		return 150 * time.Millisecond
+	}
+	return giveUp
+}
+func (m *media) emit(kind byte, parts ...[]byte) {
+	if m.online != nil {
+		m.online.out(kind, parts...)
+	} else {
+		m.l.out(kind, parts...)
+	}
+}
+
+// report: how the connection does, four times a second (the game changes its bit rate by it)
+func (m *media) report(now time.Time) {
+	if now.Sub(m.reported) < 250*time.Millisecond {
+		return
+	}
+	m.reported = now
+	v := m.rep[:]
+	if m.online != nil {
+		v = []uint32{m.rep[0], m.rep[3], m.rep[1], m.rep[2]}
+	}
+	b := make([]byte, 0, 20)
+	for _, x := range v {
+		b = le.AppendUint32(b, x)
+	}
+	m.tx('R', 0, b)
+	m.rep = [5]uint32{}
+}
 func (m *media) tx(kind byte, n int, body []byte) {
+	if m.online != nil {
+		b := []byte{0xD5, kind, 1, 0}
+		if kind == 'N' {
+			b = append(b, byte(n), byte(n>>8), 0, 0)
+		}
+		m.online.seal(append(b, body...))
+		return
+	}
 	b := make([]byte, 8+len(body))
 	b[0], b[1] = 0xD5, kind
 	le.PutUint16(b[2:], uint16(n))
@@ -239,7 +280,7 @@ func (m *media) nack(q []uint32) {
 	}
 }
 func (m *media) loop() {
-	var hello, report time.Time
+	var hello time.Time
 	buf := make([]byte, 2048)
 	for {
 		m.mu.Lock()
@@ -256,15 +297,7 @@ func (m *media) loop() {
 			hello = now
 			m.tx('H', 0, nil)
 		}
-		if now.Sub(report) >= 250*time.Millisecond {
-			report = now
-			b := make([]byte, 0, 20)
-			for _, v := range m.rep {
-				b = le.AppendUint32(b, v)
-			}
-			m.tx('R', 0, b)
-			m.rep = [5]uint32{}
-		}
+		m.report(now)
 		m.mu.Unlock()
 		_ = m.s.SetReadDeadline(time.Now().Add(4 * time.Millisecond))
 		n, err := m.s.Read(buf)
@@ -298,6 +331,9 @@ func (m *media) packet(b []byte, now time.Time) {
 		return
 	}
 	flags, seq, fid := b[2], le.Uint32(b[4:]), le.Uint32(b[8:])
+	if m.online != nil {
+		flags = b[3] // (byte 2 says which side the packet is for)
+	}
 	idx, count := int(le.Uint16(b[12:])), int(le.Uint16(b[14:]))
 	st := int(flags>>1) & 1
 	m.rep[0]++
@@ -365,18 +401,25 @@ func (m *media) deliver(st int, now time.Time) {
 		if m.max[st] >= m.next[st] {
 			m.blocked[st] = now
 		}
+		if m.online != nil { // the parts are the whole message, its flags and time included
+			m.emit(0x02, a.part...)
+			continue
+		}
 		h := make([]byte, 9)
 		h[0] = byte(st << 1)
 		if a.key {
 			h[0] |= 1
 		}
 		le.PutUint64(h[1:], a.pts)
-		m.l.out(0x02, append([][]byte{h}, a.part...)...)
+		m.emit(0x02, append([][]byte{h}, a.part...)...)
 	}
 }
 func (m *media) housekeeping(now time.Time) {
 	var ask []uint32
 	retry := max(15*time.Millisecond, m.rtt*3/2)
+	if m.online != nil {
+		retry = 40 * time.Millisecond
+	}
 	for q, p := range m.missing {
 		if now.Sub(p.born) > missDrop {
 			delete(m.missing, q)
@@ -391,7 +434,7 @@ func (m *media) housekeeping(now time.Time) {
 	for st := 0; st < 2; st++ {
 		if m.next[st] >= 0 && m.max[st] >= m.next[st] {
 			a := m.asm[st][uint32(m.next[st])]
-			if !m.blocked[st].IsZero() && now.Sub(m.blocked[st]) > giveUp || a != nil && now.Sub(a.born) > 3*giveUp {
+			if !m.blocked[st].IsZero() && now.Sub(m.blocked[st]) > m.giveUp() || a != nil && now.Sub(a.born) > 3*m.giveUp() {
 				m.rep[2]++
 				m.next[st], m.blocked[st] = -1, time.Time{}
 				m.lastKey = now

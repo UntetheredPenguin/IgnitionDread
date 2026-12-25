@@ -26,7 +26,7 @@ Other powerful Adreno devices may work, but have not been tested.
 2. Install the `.apk` from the *Releases* page. Android will ask whether you trust the source.
 3. Open the app and tap **Choose game file**.
 4. Tap **Prepare** and leave the device on its charger. This is necessary only once. On the Retroid Pocket 6 it took 46 minutes, 16 for the game's code and 30 for the graphics. Meanwhile, you can switch off the screen or use other apps.
-5. Tap **Play**. You will first be asked to choose a graphics driver (see [below](#the-graphics-driver)). If you are unsure, take the first option, or the second if you have no internet connection.
+5. Tap **Play**. You will first be asked to choose a graphics driver (see [below](#the-graphics-driver)). If you are unsure, take the first one.
 
 **Preparing on a Mac:** the Mac builder can prepare the game and transfer it to your device over USB. In the app, tap **Allow access to files** and select the game file in the `Orbitals` folder.
 
@@ -118,8 +118,8 @@ With a controller, move up and down to select a row and left and right to change
 
 In our test, the game ran much more slowly with the driver built into the device. Before the first start, the app therefore offers three choices:
 
-- **Download Swap2 Turnip 0.1.2 (recommended).** The driver is downloaded from its author's page, [mamcjr/Swap2-Turnip](https://github.com/mamcjr/Swap2-Turnip), and verified before use.
-- **Play now with the included driver.** It needs no internet connection and works well when you play on one device. While a phone or handheld is connected, however, the game may stop for about a third of a second now and then. This does not damage your save, and the game continues by itself. The driver is Mesa Turnip 27.0.0-20261222-r4, free software (MIT), built by [The412Banner](https://github.com/The412Banner/Banners-Turnip).
+- **Play now with the included driver (recommended).** It needs no internet connection. In two tests of nine minutes each, with a second device connected, it ran without interruption, and in our comparison it was as fast as Swap2. The driver is Mesa Turnip 27.0.0-20261107-r3, free software (MIT), built by [The412Banner](https://github.com/The412Banner/Banners-Turnip).
+- **Download Swap2 Turnip 0.1.2.** The driver is downloaded from its author's page, [mamcjr/Swap2-Turnip](https://github.com/mamcjr/Swap2-Turnip), and verified before use.
 - **Use a driver I already have (.zip).** Select a driver file of your own.
 
 You can change the driver later under **Settings > Graphics driver > Install**. It is used only by this app.

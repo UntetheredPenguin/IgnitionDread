@@ -19,7 +19,7 @@
 	<array><string>UIInterfaceOrientationLandscapeRight</string><string>UIInterfaceOrientationLandscapeLeft</string></array>
 	<key>UISupportedInterfaceOrientations~ipad</key>
 	<array><string>UIInterfaceOrientationLandscapeRight</string><string>UIInterfaceOrientationLandscapeLeft</string></array>
-	<key>NSLocalNetworkUsageDescription</key><string>Finds a game of Orbitals that runs in your home and connects to it.</string>
+	<key>NSLocalNetworkUsageDescription</key><string>Finds a game of Orbitals that runs in your home, or one that a friend shares with you, and connects to it.</string>
 	<key>NSBonjourServices</key><array><string>_dmshare._tcp</string></array>
 	<key>GCSupportsControllerUserInteraction</key><true/>
 	<key>GCSupportedGameControllers</key>

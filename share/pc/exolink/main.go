@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"net/url"
@@ -22,7 +23,7 @@ import (
 //go:embed ui
 var uiFS embed.FS
 
-var version = "0.0.21"
+var version = "0.0.22"
 
 var (
 	logMu    sync.Mutex
@@ -56,13 +57,18 @@ func openWindow(u string) {
 	case "darwin":
 		tries = [][]string{{"open", u}}
 	default:
+		var full []string
+		if inGamingMode() {
+			full = []string{"--start-fullscreen"}
+		}
 		for _, b := range []string{"google-chrome", "google-chrome-stable", "microsoft-edge", "brave-browser", "chromium", "chromium-browser"} {
-			tries = append(tries, []string{b, "--app=" + u})
+			tries = append(tries, append([]string{b, "--app=" + u}, full...))
 		}
 		for _, id := range []string{"com.google.Chrome", "com.microsoft.Edge", "com.brave.Browser", "org.chromium.Chromium"} {
 			for _, d := range []string{"/var/lib/flatpak/app/", filepath.Join(os.Getenv("HOME"), ".local/share/flatpak/app") + "/"} {
 				if exists(d + id) {
-					tries = append(tries, []string{"flatpak", "run", id, "--app=" + u})
+					// (/run/udev: without it, a browser installed as a Flatpak sees no controller)
+					tries = append(tries, append([]string{"flatpak", "run", "--filesystem=/run/udev:ro", id, "--app=" + u}, full...))
 				}
 			}
 		}
@@ -100,6 +106,10 @@ func play(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer ws.c.Close()
+	if code := strings.TrimSpace(r.URL.Query().Get("online")); code != "" {
+		playOnline(ws, code)
+		return
+	}
 	port := gamePort
 	_, _ = fmt.Sscan(r.URL.Query().Get("port"), &port)
 	ip, err := localHost(strings.TrimSpace(r.URL.Query().Get("host")))
@@ -132,7 +142,37 @@ func play(w http.ResponseWriter, r *http.Request) {
 	ws.closeWith("the connection to the game ended")
 }
 
+// playOnline: the same page, the game at the other player's home
+func playOnline(ws *wsConn, code string) {
+	l, err := openOnline(code, myKey(), meetingPoint, func(kind byte, parts ...[]byte) {
+		if ws.write(2, append([][]byte{{kind}}, parts...)...) != nil {
+			ws.c.Close()
+		}
+	})
+	if err != nil {
+		note("online: not started: %v", err)
+		ws.closeWith(err.Error())
+		return
+	}
+	note("online: looking for the other player")
+	go func() {
+		for {
+			b, err := ws.read()
+			if err != nil || len(b) < 1 || b[0] < 0x10 || b[0] > 0x15 || l.send(b[0], b[1:]) != nil {
+				l.close()
+				return
+			}
+		}
+	}()
+	err = l.run()
+	note("online: ended: %v", err)
+	ws.closeWith(err.Error())
+}
+
+var meetingPoint string // tests at home: a meeting point of one's own instead of the public one
+
 func main() {
+	flag.StringVar(&meetingPoint, "meeting-point", "", "For tests: address:port of your own meeting point instead of the public one")
 	showVer := flag.Bool("version", false, "Print the version and exit")
 	noWindow := flag.Bool("no-window", false, "Do not open a window")
 	port := flag.Int("port", 0, "Port on this computer (0 = any)")
@@ -153,7 +193,12 @@ func main() {
 			b, _ := uiFS.ReadFile(path)
 			w.Header().Set("Content-Type", kind)
 			w.Header().Set("Cache-Control", "no-store")
-			_, _ = w.Write([]byte(strings.ReplaceAll(string(b), "@VERSION@", version)))
+			s := strings.ReplaceAll(string(b), "@VERSION@", version)
+			if kind[:9] == "text/html" {
+				s = strings.Replace(s, "'@STORE@'", string(loadStore()), 1)
+				s = strings.Replace(s, "@MYCODE@", myCode(), 1)
+			}
+			_, _ = w.Write([]byte(s))
 		}
 	}
 	mux.HandleFunc("/{$}", file("ui/index.html", "text/html; charset=utf-8"))
@@ -167,6 +212,23 @@ func main() {
 	mux.HandleFunc("/api/note", func(w http.ResponseWriter, r *http.Request) {
 		if t := r.URL.Query().Get("t"); r.Method == http.MethodPost && len(t) < 500 {
 			note("page: %s", t)
+		}
+	})
+	mux.HandleFunc("/api/steam", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			reply(w, map[string]bool{"show": steamAvailable()})
+			return
+		}
+		t, err := addToSteam()
+		if err != nil {
+			t = err.Error()
+		}
+		note("steam: %s", t)
+		reply(w, map[string]any{"text": t, "ok": err == nil})
+	})
+	mux.HandleFunc("/api/store", func(w http.ResponseWriter, r *http.Request) {
+		if b, err := io.ReadAll(io.LimitReader(r.Body, 1<<20)); r.Method == http.MethodPost && err == nil {
+			saveStore(b)
 		}
 	})
 	mux.HandleFunc("/api/report", func(w http.ResponseWriter, r *http.Request) {

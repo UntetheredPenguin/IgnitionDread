@@ -41,14 +41,16 @@
 
 | What you want | What you need | Start here |
 |---|---|---|
-| To play on a **Mac** | A Mac with an Apple chip (M1 or later) | [On a Mac](#on-a-mac) |
-| To play on an **iPhone or iPad** | A Mac to build the app, iOS 26 or later, and probably an iPhone 17 Pro or better (tested on an iPhone Air) | [iPhone and iPad](#iphone-and-ipad) |
+| To play on a **Mac** | A Mac with an Apple chip (M1 or later) and macOS 26.6 or later | [On a Mac](#on-a-mac) |
+| To play on an **iPhone or iPad** | A Mac (as above) to build the app, iOS 26 or later, and probably an iPhone 17 Pro or better (tested on an iPhone Air) | [iPhone and iPad](#iphone-and-ipad) |
 | To play on an **Android handheld** (new, tested on one device) | A Snapdragon handheld with 12 GB of memory; no computer is needed | [Android: the full game](#android-the-full-game) |
 | To use a **phone, handheld, PC or Steam Deck** as a second screen and controller | A Windows PC, Linux PC, Steam Deck or Mac to build a small app | [ExoLink](#exolink-phones-handhelds-and-computers) |
 
 The full game does **not** run on Windows or Linux. On less powerful Android devices, use the **ExoLink app**, which displays a game running on another device in your home and acts as its controller.
 
 ## On a Mac
+
+The game uses Metal 4, and the Xcode version needed to build it requires **macOS 26.6 or later**.
 
 1. Install **Xcode** from the App Store and open it once. Then install **Homebrew** by copying the single line from [brew.sh](https://brew.sh) into the Terminal app. You also need about **45 GB** of free disk space.
 2. Download this project (green **Code** button, *Download ZIP*) and unpack it.
@@ -81,7 +83,7 @@ The full game is intended for handhelds with a **Snapdragon chip (Adreno 740 or 
 1. Copy your game file to the device. You need about 20 GB of free storage.
 2. On the device, download **IgnitionDread-Android** from the *Releases* page and open it.
 3. Tap **Choose game file**, then **Prepare**. Keep the device on its charger until the preparation is complete.
-4. Tap **Play** and choose a graphics driver. We recommend downloading **Swap2**. You can also start immediately with the included driver, or use a driver ZIP you already have.
+4. Tap **Play** and choose a graphics driver. We recommend the **included driver**. You can also download **Swap2**, or use a driver ZIP you already have.
 
 A computer can do some of this work and transfer the result over USB:
 
@@ -91,13 +93,15 @@ A computer can do some of this work and transfer the result over USB:
 
 If you use Windows or Linux, the device still has to prepare the shaders. In the app, choose *Allow access to files*, select the game file and press **Play**, followed by **Build them now** and **Build shaders**. This takes about 30 minutes; keep the device on its charger, with the screen off if you like. If you play before the shaders are ready, the game will stutter while it prepares them.
 
+**Preparing the game only once:** you can take a finished preparation to a new installation or to another device. Where the game is ready, open *Storage* and choose **Export preparation**. The app saves `Orbitals-Android-preparation-1.0.5.zip` (about 550 MB) in the *Orbitals* folder. In the new installation, choose your game file, then **Import…** instead of **Prepare**, and select the ZIP. The file is made from your own game, so please do not share it.
+
 **Two screens:** on a device with a second screen, or with a display connected by cable, each player gets a whole screen of their own. See [Playing on two screens](android-native/README.md#playing-on-two-screens).
 
 Performance, limitations and known problems are described in the [Android guide](android-native/README.md).
 
 ## ExoLink: phones, handhelds and computers
 
-**Orbitals ExoLink** is a lightweight satellite app for Orbitals. Dock a phone, handheld or second screen onto a game running in your home, and play from there. The app does not contain the game.
+**Orbitals ExoLink** is a lightweight satellite app for Orbitals. Dock a phone, handheld or second screen onto a game running in your home, and play from there. You can also join a friend's game [over the internet](docs/ways-to-play.md#joining-over-the-internet-without-the-game). The app does not contain the game.
 
 1. Download the **ExoLink Builder** for Windows or Linux from the *Releases* page and unpack the complete ZIP file. On a Mac, use the builder described [above](#on-a-mac).
 2. Start the builder. Its page opens in your browser. If Windows warns you about an unknown program, choose *More info*, then *Run anyway*.
@@ -112,7 +116,9 @@ This takes only a few seconds, and nothing else has to be installed. Your game f
 | **Windows PC** | `OrbitalsExoLink.exe` | Start it. It uses Microsoft Edge or Google Chrome to display the game |
 | **Linux / Steam Deck** | `OrbitalsExoLink` | Make it executable and start it. It requires Chrome, Edge, Brave or Chromium |
 
-The Windows and Linux versions are new. They have been tested with a real game on a Mac, but not yet on a Windows PC or Steam Deck.
+**Steam and Steam Deck:** start ExoLink once in Desktop Mode, open *Options* and choose **Add to Steam**. ExoLink then appears in your library under *Non-Steam* and also starts in Gaming Mode. On a Windows PC or another Linux computer, close Steam completely first.
+
+The Windows and Linux versions are new. They have been tested on a Mac with a real game, but not yet on a Windows PC or Steam Deck.
 
 ### Installing on an iPhone with Sideloadly
 

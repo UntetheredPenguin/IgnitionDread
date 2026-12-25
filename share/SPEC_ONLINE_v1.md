@@ -26,6 +26,12 @@ random node ID (new each run) and the key; no name and no version string.
 Searching: start a round 3 s after start-up, then 5 s after each IPv4 round finishes, or 30 s after it started. A round still running is not restarted before
 120 s (restarting resets the DHT library's per-node retry counts, so with dead nodes a round would never finish and never announce).
 
+Two things we learned the hard way (25 Dec 2026):
+- An app is announced only when its round ends, so do not wait long for a node that does not answer. We ask again after 2 s, three times at most; with the library's 10 s, two apps needed 43 s
+  to find each other instead of 13 s.
+- Friend and Quick Match keys contain the time: make them again when the day or the quarter-hour changes, or a waiting player is no longer found. An app with many tags must search all of them,
+  for example 16 keys a round in turn.
+
 | Mode | Key (BLAKE2b, 20-byte output, of the UTF-8 string) | Notes |
 |---|---|---|
 | Room code | `orbitals-room-1\|<locator>` | code = four words `w1-w2-w3-w4` (each consonant-vowel-consonant-vowel); locator = `w1-w2` lowercase; `w3-w4` never leaves the app |
@@ -117,10 +123,11 @@ SETTINGS `{"kbps":N}`.
 
 Rumble: RUMBLE (type 0x08, u8 strength 0..255, the client player's motors) goes as a `C` packet like other control messages.
 
-The first message after the link is up, once a second for 10 s: 0xC1 "v1 full=<0|1> share=<0|1> eff=<0|1> ch=<chapter|any> reached=<n> step=<n> cp=<checkpoint>" (each app's
-choices). The game's virtual network starts only when both apps' choices allow the pair (or after 3 s without a choices message: an older app). Quick Match pairs
+The first message after the link is up, once a second for 10 s: 0xC1 "v1 full=<0|1> share=<0|1> eff=<0|1> ch=<chapter|any> reached=<n> step=<n> max=<n> cp=<checkpoint>" (each app's
+choices; the fields may come in any order, unknown ones are ignored). The game's virtual network starts only when both apps' choices allow the pair (or after 3 s without a choices message: an older app). Quick Match pairs
 that are not allowed drop the link; room and friend codes keep it and show a note. `step` (since 24 Dec 2026) = game steps a second; one app above 45 and one at 45 or below never start the
-game's network, however they met; a missing `step` (older app) is accepted. A view is sent only to an app in efficiency mode (eff=1) or a lite app (full=0).
+game's network, however they met; a missing `step` (older app) is accepted. `max` (since 24 Dec 2026) = the highest step the app offers: 60 only if its player allowed 60 fps online, otherwise the same as `step`.
+If both apps run the game and both say `max=60`, both change their game to 60 before the game's network starts; in every other case both stay at 30. A view is sent only to an app in efficiency mode (eff=1) or a lite app (full=0).
 
 ### 5.1 Staying together: loading, skipping, pausing
 An app that does not know these messages ignores them; skips are then not in step and a pause ends the session.
@@ -130,8 +137,9 @@ An app that does not know these messages ignores them; skips are then not in ste
 | `0xC2` | `v1 play=<0\|1> b=<0\|1>` | every 100 ms and on a change | `play` = this game has laid out the two players' views and shows no movie. In today's apps it turns 1 several seconds BEFORE a loading screen ends, so it does not mean that the player has control, `b` = its player holds B. Holding B to skip reaches the game only while the partner holds it too, or has been in play for more than 10 s. A message older than 5 s does not count. A press under 0.35 s is "back" in a menu and always passes |
 | `0xC3` | `v1 id=<n> paused=<0\|1> hold=<s>` | when the app goes to the background and when it returns | the partner stops its own game's clock and offers "Stop waiting"; it waits `hold` seconds at most (120) |
 | `0xC3` | `v1 id=<n> ended=1` | by the waiting side | it has stopped waiting: the session is over |
+| `0xC5` | `v1 rate=30` | ten times in ten seconds, by an app that agreed on 60 and cannot hold it | both games go down to 30 and stay there until the link ends |
 
-**Frame rate.** Both games must advance at the same nominal rate. 30 against 60 steps a second puts puzzles out of step from the start of a level. Online play uses 30 on both sides; a device that
+**Frame rate.** Both games must advance at the same nominal rate. 30 against 60 steps a second puts puzzles out of step from the start of a level. Online play uses 30 on both sides, or 60 on both if both offered it (`max=60` above; so far used between two Macs only); a device that
 only reaches 20-24 stayed in step with one at 30 in our tests.
 
 Control messages are not re-sent: a receiver repeats VIEW (and its other settings) every second.
@@ -147,3 +155,5 @@ play). The other player's view is captured without the screen HUD's objective te
 ## 6. Version history
 - v1 (2026-11-30): this document.
 - 2026-12-24: 0xC2, 0xC3 and the frame rate rule described (already sent by the reference apps; no change on the wire).
+- 2026-12-25: advice on search rounds and keys (section 2; no change on the wire).
+- 2026-12-25: `max` in 0xC1 and message 0xC5 described (sent by the reference apps since 0.0.21; older apps ignore both).

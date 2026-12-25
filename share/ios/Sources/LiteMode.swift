@@ -481,7 +481,7 @@ final class LiteStreamViewController: UIViewController, ShareConnectionDelegate,
         layoutVideo()
         CATransaction.commit()
         touch.frame = view.bounds
-        status.frame = CGRect(x: 0, y: view.bounds.height - 40, width: view.bounds.width, height: 32)
+        status.frame = CGRect(x: 0, y: view.safeAreaInsets.top + 4, width: view.bounds.width, height: 32)
         gear.place(in: view)
         backdrop.frame = view.bounds
     }

@@ -23,7 +23,7 @@ cp "$B/base.apk" "$B/unsigned.apk"
 (cd "$B/dex" && zip -q -u ../unsigned.apk classes.dex)
 # The online link (online GameShare, android/PLAN_online_gameshare.md): the hosts' own C files (Banana Native's ldn_link.c variant, ldn_rendezvous.c,
 # hle_sharelink.c, Monocypher) beside jni/hle.h (logging only) → lib/arm64-v8a/libsharelink.so
-BN="${BN_TREE:-$(cd .. && pwd)/../android/ext/BananaNative}"
+BN="${BN_TREE:-/nonexistent}"   # (25 Dec) always the published copies in jni/deps, unless BN_TREE names another folder
 [ -d "$BN/dm/host" ] || BN_DEPS="$(pwd)/jni/deps"
 NDK="$SDK/ndk/$(ls "$SDK/ndk" | sort -V | tail -1)"
 case "$(uname -s)" in
@@ -45,7 +45,7 @@ else
   cp "$BN/dm/third_party/monocypher/monocypher.c" "$BN/dm/third_party/monocypher/monocypher.h" "$J/third_party/monocypher/"
   cp "$BN/dm/third_party/dht/dht.c" "$BN/dm/third_party/dht/dht.h" "$J/third_party/dht/"
 fi
-"$CC" -shared -fPIC -O2 -Wall -Wno-unused-function -o "$B/lib/lib/arm64-v8a/libsharelink.so" "$J/host/link_jni.c" "$J/host/ldn_link.c" "$J/host/ldn_rendezvous.c" \
+"$CC" -shared -fPIC -O2 -DDHT_SEARCH_RETRANSMIT=2 -Wall -Wno-unused-function -o "$B/lib/lib/arm64-v8a/libsharelink.so" "$J/host/link_jni.c" "$J/host/ldn_link.c" "$J/host/ldn_rendezvous.c" \
     "$J/host/hle_sharelink.c" "$J/third_party/monocypher/monocypher.c" "$J/third_party/dht/dht.c" -llog
 (cd "$B/lib" && zip -q -u ../unsigned.apk lib/arm64-v8a/libsharelink.so)
 "$BT/zipalign" -f 4 "$B/unsigned.apk" "$B/aligned.apk"

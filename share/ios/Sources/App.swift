@@ -8,7 +8,7 @@ import CoreText
 
 @main
 final class AppDelegate: UIResponder, UIApplicationDelegate {
-    func application(_ application: UIApplication, didFinishLaunchingWithOptions o: [UIApplication.LaunchOptionsKey: Any]?) -> Bool { AppLog.start(); for u in Bundle.main.urls(forResourcesWithExtension: "ttf", subdirectory: nil) ?? [] { CTFontManagerRegisterFontsForURL(u as CFURL, .process, nil) }; return true }
+    func application(_ application: UIApplication, didFinishLaunchingWithOptions o: [UIApplication.LaunchOptionsKey: Any]?) -> Bool { AppLog.start(); LiteLinkNative.install(); for u in Bundle.main.urls(forResourcesWithExtension: "ttf", subdirectory: nil) ?? [] { CTFontManagerRegisterFontsForURL(u as CFURL, .process, nil) }; return true }
     func application(_ application: UIApplication, configurationForConnecting s: UISceneSession, options: UIScene.ConnectionOptions) -> UISceneConfiguration {
         let c = UISceneConfiguration(name: "Default", sessionRole: s.role); c.delegateClass = SceneDelegate.self; return c
     }
@@ -55,6 +55,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         nav.overrideUserInterfaceStyle = .dark
         nav.viewControllers[0].navigationItem.rightBarButtonItem = UIBarButtonItem(title: "Generate a bug report", primaryAction: UIAction { [weak nav] _ in nav?.pushViewController(ReportViewController(), animated: true) })
         w.rootViewController = nav; w.makeKeyAndVisible(); window = w
+        DispatchQueue.main.async { _ = liteAutoStart(nav) }   // (tests: DM_LITE_AUTO)
         if ProcessInfo.processInfo.environment["EXO_REPORT_PAGE"] != nil { nav.pushViewController(ReportViewController(), animated: false) }   // (tests)
     }
 }

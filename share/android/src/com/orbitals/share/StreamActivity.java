@@ -127,8 +127,8 @@ public final class StreamActivity extends Activity implements ShareClient.Listen
         status.setTextColor(0xccffffff);
         status.setTextSize(12);
         status.setShadowLayer(3, 0, 0, Color.BLACK);
-        FrameLayout.LayoutParams sl = new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
-        sl.bottomMargin = 8;
+        FrameLayout.LayoutParams sl = new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.CENTER_HORIZONTAL);   // (25 Dec) the bottom belongs to the game's subtitles
+        sl.topMargin = 8;
         root.addView(status, sl);
         status.setText("Connecting…");
         float dp = getResources().getDisplayMetrics().density;

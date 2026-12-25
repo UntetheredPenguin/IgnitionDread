@@ -206,6 +206,8 @@ final class ShareConnection {
     private var fd: Int32 = -1   // the online link's socket (LiteLink.open): the same framed protocol, read by a thread
     private let q = DispatchQueue(label: "share.net", qos: .userInteractive)
     private var closed = false
+    private var opusSeen = 0, opusBad = 0, opusLoud = 0
+    private var opus: OpusDecoder?   // on the link's reading thread only
     private var udp: UdpMedia?   // on q: made at HELLO when the host offers it (not over the online link, which carries its own)
 
     /// Private, link-local or loopback addresses only (10/8, 172.16/12, 192.168/16, 169.254/16, 127/8; fe80::/10, fd00::/8, ::1)
@@ -333,6 +335,12 @@ final class ShareConnection {
         case 0x03:
             guard p.count > 8 else { return }
             delegate?.shareAudio(pcm: Data(p.dropFirst(8)))
+        case 0x07:   // the online link: one Opus packet of 10 ms
+            guard p.count > 8 else { return }
+            if opus == nil { opus = OpusDecoder() }
+            let pcm = opus?.decode(Data(p.dropFirst(8))); if let pcm { delegate?.shareAudio(pcm: pcm) }
+            opusSeen += 1; if pcm == nil { opusBad += 1 } else if opusSeen % 500 == 0 { opusLoud = pcm!.withUnsafeBytes { $0.bindMemory(to: Int16.self).reduce(0) { max($0, abs(Int($1))) } } }
+            if opusSeen % 500 == 0 { fputs("lite: sound over the internet: \(opusSeen) packets, \(opusBad) not decoded, peak \(opusLoud)\n", stderr) }   // every 5 s
         case 0x04:
             guard p.count >= 8 else { return }
             let sent = Data(p.prefix(8)).withUnsafeBytes { $0.loadUnaligned(as: UInt64.self) }.littleEndian
@@ -440,6 +448,26 @@ final class H264Feeder {
             if !key { CFDictionarySetValue(dict, Unmanaged.passUnretained(kCMSampleAttachmentKey_NotSync).toOpaque(), Unmanaged.passUnretained(kCFBooleanTrue).toOpaque()) }
         }
         return sb
+    }
+}
+
+/// AUDIO_OPUS (0x07, PROTOCOL.md): one 10 ms packet, 48 kHz stereo, into s16 PCM, with the system's own decoder
+final class OpusDecoder {
+    private let conv: AVAudioConverter, inFmt: AVAudioFormat, outFmt: AVAudioFormat
+    init?() {
+        var d = AudioStreamBasicDescription(mSampleRate: 48000, mFormatID: kAudioFormatOpus, mFormatFlags: 0, mBytesPerPacket: 0, mFramesPerPacket: 480, mBytesPerFrame: 0, mChannelsPerFrame: 2, mBitsPerChannel: 0, mReserved: 0)
+        guard let i = AVAudioFormat(streamDescription: &d), let o = AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: 48000, channels: 2, interleaved: true), let c = AVAudioConverter(from: i, to: o) else { fputs("[RED] sound: no Opus decoder\n", stderr); return nil }
+        conv = c; inFmt = i; outFmt = o
+    }
+    func decode(_ packet: Data) -> Data? {
+        guard !packet.isEmpty, packet.count <= 2000, let out = AVAudioPCMBuffer(pcmFormat: outFmt, frameCapacity: 480) else { return nil }
+        let b = AVAudioCompressedBuffer(format: inFmt, packetCapacity: 1, maximumPacketSize: packet.count)
+        packet.copyBytes(to: b.data.assumingMemoryBound(to: UInt8.self), count: packet.count); b.byteLength = UInt32(packet.count); b.packetCount = 1
+        b.packetDescriptions?.pointee = AudioStreamPacketDescription(mStartOffset: 0, mVariableFramesInPacket: 0, mDataByteSize: UInt32(packet.count))
+        var given = false, err: NSError?
+        conv.convert(to: out, error: &err) { _, st in if given { st.pointee = .noDataNow; return nil }; given = true; st.pointee = .haveData; return b }
+        guard err == nil, out.frameLength > 0, let p = out.int16ChannelData else { return nil }
+        return Data(bytes: p[0], count: Int(out.frameLength) * 4)
     }
 }
 
