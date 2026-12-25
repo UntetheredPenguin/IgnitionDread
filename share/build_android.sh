@@ -15,7 +15,7 @@ B=build; OUT=../out
 mkdir -p "$B" "$OUT"
 find "$B" -mindepth 1 -delete
 "$BT/aapt2" compile --dir res -o "$B/res.zip"
-"$BT/aapt2" link -I "$AJ" --manifest AndroidManifest.xml -A assets -o "$B/base.apk" "$B/res.zip" --java "$B/gen" --min-sdk-version 26 --target-sdk-version 34
+"$BT/aapt2" link -I "$AJ" --manifest AndroidManifest.xml -A assets -o "$B/base.apk" "$B/res.zip" --java "$B/gen" --min-sdk-version 26 --target-sdk-version 34 ${EXO_TEST_PKG:+--rename-manifest-package "$EXO_TEST_PKG"} ${EXO_TEST_VER:+--version-name "$EXO_TEST_VER" --replace-version}
 mkdir -p "$B/classes" "$B/dex"
 javac -nowarn -Xlint:-options --release 8 -classpath "$AJ" -d "$B/classes" $(find src "$B/gen" -name '*.java')
 "$BT/d8" --release --min-api 26 --lib "$AJ" --output "$B/dex" $(find "$B/classes" -name '*.class')
@@ -48,6 +48,8 @@ fi
 "$CC" -shared -fPIC -O2 -DDHT_SEARCH_RETRANSMIT=2 -Wall -Wno-unused-function -o "$B/lib/lib/arm64-v8a/libsharelink.so" "$J/host/link_jni.c" "$J/host/ldn_link.c" "$J/host/ldn_rendezvous.c" \
     "$J/host/hle_sharelink.c" "$J/third_party/monocypher/monocypher.c" "$J/third_party/dht/dht.c" -llog
 (cd "$B/lib" && zip -q -u ../unsigned.apk lib/arm64-v8a/libsharelink.so)
+# the update button needs the key of the update files (only the ready-made app has it): a copy built here shows no button. EXO_UPDATE_CONF: that file; EXO_TEST_PKG: another package name for tests
+if [ -n "${EXO_UPDATE_CONF:-}" ]; then mkdir -p "$B/conf/assets" && cp "$EXO_UPDATE_CONF" "$B/conf/assets/update.txt" && (cd "$B/conf" && zip -q -u ../unsigned.apk assets/update.txt); fi
 "$BT/zipalign" -f 4 "$B/unsigned.apk" "$B/aligned.apk"
 mkdir -p "$OUT"; cp -f "$B/aligned.apk" "$OUT/OrbitalsShare-unsigned.apk"   # (24 Dec) for the Lite Builder: it signs this one with the player's own key, no Android tools needed
 KS="$HOME/.android/debug.keystore"

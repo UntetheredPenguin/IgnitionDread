@@ -241,6 +241,7 @@ public final class LauncherActivity extends Activity {
         if (own) first(row(l, "Play its own player", "That device is already in an online game with someone elsewhere. You take control of its own player, and this handheld becomes its controller and second screen.\n\nThe online partner keeps their own player, so you cannot choose between player 1 and player 2.", "Join", w -> goOnline(d[1], port, d[0])));
         else { first(row(l, "Player 1", "This device is your main controller and second screen.", "Join", w -> go(d[1], port, d[0], true))); row(l, "Player 2", "You join as the second player.", "Join", w -> go(d[1], port, d[0], false)); }
     }
+    private String updateTo;   // the newer version that was found
     private void pageOptions() {
         LinearLayout l = frame("Options", null, "Controls", "Picture", "Help"); View f;
         if (tab == 0) {
@@ -253,6 +254,11 @@ public final class LauncherActivity extends Activity {
             option(l, "Follow the other player", "If the other player's picture does not fit the screen, their character is kept in view instead of the centre of the picture.", onOff(P_PAN, false));
             option(l, "Frame rate and delay", "Shows the frame rate and the delay in milliseconds during play. Useful for bug reports.", onOff(P_HUD, true));
         } else f = row(l, "Generate a bug report", "Creates a text with your device model, these options and the app's most recent messages. Addresses and codes are removed. You can read all of it first, and nothing is sent unless you share it.", "Make", w -> ProblemReport.show(this, prefs));
+        if (tab == 2 && Updater.available(this)) row(l, updateTo == null ? "Check for updates" : "Update to version " + updateTo, "You have version " + Updater.version(this) + ". ExoLink contacts GitHub only when you press this. Your settings and friends are kept.", updateTo == null ? "Check" : "Update", w -> {
+            if (updateTo != null) { Updater.install(this, this::say); return; }
+            say("Check for updates", "Looking for a newer version…");
+            Updater.check(this, this::say, v -> { updateTo = v[0]; if (page.equals("options") && tab == 2) { show("options", 2); View b = content.findViewWithTag("Update to version " + v[0]); if (b != null) { pick(b); b.requestFocus(); } }
+                say("Version " + v[0] + " is available", v[1].isEmpty() ? "Press Update to install it." : v[1]); }); });
         first(f);
     }
     private Step onOff(String key, boolean def) { return d -> { boolean on = prefs.getBoolean(key, def); if (d != 0) { on = !on; prefs.edit().putBoolean(key, on).apply(); } return on ? "On" : "Off"; }; }
@@ -289,7 +295,7 @@ public final class LauncherActivity extends Activity {
             {"ColourHulk", "The Colour Hulk"}, {"GravityHulk", "The Gravity Hulk"}, {"PumpHulk", "Frozen Depths: the Pump Hulk"}, {"CargoShip", "The Cargo Ship"},
             {"ShipGraveyard", "The Ship Graveyard"}, {"FactoryTrench", "The Factory"}, {"SecretGardens", "The Secret Gardens"}, {"TogenBossFight", "Togen"}};
     private void pageOnline() {
-        String[][] about = {{"Room code", "The other player shares their game with you.\n\nIn their launcher, under Play online, they switch on \"The other player has no game\" and give you a code of four words."},
+        String[][] about = {{"Room code", "The other player shares their game with you.\n\nIn their launcher, under Play online, they switch on \"Share my picture online\" and give you a code of four words."},
             {"Friends", "Add each other's friend codes once. After that, you no longer need a room code."}, {"Quick Match", "Finds someone who is sharing a game at this chapter."}};
         LinearLayout l = frame("Over the internet", about[tab], "Room code", "Friends", "Quick Match");
         if (tab == 0) {

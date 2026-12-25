@@ -303,11 +303,12 @@ final class Game: ObservableObject {
     lazy var shaderStatus: String = {
         func count(_ dir: URL, prefix: String?) -> Int {
             ((try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)) ?? []).filter { u in u.pathExtension == "keys" && (prefix.map { u.lastPathComponent.hasPrefix($0) } ?? true) }
-                .reduce(0) { n, u in guard let h = try? FileHandle(forReadingFrom: u), let b = try? h.read(upToCount: 16), b.count == 16, b.prefix(8) == Data("DMPSOIX2".utf8) else { return n }
+                .reduce(0) { n, u in guard let h = try? FileHandle(forReadingFrom: u), let b = try? h.read(upToCount: 16), b.count == 16, [Data("DMPSOIX2".utf8), Data("DMPSOIX3".utf8)].contains(b.prefix(8)) else { return n }
                     return n + (Int(b[12]) | Int(b[13]) << 8 | Int(b[14]) << 16 | Int(b[15]) << 24) }
         }
         let arch = MTLCreateSystemDefaultDevice()?.architecture.name ?? ""
-        let built = app.map { count($0.appendingPathComponent("Contents/Resources/pso").resolvingSymlinksInPath(), prefix: arch.isEmpty ? nil : arch + "-") } ?? 0
+        let dirs = app.map { a in ["Contents/PlugIns/PipelineArchive.bundle/Contents/Resources/pso", "Contents/Resources/pso"].map { a.appendingPathComponent($0).resolvingSymlinksInPath() } } ?? []
+        let built = dirs.first { FileManager.default.fileExists(atPath: $0.path) }.map { count($0, prefix: arch.isEmpty ? nil : arch) } ?? 0
         let saved = count(supportFolder.appendingPathComponent("pso_archive"), prefix: nil), n = built + saved
         let f = NumberFormatter(); f.numberStyle = .decimal; f.groupingSeparator = " "
         return n == 0 ? "Prepared on first play" : "\(f.string(from: NSNumber(value: n)) ?? String(n)) ready"
@@ -519,7 +520,7 @@ struct LauncherRoot: View {
         case "online": OnlinePage(game: game) { page = "home" }
         case "tools": ToolsPage(game: game) { page = "home" }
         default:
-            TitleScreen(badge: "IgnitionDread · v0.0.22",
+            TitleScreen(badge: "IgnitionDread · v0.0.23",
                 tagline: game.app == nil ? "Put this launcher in the same folder as the game app, then open it again." : "A cooperative adventure in space, on your Mac",
                 chips: [("Game", game.gameStatus), ("Shaders", game.shaderStatus)], items: [
                 ("Play", "Start the game with these settings", { game.play(online: false) }),
@@ -527,7 +528,7 @@ struct LauncherRoot: View {
                 ("Settings", "Graphics, multiplayer, controls and more", { page = "settings" }),
                 ("Tools", "Saves, backups and bug reports", { page = "tools" }),
                 ("Quit", "", { NSApp.terminate(nil) })],
-                footer: "IgnitionDread v0.0.22 by UntetheredPenguin. Your own copy, recompiled on your Mac.")
+                footer: "IgnitionDread v0.0.23 by UntetheredPenguin. Your own copy, recompiled on your Mac.")
         }
     }
 }
@@ -601,7 +602,7 @@ struct SettingsPage: View {
     }
 }
 
-/// Online play: the same keys as the classic launcher (online.*), which the lab app applies at Play (OnlineSettings.apply)
+/// Online play: the same keys as the launcher in the game app (online.*), which the lab app applies at Play (OnlineSettings.apply)
 struct OnlinePage: View {
     @ObservedObject var game: Game; let back: () -> Void
     @State private var tab = startTab()
@@ -629,12 +630,18 @@ struct OnlinePage: View {
     func flag(_ k: String, default def: Bool = false) -> Binding<Bool> {
         Binding(get: { d.object(forKey: k) as? Bool ?? def }, set: { d.set($0, forKey: k); tick += 1 })
     }
+    // (25 Dec) sharing is on unless switched off. "Each device draws one player" needs it, so the two follow each other; its second row only filters Quick Match
+    private var sharing: Bool { d.object(forKey: "online.allowShare") as? Bool ?? true }
+    private var oneEach: Bool { d.bool(forKey: "online.efficiency") }
+    private var effRows: [String] { oneEach ? ["efficiencyAll"] : [] }
+    private func setSharing(_ on: Bool) { d.set(on, forKey: "online.allowShare"); if !on { d.set(false, forKey: "online.efficiency") }; tick += 1 }
+    private func setOneEach(_ on: Bool) { d.set(on, forKey: "online.efficiency"); if on { d.set(true, forKey: "online.allowShare") }; tick += 1 }
     private var rowIds: [String] {
         switch tab {
-        case 0: return ["roomCode", "updateSave", "allowShare", "efficiency", "sixty", "playOnline"]
-        case 1: return ["joinField", "updateSave", "allowShare", "efficiency", "sixty", "playOnline"]
-        case 2: return ["myCode"] + friends.indices.map { "friend_\($0)" } + ["nameField", "codeField", "addFriend", "friendRole", "updateSave", "allowShare", "efficiency", "sixty", "playOnline"]
-        default: return ["chapter", "laterChapters", "updateSave", "allowShare", "efficiency", "sixty", "playOnline"]
+        case 0: return ["roomCode", "updateSave", "allowShare", "efficiency"] + effRows + ["sixty", "playOnline"]
+        case 1: return ["joinField", "updateSave", "allowShare", "efficiency"] + effRows + ["sixty", "playOnline"]
+        case 2: return ["myCode"] + friends.indices.map { "friend_\($0)" } + ["nameField", "codeField", "addFriend", "friendRole", "updateSave", "allowShare", "efficiency"] + effRows + ["sixty", "playOnline"]
+        default: return ["chapter", "laterChapters", "updateSave", "allowShare", "efficiency"] + effRows + ["sixty", "playOnline"]
         }
     }
     private var curId: String { let ids = rowIds; return ids.contains(sel) ? sel : (ids.first ?? "") }
@@ -672,8 +679,9 @@ struct OnlinePage: View {
             d.set(!laterChapters, forKey: "online.laterChapters"); fixChapter(); tick += 1
         case "updateSave":
             d.set(!updateSave, forKey: "online.updateSave"); tick += 1
-        case "allowShare": d.set(!d.bool(forKey: "online.allowShare"), forKey: "online.allowShare"); tick += 1
-        case "efficiency": d.set(!d.bool(forKey: "online.efficiency"), forKey: "online.efficiency"); tick += 1
+        case "allowShare": setSharing(!sharing)
+        case "efficiency": setOneEach(!oneEach)
+        case "efficiencyAll": d.set(!(d.object(forKey: "online.efficiencyAll") as? Bool ?? true), forKey: "online.efficiencyAll"); tick += 1
         case "sixty": d.set(!d.bool(forKey: "online.sixty"), forKey: "online.sixty"); tick += 1
         default: break
         }
@@ -696,8 +704,9 @@ struct OnlinePage: View {
         case "myCode": return ("Your friend code", "Give this 16-character code to your friends so that they can add you on a Mac, iPhone or Android device.")
         case "laterChapters": return ("Show later chapters", "Lets you choose chapters that your save has not reached yet. You then join as the guest of a player who has reached them.")
         case "updateSave": return ("Update save at end of run", "When on, progress made online is kept, and you are asked before an older save is overwritten. When off, your previous save is restored after the game ends.")
-        case "allowShare": return ("The other player has no game", "Shares your game with someone who has only the ExoLink app on a phone or handheld. Your device draws both players' views, which is more demanding.")
-        case "efficiency": return ("Each device draws one player", "Each device draws only its own player's view and receives the other as video, which is faster and cooler. Both players must switch this on.")
+        case "allowShare": return ("Share my picture online", "Sends your picture to the other player when their device needs it. This lets you play with people who only have ExoLink, or whose device draws only one player.")
+        case "efficiency": return ("Each device draws one player", "Your device draws only your own view and receives the other player's as video. This is faster and cooler, but the other player must share their picture.")
+        case "efficiencyAll": return ("Also play with people who don't share their picture", "Your device then draws both views, which is more demanding: it gets warmer and may run less smoothly. This also applies to people who use ExoLink.\n\nSwitch this off if Quick Match should only find people who share. Friends and room codes always work.")
         case "sixty": return ("60 fps (experimental)", "Runs the game at 60 fps if both players switch this on. Otherwise, online games run at 30 fps.\n\nEach device draws only its own player's view and receives the other as video. If either device cannot keep up, both games change to 30 fps.")
         case "playOnline": return ("Play online", "Starts the game in this online mode with your saved settings.")
         default: return tabInfo
@@ -750,8 +759,15 @@ struct OnlinePage: View {
             }
             Heading(t: "Save & Sharing")
             SwitchRow(label: "Update save at end of run", on: flag("online.updateSave", default: true), selected: !onTabs && cur == "updateSave", onSelect: { sel = "updateSave" }).id("updateSave")
-            SwitchRow(label: "The other player has no game", on: flag("online.allowShare"), selected: !onTabs && cur == "allowShare", onSelect: { sel = "allowShare" }).id("allowShare")
-            SwitchRow(label: "Each device draws one player", on: flag("online.efficiency"), selected: !onTabs && cur == "efficiency", onSelect: { sel = "efficiency" }).id("efficiency")
+            SwitchRow(label: "Share my picture online", on: Binding(get: { sharing }, set: { setSharing($0) }), selected: !onTabs && cur == "allowShare", onSelect: { sel = "allowShare" }).id("allowShare")
+            if !sharing {
+                Text("\u{26A0}\u{FE0E}  Without sharing, you can't play with people who use ExoLink, and Quick Match may find fewer players.").font(Look.text(14)).foregroundStyle(Look.white.opacity(0.85))
+                    .fixedSize(horizontal: false, vertical: true).padding(.leading, 26).padding(.bottom, 4)
+            }
+            SwitchRow(label: "Each device draws one player", on: Binding(get: { oneEach }, set: { setOneEach($0) }), selected: !onTabs && cur == "efficiency", onSelect: { sel = "efficiency" }).id("efficiency")
+            if oneEach {
+                SwitchRow(label: "Also play with people who don't share their picture", on: flag("online.efficiencyAll", default: true), selected: !onTabs && cur == "efficiencyAll", onSelect: { sel = "efficiencyAll" }).id("efficiencyAll").padding(.leading, 26)
+            }
             SwitchRow(label: "60 fps (experimental)", on: flag("online.sixty"), selected: !onTabs && cur == "sixty", onSelect: { sel = "sixty" }).id("sixty")
             HStack { Spacer(); BigButton(title: "Play online", selected: !onTabs && cur == "playOnline") { d.set(modes[tab], forKey: "online.mode"); game.play(online: true) } }.padding(.top, 14).id("playOnline")
         }
@@ -782,7 +798,7 @@ struct ToolsPage: View {
         switch tab {
         case 0: return ["profile", "newProfile", "backup", "restore", "export", "openSave"]
         case 1: return ["repKind", "repTitle", "repSteps", "repSeen", "incLog", "incSys", "incSet", "previewZip", "makeZip"]
-        default: return ["saves", "logs", "app", "sysinfo", "classic", "reset"]
+        default: return ["saves", "logs", "app", "sysinfo", "reset"]
         }
     }
     private var curId: String { let ids = rowIds; return ids.contains(sel) ? sel : (ids.first ?? "") }
@@ -806,7 +822,6 @@ struct ToolsPage: View {
         case "logs": return ("Logs folder", "The game's original logs, which may contain your name and addresses. To share something, use Bug Report instead, which masks them.")
         case "app": return ("The game app", "Shows \(game.app?.lastPathComponent ?? "the game app") in Finder.")
         case "sysinfo": return ("System information", "Shows details of macOS, the processor and the display, without names or serial numbers, and lets you copy them.")
-        case "classic": return ("The classic launcher", "Opens the previous launcher window.")
         case "reset": return ("Reset all settings", "Restores the default value of every launcher setting.")
         default: return ("Bug report", "Describe what happened, preview the masked report, then create the ZIP file.")
         }
@@ -914,7 +929,6 @@ struct ToolsPage: View {
         case "logs": NSWorkspace.shared.open(URL(fileURLWithPath: NSHomeDirectory() + "/Library/Logs/nxnative"))
         case "app": if let a = game.app { NSWorkspace.shared.activateFileViewerSelecting([a]) }
         case "sysinfo": showSysInfo()
-        case "classic": if let a = game.app { NSWorkspace.shared.open(a) }
         case "reset": game.resetAll()
         default: stepRow(id, 1)
         }
@@ -957,8 +971,7 @@ struct ToolsPage: View {
                 ActionRow(label: "Logs folder", action: "Open", selected: !onTabs && cur == "logs", onSelect: { sel = "logs" }) { sel = "logs"; activateRow("logs") }.id("logs")
                 ActionRow(label: "The game app", action: "Show in Finder", selected: !onTabs && cur == "app", onSelect: { sel = "app" }) { sel = "app"; activateRow("app") }.id("app")
                 ActionRow(label: "System information", action: "View", selected: !onTabs && cur == "sysinfo", onSelect: { sel = "sysinfo" }) { sel = "sysinfo"; showSysInfo() }.id("sysinfo")
-                Heading(t: "Launchers & Settings")
-                ActionRow(label: "The classic launcher", action: "Open", selected: !onTabs && cur == "classic", onSelect: { sel = "classic" }) { sel = "classic"; activateRow("classic") }.id("classic")
+                Heading(t: "Settings")
                 ActionRow(label: "Every setting, on every page", action: "Reset", selected: !onTabs && cur == "reset", onSelect: { sel = "reset" }) { sel = "reset"; game.resetAll() }.id("reset")
             }
         }
@@ -1075,14 +1088,14 @@ struct BuilderRoot: View {
                 #endif
             }   // (tests)
         } else if page == "home" {
-            TitleScreen(badge: "IgnitionDread · v0.0.22", tagline: "Build the game for your Mac, iPhone and other devices from your own copy",
+            TitleScreen(badge: "IgnitionDread · v0.0.23", tagline: "Build the game for your Mac, iPhone and other devices from your own copy",
                 chips: [("Game file", nup.isEmpty ? "Not chosen" : (nupValid ? "Verified" : "Invalid")), ("Output", outFolder.isEmpty ? "Not chosen" : "Chosen")], items: [
                 ("Build", "Choose your game file and what to build", { page = "build" }),
                 ("Output", "Open the folder with the finished apps", {
                     if !outFolder.isEmpty { NSWorkspace.shared.open(URL(fileURLWithPath: outFolder)) }
                     else if let b = builderDir { NSWorkspace.shared.open(b.appendingPathComponent("out")) }
                 }),
-                ("Quit", "", { NSApp.terminate(nil) })], footer: "IgnitionDread v0.0.22 by UntetheredPenguin. Nothing is built until you press Start.", name: "Builder")
+                ("Quit", "", { NSApp.terminate(nil) })], footer: "IgnitionDread v0.0.23 by UntetheredPenguin. Nothing is built until you press Start.", name: "Builder")
         } else {
             Page(title: "Build", tabs: [], tab: $tab, back: { page = "home" }, detail: buildDetail, atTop: { buildIds.first == sel },
                  rowMove: { d in if let i = buildIds.firstIndex(of: sel), buildIds.indices.contains(i + d) { sel = buildIds[i + d] } },

@@ -485,7 +485,7 @@ func (l *onlineLink) judge(s string) {
 	case !l.them.full:
 		why = "The other player uses ExoLink too. One of you needs the game."
 	case !l.them.share || l.them.eff:
-		why = "Ask the other player to switch on \"The other player has no game\"."
+		why = "Ask the other player to switch on \"Share my picture online\"."
 	case mine >= 0 && (theirs >= 0 && theirs != mine || l.them.reached <= mine):
 		why = "The other player has not reached this chapter."
 	}

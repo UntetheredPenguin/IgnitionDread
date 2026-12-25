@@ -110,7 +110,7 @@ final class LiteLauncherViewController: UIViewController, UITextFieldDelegate {
     private func addOnline(_ left: UIStackView) {
         left.setCustomSpacing(20, after: left.arrangedSubviews.last!)
         left.addArrangedSubview(text("Over the internet", 20, bold: true))
-        left.addArrangedSubview(text("The other player shares their game with you. In their launcher, under Play Online, they switch on \"The other player has no game\" and give you the four words of the room code.", 12, secondary: true))
+        left.addArrangedSubview(text("The other player shares their game with you. In their launcher, under Play Online, they switch on \"Share my picture online\" and give you the four words of the room code.", 12, secondary: true))
         func field(_ f: UITextField, _ hint: String) { f.placeholder = hint; f.borderStyle = .roundedRect; f.autocapitalizationType = .none; f.autocorrectionType = .no; f.delegate = self }
         field(roomField, "room code: four words"); roomField.text = UserDefaults.standard.string(forKey: "room")
         let join = UIButton(configuration: .filled()); join.setTitle("Join", for: .normal)

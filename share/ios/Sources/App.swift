@@ -54,6 +54,17 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         nav.navigationBar.prefersLargeTitles = true
         nav.overrideUserInterfaceStyle = .dark
         nav.viewControllers[0].navigationItem.rightBarButtonItem = UIBarButtonItem(title: "Generate a bug report", primaryAction: UIAction { [weak nav] _ in nav?.pushViewController(ReportViewController(), animated: true) })
+        let up = UIBarButtonItem(title: "Check for updates", primaryAction: UIAction { [weak nav] _ in
+            Task { @MainActor in   // asked only when this is pressed; Apple does not let the app replace itself, so it opens the release page
+                let v = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0"; var title = "Check for updates", text = "You have the latest version, \(v).", open = false
+                switch await UpdateCheck.ask(current: v) { case .newest: break; case .newer(let i): title = "Version \(i.version) is available"; open = true
+                    text = "Make ExoLink again with the new ExoLink Builder, then sign and install it with the same Apple ID. Your settings and friends are kept."
+                    case .failed(let t): text = t }
+                let a = UIAlertController(title: title, message: text, preferredStyle: .alert)
+                if open { a.addAction(UIAlertAction(title: "Open the release page", style: .default) { _ in UIApplication.shared.open(UpdateCheck.page) }) }
+                a.addAction(UIAlertAction(title: open ? "Later" : "OK", style: .cancel)); nav?.present(a, animated: true)
+            } })
+        nav.viewControllers[0].navigationItem.rightBarButtonItems = [nav.viewControllers[0].navigationItem.rightBarButtonItem!, up]
         w.rootViewController = nav; w.makeKeyAndVisible(); window = w
         DispatchQueue.main.async { _ = liteAutoStart(nav) }   // (tests: DM_LITE_AUTO)
         if ProcessInfo.processInfo.environment["EXO_REPORT_PAGE"] != nil { nav.pushViewController(ReportViewController(), animated: false) }   // (tests)

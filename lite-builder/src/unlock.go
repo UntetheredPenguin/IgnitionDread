@@ -13,7 +13,7 @@ import (
 	"path/filepath"
 )
 
-// The ready-made apps (share/prebuilt/*.locked: iPhone, Windows, Linux) are encrypted. The key comes from the player's own game file: the checksum of one of
+// The ready-made apps (share/prebuilt/*.locked: Android, iPhone, Windows, Linux) are encrypted. The key comes from the player's own game file: the checksum of one of
 // its small program files. The key is not in this source and not in the download.
 // File: "EXOL1\n", number of slots (1 byte), per slot nonce (12) + the content key, encrypted for one version of the game (32 + 16), then nonce (12) + the app.
 const (
@@ -117,7 +117,8 @@ var readyApps = map[string]struct {
 	locked, name string
 	mode         os.FileMode
 }{
-	"ios":     {"ExoLink-iPhone.locked", "OrbitalsExoLink.ipa", 0644}, // unsigned: Apple wants each player to sign it with their own Apple ID (Sideloadly does that)
+	"android": {"ExoLink-Android.locked", "OrbitalsExoLink.apk", 0644}, // signed with the project's key: later versions install over it
+	"ios":     {"ExoLink-iPhone.locked", "OrbitalsExoLink.ipa", 0644},  // unsigned: Apple wants each player to sign it with their own Apple ID (Sideloadly does that)
 	"windows": {"ExoLink-Windows.locked", "OrbitalsExoLink.exe", 0755},
 	"linux":   {"ExoLink-Linux.locked", "OrbitalsExoLink", 0755},
 }

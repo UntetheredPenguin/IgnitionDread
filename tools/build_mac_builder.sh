@@ -1,5 +1,5 @@
 #!/bin/bash
-# Compiles the IgnitionDread PC-style Builder & Launcher Mac apps (v0.0.22) from pcstyle/PCStyle.swift.
+# Compiles the IgnitionDread PC-style Builder & Launcher Mac apps (v0.0.23) from pcstyle/PCStyle.swift.
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")/.." && pwd)
 PC="$HERE/pcstyle"
@@ -28,7 +28,7 @@ for kind in builder launcher; do
 <key>CFBundleExecutable</key><string>PCStyle</string>
 <key>CFBundleIdentifier</key><string>$BID</string>
 <key>CFBundleName</key><string>$NAME</string>
-<key>CFBundleShortVersionString</key><string>0.0.22</string>
+<key>CFBundleShortVersionString</key><string>0.0.23</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleIconFile</key><string>builder</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>

@@ -40,7 +40,7 @@ body:
     id: version
     attributes:
       label: Which version did you start from?
-      placeholder: 0.0.21
+      placeholder: 0.0.23
     validations: {required: true}
   - type: checkboxes
     id: ok

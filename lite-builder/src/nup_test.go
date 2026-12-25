@@ -55,7 +55,7 @@ func TestSignedOnce(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	t.Setenv("AppData", t.TempDir())
-	raw, err := os.ReadFile("../../share/prebuilt/OrbitalsShare-unsigned.apk")
+	raw, err := os.ReadFile("../../share/out/OrbitalsShare-unsigned.apk")
 	if err != nil {
 		t.Skip("no ready-made app here")
 	}

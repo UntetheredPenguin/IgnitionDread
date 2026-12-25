@@ -1,6 +1,9 @@
 # IgnitionDread: A reimagined way to play Orbitals on a Mac, iPhone, Android, and more!
 
-**IgnitionDread, version 0.0.22.** Orbitals is a co-operative game for two players. IgnitionDread turns **your own copy** of it into apps that let you play on one screen, on two devices in your home, or online.
+> [!IMPORTANT]
+> **Please move to version 0.0.23, whichever version you have now.** In earlier versions, some online settings stopped you from finding other players. From this version on, updating is much easier, too. **[How to update each app](docs/updating.md)**
+
+**IgnitionDread, version 0.0.23.** Orbitals is a co-operative game for two players. IgnitionDread turns **your own copy** of it into apps that let you play on one screen, on two devices in your home, or online.
 
 <h6>You need your own copy of the game. This project contains no game files, keys or console software. You supply a <code>.nup</code> file made from your own legally dumped copy of the game (Standard or Deluxe edition with update 1.0.5; the title screen shows 1.1.2). The project is not affiliated with or endorsed by the makers of the game or Nintendo.</h6>
 
@@ -59,6 +62,8 @@ The game uses Metal 4, and the Xcode version needed to build it requires **macOS
 5. The build takes about half an hour. The finished app is in the *Orbitals* folder on your desktop.
 
 The first time you start the game, it takes a few minutes longer than usual.
+
+**Updating from an earlier version:** keep the old builder folder and unpack the new one next to it. The new builder finds the old folder and asks whether it may use its files. Choose *Yes*, and use the same settings as last time. In our test, the update took about three minutes instead of more than twenty. Your saves are kept, and you can delete the old folder afterwards. [Updating](docs/updating.md) explains this for every app.
 
 <details><summary>Building from the Terminal</summary>
 
@@ -136,6 +141,7 @@ With a free Apple ID, an app works for **7 days**. After that, repeat step 3; yo
 ## Playing
 
 - **[Ways to play](docs/ways-to-play.md):** one Mac, two devices, a handheld with a TV, or online, and [the buttons that change your view](docs/ways-to-play.md#changing-the-view).
+- **[Updating](docs/updating.md):** how to move to a new version on each device.
 - **[The in-game menu](docs/menu-during-play.md):** how to open it and what each option does.
 - **[Experimental features](docs/experimental.md):** frame generation, single tick on the iPhone and more. All of them are off by default.
 - **[Launcher options](docs/options.md):** every option explained. You do not need to change any of them to play.

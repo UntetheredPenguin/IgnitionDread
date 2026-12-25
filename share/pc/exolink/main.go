@@ -23,7 +23,7 @@ import (
 //go:embed ui
 var uiFS embed.FS
 
-var version = "0.0.22"
+var version = "0.0.23"
 
 var (
 	logMu    sync.Mutex
@@ -187,6 +187,7 @@ func main() {
 		os.Exit(1)
 	}
 	note("Orbitals ExoLink v%s on %s/%s", version, runtime.GOOS, runtime.GOARCH)
+	go cleanUpdate()
 	mux := http.NewServeMux()
 	file := func(path, kind string) http.HandlerFunc {
 		return func(w http.ResponseWriter, r *http.Request) {
@@ -226,6 +227,7 @@ func main() {
 		note("steam: %s", t)
 		reply(w, map[string]any{"text": t, "ok": err == nil})
 	})
+	mux.HandleFunc("/api/update", func(w http.ResponseWriter, r *http.Request) { reply(w, updateAPI(r, restartAs)) })
 	mux.HandleFunc("/api/store", func(w http.ResponseWriter, r *http.Request) {
 		if b, err := io.ReadAll(io.LimitReader(r.Body, 1<<20)); r.Method == http.MethodPost && err == nil {
 			saveStore(b)

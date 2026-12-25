@@ -38224,6 +38224,18 @@ index b8fee246c..923c5eee8 100644
  uint64_t dm_gfx_capture_next(void (*cb)(void *cgimage, void *ctx), void *ctx);   // graphics side: async screenshot of the next presented frame at the game's cropped presented size (nvn_mtl.m); cb runs once with a CGImageRef or NULL
  void dm_gfx_capture_cancel(uint64_t id);         // cancel a pending dm_gfx_capture_next request (0 = any); invokes its callback with NULL if not yet consumed
  void dm_shot_written(const char *path, int ok);   // The graphics side finished writing a screenshot to disk (diag.c: DM_TICK_HOLD=E:SHOT unfreezes on this)
+diff --git a/dm/host/dm_input.h b/dm/host/dm_input.h
+index 11db8c307..8eab7ec08 100644
+--- a/dm/host/dm_input.h
++++ b/dm/host/dm_input.h
+@@ -55,6 +55,7 @@ uint64_t dm_cheats_keys(void);
+ #define DM_PLAYERS 8   // npads No1..No8; player 1 is the Handheld npad in handheld mode (DM_OPMODE=0)
+ void dm_pad_set(uint64_t buttons, int32_t lx, int32_t ly, int32_t rx, int32_t ry);
+ void dm_pad_set_player(int player, uint64_t buttons, int32_t lx, int32_t ly, int32_t rx, int32_t ry);   // player 0..DM_PLAYERS-1 (player 1..8)
++void dm_pad_set_remote(int player, uint64_t buttons, int32_t lx, int32_t ly, int32_t rx, int32_t ry);   // the same for the person online: in online play dm_pad_set_player refuses every player but the first
+ void dm_pad_players(uint32_t mask);   // bit p: player p + 1 has a controller; player 1 always counts as connected (the keyboard, the touch gamepad, DM_KEYS)
+ int dm_players_reported(void);   // the players the game sees: player 1 and each player whose npad it supports, a split pair of Joy-Cons as two (hle_hid.c), as the controller applet counts them (ctrl_prompt.h). Any thread
+ // Live controller motion (hle_hid.c, motion_fusion.h): player 0..DM_PLAYERS-1's gyro and accelerometer as GameController reports them, acceleration in G (gravity direction,
 diff --git a/dm/host/front_mac.m b/dm/host/front_mac.m
 index 380aa8205..da3fb00a5 100644
 --- a/dm/host/front_mac.m
@@ -40260,10 +40272,26 @@ index a8c26bf85..9ea5bfe42 100644
      if (!enabled || !output || suspended) { pthread_mutex_unlock(&lock); return; }
      uint32_t changed = 0;
 diff --git a/dm/host/hle_hid.c b/dm/host/hle_hid.c
-index 2c2e7880d..6e5fcfda5 100644
+index 2c2e7880d..018d9bc5a 100644
 --- a/dm/host/hle_hid.c
 +++ b/dm/host/hle_hid.c
-@@ -308,10 +308,29 @@ static void *ctl_main(void *arg) {
+@@ -72,7 +72,14 @@ void dm_input_set(uint64_t buttons, int32_t lx, int32_t ly, int32_t rx, int32_t
+     uint64_t old = atomic_exchange(&g_btn, buttons); atomic_fetch_or(&g_latch, buttons & ~old); atomic_fetch_or(&g_peek_latch, buttons & ~old); atomic_store(&g_axes, pack(lx, ly, rx, ry));
+     shake_note();
+ }
+-void dm_pad_set_player(int p, uint64_t buttons, int32_t lx, int32_t ly, int32_t rx, int32_t ry) {
++// (25 Dec) Online play: each person has one player, their own. Everything at this end (controllers, keyboard, touch, devices at home) is player 1; player 2 belongs to the person online, whose
++// inputs come through dm_pad_set_remote alone (share_apple.m). So a second controller, the keyboard beside one, or a second device can never steer the other person's player
++int dm_net_lan(void) __attribute__((weak));
++static int online_other(int p) { return p > 0 && dm_net_lan && dm_net_lan(); }
++static void pad_put(int p, uint64_t buttons, int32_t lx, int32_t ly, int32_t rx, int32_t ry);
++void dm_pad_set_player(int p, uint64_t buttons, int32_t lx, int32_t ly, int32_t rx, int32_t ry) { if (!online_other(p)) pad_put(p, buttons, lx, ly, rx, ry); }
++void dm_pad_set_remote(int p, uint64_t buttons, int32_t lx, int32_t ly, int32_t rx, int32_t ry) { pad_put(p, buttons, lx, ly, rx, ry); }
++static void pad_put(int p, uint64_t buttons, int32_t lx, int32_t ly, int32_t rx, int32_t ry) {
+     if (p < 0 || p >= DM_PLAYERS) return;
+     uint64_t old = atomic_exchange(&g_pad_btn[p], buttons); atomic_fetch_or(&g_pad_latch[p], buttons & ~old); atomic_fetch_or(&g_peek_latch, buttons & ~old); atomic_store(&g_pad_axes[p], pack(lx, ly, rx, ry));
+     if (!p) shake_note();
+@@ -308,10 +315,29 @@ static void *ctl_main(void *arg) {
                  if (!strcmp(line, "amiibo-remove")) { void dm_amiibo_remove(void); dm_amiibo_remove(); continue; }
                  if (!strcmp(line, "dump")) { crash_dump_now("DM_CTL dump"); continue; }
                  if (!strncmp(line, "atrace ", 7)) { void probe_atrace(uint64_t lo, uint64_t n); char *e2; uint64_t a = strtoull(line + 7, &e2, 16); probe_atrace(a, strtoull(e2, NULL, 0)); continue; }   // probe.c
@@ -40293,7 +40321,7 @@ index 2c2e7880d..6e5fcfda5 100644
                  if (!strcmp(line, "restop")) { void dm_gfx_restop(void); dm_gfx_restop(); continue; }   // what the residency set holds (nvn_mtl.m res_top)
                  if (!strcmp(line, "memtrim")) { void dm_gfx_memtrim(void); dm_gfx_memtrim(); continue; }   // a memory pressure trim at the next submission, as a warn asks on iOS (nvn_mtl.m mem_trim)
                  if (!strncmp(line, "addr ", 5)) { void dm_gfx_addr_note(uint64_t a, char *note, size_t n); char note[600]; uint64_t a = strtoull(line + 5, NULL, 16);   // what the host knows of a guest address
-@@ -323,11 +342,24 @@ static void *ctl_main(void *arg) {
+@@ -323,11 +349,24 @@ static void *ctl_main(void *arg) {
                  if (!strncmp(line, "peek ", 5)) { void dm_ctl_peek(uint64_t a, int n); char *e2; uint64_t a = strtoull(line + 5, &e2, 16); dm_ctl_peek(a, (int)strtol(e2, NULL, 0)); continue; }
                  if (!strncmp(line, "memdump ", 8)) { void dm_ctl_memdump(uint64_t a, uint64_t n, const char *path); char *e2, *e3; uint64_t a = strtoull(line + 8, &e2, 16), n = strtoull(e2, &e3, 0);
                                                       while (*e3 == ' ') e3++; dm_ctl_memdump(a, n, e3); continue; }
@@ -40318,7 +40346,7 @@ index 2c2e7880d..6e5fcfda5 100644
                                                       if (!strncmp(line + 4, "DM_IMU_", 7) || !strcmp(line + 4, "DM_SIX_DELAY")) { void imu_env_reread(void); imu_env_reread(); } } continue; }   // the IMU's switches are read again
                  if (!strncmp(line, "texdump ", 8)) { void dm_gfx_texdump_next(const char *path); dm_gfx_texdump_next(line + 8); LOG("DM_CTL: colour targets of the next frame → %s (as DM_NVN_TEXDUMP)", line + 8); continue; }
                  if (!strncmp(line, "passdump ", 9)) { void dm_gfx_passdump_next(long n); dm_gfx_passdump_next(atol(line + 9)); LOG("DM_CTL: passes of the next %ld frames (as DM_NVN_PASSDUMP)", atol(line + 9)); continue; }
-@@ -339,6 +371,15 @@ static void *ctl_main(void *arg) {
+@@ -339,6 +378,15 @@ static void *ctl_main(void *arg) {
                      dm_touch_script(NULL, 0); continue;
                  }
                  key_step st = {0, 0.15, 0}; char *h = strchr(line, '~'); if (h) { *h = 0; st.hold = atof(h + 1); }
@@ -40334,7 +40362,16 @@ index 2c2e7880d..6e5fcfda5 100644
                  if (line[0] == 'P' && line[1] >= '2' && line[1] <= '0' + DM_PLAYERS && line[2] == ' ') {   // P<n> <keys>: player n's controller, for games that need a second player (Orbitals)
                      void dm_pad_script_player(int p); int p = line[1] - '1'; dm_pad_script_player(p);
                      parse_keys(line + 3, &st);
-@@ -643,6 +684,14 @@ static void note_merged(void) {   // logs the players the game does not see, whe
+@@ -605,7 +653,7 @@ void dm_joy_attach(int p, uint32_t sides) {
+     if (split_q >= 0) seats_check();
+     styles_sync();
+ }
+-void dm_joy_set(int p, int side, uint64_t buttons, int32_t sx, int32_t sy) {
++void dm_joy_set(int p, int side, uint64_t buttons, int32_t sx, int32_t sy) { if (online_other(p)) return;
+     if (p < 0 || p >= DM_PLAYERS || (side != 0 && side != 1)) return;
+     uint64_t old = atomic_exchange(&g_joy_btn[p][side], buttons); atomic_fetch_or(&g_joy_latch[p][side], buttons & ~old);
+     atomic_store(&g_joy_axes[p][side], pack(sx, sy, 0, 0));
+@@ -643,6 +691,14 @@ static void note_merged(void) {   // logs the players the game does not see, whe
  }
  // Players a DM_CTL "P<n> <keys>" line or DM_KEYS "p<n>:" step connected (a scripted controller, kept connected): ORed into the front end's mask, so a front end's change does not drop them
  static _Atomic uint32_t g_script_players, g_front_players = 1;
@@ -40349,17 +40386,18 @@ index 2c2e7880d..6e5fcfda5 100644
  void dm_pad_script_player(int p) {
      if (p <= 0 || p >= DM_PLAYERS || atomic_fetch_or(&g_script_players, 1u << p) >> p & 1) return;
      LOG("DM_KEYS/DM_CTL: player %d's scripted controller connected", p + 1);
-@@ -650,7 +699,8 @@ void dm_pad_script_player(int p) {
+@@ -650,7 +706,9 @@ void dm_pad_script_player(int p) {
  }
  void dm_pad_players(uint32_t mask) {
      atomic_store(&g_front_players, mask);
 -    mask = (mask | 1u | atomic_load(&g_script_players)) & ((1u << DM_PLAYERS) - 1);
 +    uint32_t local_bit = local_touch_player() == 1 ? (1u << 1) : 0u;
++    if (online_other(1)) { mask = 1u; local_bit = 0; }   // (online: no second player at this end)
 +    mask = (mask | 1u | local_bit | atomic_load(&g_script_players) | atomic_load(&g_remote_players)) & ((1u << DM_PLAYERS) - 1);
      uint32_t old = atomic_exchange(&g_players, mask);
      atomic_fetch_and(&g_benched, mask);   // a controller that went away is no longer left out: the next one on its slot is a player until the applet says otherwise
      for (int p = 1; p < DM_PLAYERS; p++) if ((old ^ mask) >> p & 1 && !(mask >> p & 1)) {
-@@ -813,6 +863,34 @@ static void fill_joy(NpadState *s, npad_ref r) {
+@@ -813,6 +871,34 @@ static void fill_joy(NpadState *s, npad_ref r) {
      s->buttons = (b & 0x0f00ffffull) | stick_dirs(a);
      s->attributes = ATTR_CONNECTED | (left ? ATTR_LEFT_CONN : 0) | (right ? ATTR_RIGHT_CONN : 0);
  }
@@ -40394,7 +40432,7 @@ index 2c2e7880d..6e5fcfda5 100644
  // Fold a whole controller's buttons and sticks onto one Joy-Con. In horizontal hold, also convert the sideways diamond and L/R shoulders back to upright Joy-Con buttons and SL/SR (inverse of pad_jc1.h jc1_sideways_buttons), matching the axis rotation below.
  static uint64_t single_joy_fold(uint32_t style, uint64_t buttons, int32_t a[4]) {
      int side = style == STYLE_JOYRIGHT;
-@@ -866,12 +944,13 @@ static void fill(NpadState *s, uint32_t id, uint32_t style) {
+@@ -866,12 +952,13 @@ static void fill(NpadState *s, uint32_t id, uint32_t style) {
      uint32_t shown = kind_style(ref, id);
      if (!(shown & style) || ref.pad < 0 || ref.pad >= DM_PLAYERS) return;   // no controller of this id / style: attributes = 0
      if (ref.kind >= KIND_DUAL) { fill_joy(s, ref); return; }
@@ -40410,7 +40448,7 @@ index 2c2e7880d..6e5fcfda5 100644
          b = atomic_load(&g_btn) | atomic_exchange(&g_latch, 0);
          uint64_t k = atomic_load(&g_axes); for (int i = 0; i < 4; i++) a[i] = ax(k, i);
      }
-@@ -881,9 +960,14 @@ static void fill(NpadState *s, uint32_t id, uint32_t style) {
+@@ -881,9 +968,14 @@ static void fill(NpadState *s, uint32_t id, uint32_t style) {
      }
      // The physical sources so far (DM_REC records them, DM_BTN_SHAKE only from player 1's own controller and the keyboard, as shake_note), then the scripted path
      if (atomic_load_explicit(&g_rec_on, memory_order_relaxed))
@@ -40426,7 +40464,7 @@ index 2c2e7880d..6e5fcfda5 100644
      if (atomic_load(&g_hold)) { b = 0; memset(a, 0, sizeof a); }   // an applet is in front: the game reads nothing (the latches were taken all the same)
      if (!pl && dm_stick_motion_enabled()) a[2] = a[3] = 0;
      uint32_t halves = ATTR_LEFT_CONN | ATTR_RIGHT_CONN;
-@@ -2007,8 +2091,10 @@ static uint32_t vib_valid(uint32_t h, int *motor) {
+@@ -2007,8 +2099,10 @@ static uint32_t vib_valid(uint32_t h, int *motor) {
      }
      return 0;
  }
@@ -42079,10 +42117,10 @@ index f527aca98..cd1acfeb9 100644
  }
 diff --git a/dm/host/ldn_link.c b/dm/host/ldn_link.c
 new file mode 100644
-index 000000000..8046ee53b
+index 000000000..be1d8c1cd
 --- /dev/null
 +++ b/dm/host/ldn_link.c
-@@ -0,0 +1,621 @@
+@@ -0,0 +1,635 @@
 +// The link between this app and the other player's app for online play (DM_NET_LAN, local): what the virtual local-wireless network (hle_ldnnet.c) sends to and
 +// receives from the other app. One UDP socket (IPv6 with IPv4 mapped), a password-authenticated key exchange, then every packet encrypted and authenticated.
 +//
@@ -42228,17 +42266,19 @@ index 000000000..8046ee53b
 +    strlcpy(g_me.cp, (e = getenv("DM_NET_CHECKPOINT")) && *e && !strchr(e, ' ') ? e : "-", sizeof g_me.cp);   // the save's HighestCheckpointName (launcher)
 +}
 +static void caps_send(void) {   // caller holds g_lm
-+    char t[160]; int n = snprintf(t + 1, sizeof t - 1, "v1 full=%d share=%d eff=%d ch=%s reached=%d step=%d max=%d cp=%s", g_me.full, g_me.share, g_me.eff, g_me.ch, g_me.reached, g_me.step, g_me.max, g_me.cp);
++    // (25 Dec) "Each device draws one player" is a wish, never a condition: it is only told to a full game that shares, which then sends its picture. Everyone else sees an
++    // ordinary sharing game that draws both views (0.0.22 and older turn an app away that says eff=1 to them). Sent once a second, so the partner's own choices are known by the next one
++    int eff = g_me.eff && g_them.got && g_them.full && g_them.share;
++    char t[160]; int n = snprintf(t + 1, sizeof t - 1, "v1 full=%d share=%d eff=%d ch=%s reached=%d step=%d max=%d cp=%s", g_me.full, g_me.share, eff, g_me.ch, g_me.reached, g_me.step, g_me.max, g_me.cp);
 +    t[0] = (char)0xC1; seal_send_fwd(t, (size_t)n + 1);
 +}
 +// (24 Dec) Games at 30 and at 60 steps a second get out of step at once (puzzles, BUG-056): such a pair does not start at all, whatever the way they met. An app that does not say
 +// its step (0: older) is taken as before; 20 and 24 go with 30
 +static int step_clash(const caps_t *a, const caps_t *b) { return a->full && b->full && a->step > 0 && b->step > 0 && (a->step > 45) != (b->step > 45); }
-+// Allowed? 1 yes; 0 no, with why. A lite app needs a sharing partner that draws (not efficiency); efficiency needs a sharing partner; a later chapter needs one who reached it
++// Allowed? 1 yes; 0 no, with why. A lite app needs a sharing partner; a later chapter needs one who reached it
 +static int caps_judge(const caps_t *a, const caps_t *b, char *why, size_t wn) {
 +    for (int k = 0; k < 2; k++) { const caps_t *x = k ? b : a, *y = k ? a : b;
-+        if (!x->full && !(y->full && y->share && !y->eff)) { snprintf(why, wn, "a lite app needs a partner who allows screen share (and draws both views)"); return 0; }
-+        if (x->full && x->eff && y->full && !y->share) { snprintf(why, wn, "efficiency mode needs a partner who allows screen share"); return 0; }
++        if (!x->full && !(y->full && y->share)) { snprintf(why, wn, "a lite app needs a partner who allows screen share"); return 0; }
 +    }
 +    if (step_clash(a, b)) { snprintf(why, wn, "One game runs at %d frames a second, the other at %d. Choose 30 on both devices and start again.", a->step, b->step); return 0; }
 +    int ca = chapter_index(a->ch), cb = chapter_index(b->ch);
@@ -42275,6 +42315,14 @@ index 000000000..8046ee53b
 +    if (slow) LOG("[net] link: %.1f frames a second at 60 (%d of 4)", f, slow);
 +    if (slow >= 4) rate_down("This device could not keep up at 60 fps.");
 +}
++// (25 Dec) An ExoLink partner: one game runs, here, and draws both players in turns. At online play's 30 each player got 15; no second game has to keep step, so it runs at 60 (30 each) while
++// they are linked, and at 30 again without them (the next partner may have a game). One wide picture for both (DM_SHARE_WIDE) shows each player every frame: it stays at 30
++static int g_lite60; int dm_share_wide(void) __attribute__((weak));
++static void lite_rate(void) {   // caller holds g_lm
++    int on = g_up && g_me.full && g_them.got && !g_them.full && g_verdict == 1 && !(dm_share_wide && dm_share_wide());
++    if (on == g_lite60 || !dm_fps_target_live) return;
++    g_lite60 = on; int t = dm_fps_target_live(on ? 60 : 30); LOG("[net] link: %s: the game runs at %d", on ? "an ExoLink player plays along" : "without an ExoLink player", t);
++}
 +static const char *k_chapters[] = {"SettlementInterior", "FirstArrival", "MusicHulk", "ColourHulk", "GravityHulk", "PumpHulk", "CargoShip", "ShipGraveyard",
 +                                    "FactoryTrench", "SecretGardens", "TogenBossFight"};   // (the launcher's Chapters.list order)
 +static int chapter_index(const char *ch) { for (size_t i = 0; i < sizeof k_chapters / sizeof *k_chapters; i++) if (!strcmp(ch, k_chapters[i])) return (int)i; return -1; }
@@ -42282,13 +42330,14 @@ index 000000000..8046ee53b
 +// (views plan 4) Saves at different points: the player further behind (fewer chapters reached) is warned now and asked at the end of play (the launcher, Launcher.swift
 +// OnlineSave), through the marker file DM_NET_MISMATCH_FILE; only with "Update save at end of run" on (DM_NET_UPDATE_SAVE=1) and two full games
 +void dm_front_save_mismatch(void) __attribute__((weak));   // front_mac.m: the warning with its 5 s countdown (B / Esc leaves multiplayer)
-+static void save_check(void) {   // caller holds g_lm, after an allowed verdict
++static int save_check(void) {   // 1: the warning is shown   // caller holds g_lm, after an allowed verdict
 +    const char *u = getenv("DM_NET_UPDATE_SAVE"), *f = getenv("DM_NET_MISMATCH_FILE");
-+    if (!g_them.full || !g_me.full || !u || atoi(u) <= 0) return;
-+    if (g_me.reached >= g_them.reached) { if (strcmp(g_me.cp, g_them.cp)) LOG("[net] saves: this save at %s, the other at %s (this one not behind)", g_me.cp, g_them.cp); return; }
++    if (!g_them.full || !g_me.full || !u || atoi(u) <= 0) return 0;
++    if (g_me.reached >= g_them.reached) { if (strcmp(g_me.cp, g_them.cp)) LOG("[net] saves: this save at %s, the other at %s (this one not behind)", g_me.cp, g_them.cp); return 0; }
 +    LOG("[net] saves: this save (%s, %d chapters) is behind the other's (%s, %d): warned, asked at the end of play", g_me.cp, g_me.reached, g_them.cp, g_them.reached);
 +    if (f && *f) { FILE *fp = fopen(f, "w"); if (fp) { fprintf(fp, "%s %d %s %d\n", g_me.cp, g_me.reached, g_them.cp, g_them.reached); fclose(fp); } }
 +    if (dm_front_save_mismatch) dm_front_save_mismatch();
++    return 1;
 +}
 +// Leave multiplayer (the warning's B / Esc): the link drops and that app is not met again this run
 +void dm_link_leave(void) {
@@ -42503,6 +42552,7 @@ index 000000000..8046ee53b
 +        pthread_mutex_lock(&g_lm);
 +        if (!g_up && !g_gave_up && t - g_last_hello_sent > 0.25) send_hello();
 +        if (g_up && t - g_last_keepalive > 1.0) { uint8_t k = 'K'; seal_send(&k, 1); g_last_keepalive = t; }
++        lite_rate();
 +        if (g_up && t - g_up_t < 10 && t - g_caps_t >= 1.0) { g_caps_t = t; caps_send(); }
 +        {   // (24 Dec) a refused pair (games at 30 and 60): the reason again every 25 s, the first may come during the opening film
 +            static double said; void dm_front_notice(const char *, const char *) __attribute__((weak));
@@ -42625,15 +42675,17 @@ index 000000000..8046ee53b
 +                        LOG("[net] link: Quick Match pair not allowed: dropped, looking for another player");
 +                        pthread_mutex_unlock(&g_lm); continue;
 +                    }
-+                    if (!ok) { void dm_front_link_note(const char *) __attribute__((weak)); snprintf(g_note, sizeof g_note, "%s", why); if (dm_front_link_note && !step_clash(&g_me, &g_them)) dm_front_link_note(why);
-+                               if (g_me.eff && g_them.full && !g_them.share) LOG("[net] link: efficiency mode without a sharing partner: this app draws both views (no video comes: dm_link_video_recv)"); }
++                    if (!ok) { void dm_front_link_note(const char *) __attribute__((weak)); snprintf(g_note, sizeof g_note, "%s", why); if (dm_front_link_note && !step_clash(&g_me, &g_them)) dm_front_link_note(why); }
++                    if (g_me.eff && g_them.full && !g_them.share) LOG("[net] link: the other app sends no picture: this app draws both views (dm_link_video_recv)");
 +                    g_verdict = step_clash(&g_me, &g_them) ? 0 : 1;   // 0: the game's network never starts (g_ldn_told)
 +                    if (!g_verdict) { LOG("[net] link: the games' steps differ (%d, %d): the game does not start", g_me.step, g_them.step); pthread_mutex_unlock(&g_lm);
 +                        void dm_front_notice(const char *, const char *) __attribute__((weak)); if (dm_front_notice) dm_front_notice("These two games cannot play together", why); continue; }
-+                    save_check();
++                    int warned = save_check();
 +                    if (ok && !g_them.full && g_me.full) { void dm_front_notice(const char *, const char *) __attribute__((weak));   // a lite app: this Mac hosts it in the game's local GameShare
 +                        LOG("[net] link: the other player uses the lite app: it plays player 2 through the game's local GameShare");
-+                        if (dm_front_notice) dm_front_notice("Your partner uses the Orbitals Share app", "Choose Play Local, GameShare in the game: they play player 2 and see their view from this Mac."); }
++                        if (dm_front_notice) dm_front_notice("An ExoLink player has joined you", "Choose Play Local in the game. They play as player 2 and see their own view."); }
++                    else if (ok && !warned && g_them.full && g_me.full) { void dm_front_notice(const char *, const char *) __attribute__((weak));   // (25 Dec) which menu to open was not said anywhere
++                        if (dm_front_notice) dm_front_notice("Another player with the game has been found", "One of you opens Play Online in the game. The other waits in the main menu and is invited automatically."); }
 +                    LOG("[net] link: %s hosts", host_me() ? "this app" : "the other app");
 +                }
 +                pthread_mutex_unlock(&g_lm); continue;
@@ -43720,10 +43772,10 @@ index 000000000..7b65825dc
 +#endif
 diff --git a/dm/host/share_apple.m b/dm/host/share_apple.m
 new file mode 100644
-index 000000000..5e42dd7f5
+index 000000000..9f436f034
 --- /dev/null
 +++ b/dm/host/share_apple.m
-@@ -0,0 +1,1637 @@
+@@ -0,0 +1,1677 @@
 +// Screen share (local, "GameShare" style): DM_SHARE=1 streams the game's picture and sound to one client on the local network, and the client's controller plays
 +// player 2. The client is a light app (iPhone / Android) that only decodes and draws: the game runs here. Protocol: share/PROTOCOL.md.
 +//
@@ -44055,6 +44107,7 @@ index 000000000..5e42dd7f5
 +    if (!m->key && (drop || g2_qbytes + m->len > sendq_max() / 2)) { drop = 1; free(m); atomic_store(&g_force_key[0], 1); return; }
 +    drop = 0; if (g2_qt) g2_qt->next = m; else g2_qh = m; g2_qt = m; g2_qbytes += m->len; pthread_cond_signal(&g2_cv);
 +}
++static _Atomic int g_llite, g_lwant0; static int llite_sid(void); static void q_link_push_locked(share_msg *m);   // g_lwant0: the ExoLink player in the link's slot asked for the other view as well
 +static void q_push_locked(share_msg *m) {
 +    if (g2_fd >= 0 && m->video && m->stream == 1) {   // stream 1 is the second gamepad's own view; a copy is pad 1's second view when it asked for one
 +        share_msg *c = g_fd >= 0 && atomic_load(&g1_s1) ? msg_dup(m) : NULL;
@@ -44063,6 +44116,7 @@ index 000000000..5e42dd7f5
 +        m = c;
 +    } else if (g2_fd >= 0 && m->video && m->stream == 0 && atomic_load(&g2_s0)) { share_msg *c = msg_dup(m); if (c) { c->data[5] |= 2; q2_push_second_locked(c); } }
 +    if (g2_fd >= 0 && m->data[4] == MSG_AUDIO) { share_msg *c = malloc(sizeof *c + m->len); if (c) { memcpy(c, m, sizeof *c + m->len); c->next = NULL; q2_push_locked(c); } }
++    if (g_lfd >= 0 && atomic_load(&g_llite) && atomic_load(&g_lactive) && m->data[4] == MSG_AUDIO) { share_msg *c = msg_dup(m); if (c) q_link_push_locked(c); }
 +    if (g_fd < 0) { free(m); return; }
 +    if (udp_on() && m->data[4] == MSG_AUDIO) { udp_audio(m); return; }   // (UDP proven: sound and video leave the TCP queue)
 +    if (m->video) {
@@ -44117,7 +44171,8 @@ index 000000000..5e42dd7f5
 +// efficiency mode gets a copy of those frames over the link, and stream 1 (the partner's player, the gamepad's bottom screen) stays with the gamepad (g_link_s0 above)
 +static void q_link_push_locked(share_msg *m) {
 +    if (g_lfd < 0) { free(m); return; }
-+    if (m->video && !m->key && g_lqbytes + m->len > SENDQ_MAX_BYTES) { free(m); atomic_store(&g_force_key[link_s0() ? 0 : 1], 1); return; }
++    uint8_t m0 = m->data[5];
++    if (m->video && !m->key && g_lqbytes + m->len > SENDQ_MAX_BYTES) { free(m); atomic_store(&g_force_key[atomic_load(&g_llite) ? (m0 & 2 ? 1 - llite_sid() : llite_sid()) : link_s0() ? 0 : 1], 1); return; }
 +    if (g_lqt) g_lqt->next = m; else g_lqh = m; g_lqt = m; g_lqbytes += m->len; pthread_cond_signal(&g_lcv);
 +}
 +static void q_link_push(share_msg *m) { pthread_mutex_lock(&g_mu); q_link_push_locked(m); pthread_mutex_unlock(&g_mu); }
@@ -44150,8 +44205,15 @@ index 000000000..5e42dd7f5
 +    }
 +    m->len = (uint32_t)(o - m->data); uint32_t l = m->len - 4; memcpy(m->data, &l, 4);
 +    m->video = 1; m->key = key; m->stream = sid;
++    if (atomic_load(&g_lactive) && atomic_load(&g_llite)) {   // (25 Dec) an ExoLink player beside a device at home: always player 2's view as its own picture, whichever stream has it, and player 1's as its second one when asked
++        int own = sid == llite_sid(); share_msg *c = own || atomic_load(&g_lwant0) ? msg_dup(m) : NULL;
++        if (c) { c->data[5] = (uint8_t)(own ? c->data[5] & ~2 : c->data[5] | 2); q_link_push(c); }
++        if (sid == 0 || atomic_load(&g1_s1) || atomic_load(&g2_active)) q_push(m); else free(m);
++        return; }
 +    if (sid == 0 && atomic_load(&g_lactive) && link_s0()) { share_msg *c = malloc(sizeof *c + m->len); if (c) { memcpy(c, m, sizeof *c + m->len); c->next = NULL; q_link_push(c); } }
-+    if (sid == 1 && atomic_load(&g_lactive) && !link_s0()) { m->data[5] &= (uint8_t)~2; m->stream = 0; q_link_push(m); return; }
++    if (sid == 1 && atomic_load(&g_lactive) && !link_s0()) {
++        share_msg *c = atomic_load(&g1_s1) || atomic_load(&g2_active) ? msg_dup(m) : NULL;   // (25 Dec) the bottom screen or the second gamepad at home got nothing while the link had this stream
++        m->data[5] &= (uint8_t)~2; m->stream = 0; q_link_push(m); if (c) q_push(c); return; }
 +    q_push(m);
 +}
 +static void set_i(VTCompressionSessionRef s, CFStringRef k, int v) { CFNumberRef n = CFNumberCreate(NULL, kCFNumberIntType, &v); VTSessionSetProperty(s, k, n); CFRelease(n); }
@@ -44403,7 +44465,22 @@ index 000000000..5e42dd7f5
 +// own controller plays player 2. 1 = player 2 (the default), 0 = player 1
 +static void tv_pip_sync(void);
 +static _Atomic int g_cp = 1, g_tv_own, g_padview, g_tv_mode, g_tv_swap;   // padview: the gamepad's own mode; tv_mode: TV's independent mode (local 0 own, 1 own+overlay, 2 split; online 0 own, 1 own+PiP, 2 split, 3 partner)
-+static int link_s0(void) { int v = atomic_load(&g_lactive) && atomic_load(&g_tv_own) && atomic_load(&g_active); if (atomic_exchange(&g_link_s0, v) != v && v) atomic_store(&g_force_key[0], 1); return v; }   // the link mirrors the green pad's stream 0 while one is connected
++int dm_link_partner_lite(void);
++// g_llite: (25 Dec) the link's slot holds an ExoLink player: it plays player 2 beside a gamepad at home (player 1), with player 2's view, buttons, sound and rumble
++static int llite_sid(void) { return atomic_load(&g_active) && atomic_load(&g_cp) == 1 ? 0 : 1; }   // the stream with player 2's view: stream 0 is the view of the device at home's player
++static int llite_plays(void) { return atomic_load(&g_llite) && atomic_load(&g_lactive); }
++// (25 Dec) Online each person has one pad, for their own player. Player 2 is the other person: a second device at home (the first client as player 2, or the second gamepad) is a screen then;
++// its picture and its D-pad's views work, its buttons reach nobody
++// Decided by the mode the game was started in, not by who is connected at the moment: a short loss of the link must not hand the other person's player to a device at home
++int dm_net_lan(void); void dm_pad_set_remote(int p, uint64_t buttons, int32_t lx, int32_t ly, int32_t rx, int32_t ry); static _Atomic int g_main_link;
++static int p2_is_remote(void) { return dm_net_lan(); }
++static uint32_t pad_mask(void) {   // whose controllers the game sees as connected through here
++    int act = atomic_load(&g_active), cp = atomic_load(&g_cp); if (llite_plays() || (act && atomic_load(&g_main_link))) return act && !atomic_load(&g_main_link) && cp == 0 ? 3u : 2u;
++    if (p2_is_remote()) return act && cp == 0 ? 1u : 0;
++    return (act ? 1u << cp : 0) | (atomic_load(&g2_active) ? 2u : 0);
++}
++static uint32_t pad_mask(void);
++static int link_s0(void) { int v = atomic_load(&g_lactive) && !atomic_load(&g_llite) && atomic_load(&g_tv_own) && atomic_load(&g_active); if (atomic_exchange(&g_link_s0, v) != v && v) atomic_store(&g_force_key[0], 1); return v; }   // the link mirrors the green pad's stream 0 while one is connected
 +static _Atomic double g_client_fov = NAN;
 +int dm_share_two_pads(void); int dm_share_client(void);
 +void dm_gamepad_share_player_changed(void) __attribute__((weak));
@@ -44413,7 +44490,7 @@ index 000000000..5e42dd7f5
 +#endif
 +int dm_share_client_b(void) { return atomic_load(&g_client_b); }   // the gamepad device's B, for this Mac's own cards (the game's reads stand still in a partner pause)
 +int dm_share_client_player(void) { return atomic_load(&g_active) && !viewer() ? atomic_load(&g_cp) : -1; }
-+int dm_share_local_player(void) { return atomic_load(&g_active) && !viewer() && atomic_load(&g_cp) == 0 && !atomic_load(&g_tv_own) ? 1 : 0; }
++int dm_share_local_player(void) { return !p2_is_remote() && atomic_load(&g_active) && !viewer() && atomic_load(&g_cp) == 0 && !atomic_load(&g_tv_own) ? 1 : 0; }
 +static void notify_local_player_changed(void) { if (dm_gamepad_share_player_changed) dm_gamepad_share_player_changed(); }
 +int dm_share_tv_cycle(void); int dm_share_tv_swap(void);
 +int dm_share_window_player(void) {
@@ -44446,7 +44523,11 @@ index 000000000..5e42dd7f5
 +    SLOG("TV view (local): %s (L3)", sw ? "other player main" : "own player main");
 +    return 1;
 +}
-+static void on_settings(const char *j) {
++// (25 Dec) Whoever comes over the internet is player 2 and nothing else: they cannot take player 1, the host's menus or the host's screen, whatever their app asks for. remote: such a client;
++// of its settings only the data rate (the link's own feedback), the picture's cut and its own field of view count
++// g_main_link: the only client is the online link's
++static void on_settings(const char *j, int remote) {
++  if (!remote) {
 +    { const char *pv = strstr(j, "\"padview\""); if (pv && (pv = strchr(pv, ':'))) { int v = atoi(pv + 1); if (v >= 0 && v <= 2 && atomic_exchange(&g_padview, v) != v)
 +              SLOG("gamepad: the pad shows %s; the TV %s", v == 0 ? "its own view large" : v == 1 ? "split screen" : "the other view large", v == 0 ? "the other player's view" : v == 1 ? "the game's split" : "the pad player's view"); } }
 +    { const char *g = strstr(j, "\"gamepad\""); if (g && (g = strchr(g, ':'))) { int want = atoi(g + 1) > 0, ok = want && getenv("DM_GAMEPAD") && atoi(getenv("DM_GAMEPAD")) > 0;
@@ -44457,8 +44538,10 @@ index 000000000..5e42dd7f5
 +        // (13 Dec)
 +        // locally too: a dual-screen gamepad joining (player 1) starts the Mac's window in split (was its own player full screen; only the online entry set split)
 +        if (cp_changed && cp == 0 && !tv_changed && !atomic_load(&g_tv_own)) { atomic_store(&g_tv_mode, 2); atomic_store(&g_tv_swap, 0); tv_pip_sync(); SLOG("TV: split (a dual-screen gamepad plays player 1; the D-pad cycles the window's view)"); }
-+        if (cp_changed || tv_changed) { dm_pad_set_player(0, 0, 0, 0, 0, 0); dm_pad_set_player(1, 0, 0, 0, 0, 0); dm_pad_remote_players(1u << cp); fov_set(cp, atomic_load(&g_client_fov)); void dm_fullsplit_apply_env(void) __attribute__((weak)); if (dm_fullsplit_apply_env) dm_fullsplit_apply_env(); g_info_last[0] = 0; notify_local_player_changed(); }
++        if (cp_changed && atomic_load(&g_llite)) for (int i = 0; i < NSTREAM; i++) atomic_store(&g_force_key[i], 1);   // (the online player's view changes streams)
++        if (cp_changed || tv_changed) { dm_pad_set_player(0, 0, 0, 0, 0, 0); dm_pad_set_remote(1, 0, 0, 0, 0, 0); dm_pad_remote_players(pad_mask()); fov_set(cp, atomic_load(&g_client_fov)); void dm_fullsplit_apply_env(void) __attribute__((weak)); if (dm_fullsplit_apply_env) dm_fullsplit_apply_env(); g_info_last[0] = 0; notify_local_player_changed(); }
 +        if (cp_changed) SLOG("gamepad: the client plays player %d%s", cp + 1, cp ? "" : " (its device is the main controller and second screen; this Mac's controller plays player 2)"); } }
++  }
 +    // (G1 over the link) (13 Dec, BUG-035) only the stream the link carries (stream 0 mirrored while the gamepad is active, else stream 1): before, the link's rate
 +    // went to every encoder, so the Thor's own bottom stream fell to the link's ~6 Mbit/s. The other streams keep g_kbps
 +    const char *kb = strstr(j, "\"kbps\""); if (kb && (kb = strchr(kb, ':'))) { int k = atoi(kb + 1); if (k >= 300 && k <= 100000) {
@@ -44467,11 +44550,12 @@ index 000000000..5e42dd7f5
 +        if (k != was) SLOG("bit rate of stream %d (the online link's) now %d kbit/s (the link's feedback, hle_sharelink.c); others %d", sid, k, g_kbps); } }
 +    const char *pn = strstr(j, "\"pan\""); if (pn && (pn = strchr(pn, ':'))) { int v = atoi(pn + 1) ? 1 : 0; if (atomic_exchange(&g_req_pan, v) != v) SLOG("the receiver asks for %s", v ? "pan and scan (follows the player)" : "the centre crop"); }
 +    { const char *f2 = strstr(j, "\"fov2\""); int cp = atomic_load(&g_cp); if (cp < 0 || cp > 1) cp = 1;
-+      if (f2 && fov2_ok() && (f2 = strchr(f2 + 6, ':'))) { while (*++f2 == ' ') { } char *e; double k = strtod(f2, &e); fov_set(1 - cp, !strncmp(f2, "null", 4) || e == f2 || k != k ? NAN : k); } }
++      if (f2 && !remote && fov2_ok() && (f2 = strchr(f2 + 6, ':'))) { while (*++f2 == ' ') { } char *e; double k = strtod(f2, &e); fov_set(1 - cp, !strncmp(f2, "null", 4) || e == f2 || k != k ? NAN : k); } }
 +    const char *f = strstr(j, "\"fov\""); if (!f) return;
 +    f = strchr(f + 5, ':'); if (!f) return;
 +    while (*++f == ' ') { }
 +    int cp = atomic_load(&g_cp); if (cp < 0 || cp > 1) cp = 1;
++    if (remote && atomic_load(&g_lactive)) { if (!llite_plays()) return; cp = 1; }   // (beside a device at home: its own view, never the host's)
 +    if (!strncmp(f, "null", 4)) { atomic_store(&g_client_fov, NAN); fov_set(cp, NAN); }
 +    else { char *e; double k = strtod(f, &e); if (e != f && k == k) { atomic_store(&g_client_fov, k); fov_set(cp, k); } }
 +}
@@ -44503,22 +44587,22 @@ index 000000000..5e42dd7f5
 +        static uint64_t info_at; if (info_at && now_ns() > info_at) { info_at = 0; send_info(0); }
 +        if (type == MSG_PAD && n >= 24 && !viewer()) {   // u64 LE buttons (dm_input.h DM_BTN_*), then i32 LE lx, ly, rx, ry in -32767..32767 (up and right positive)
 +            uint64_t b; int32_t ax[4]; memcpy(&b, p, 8); memcpy(ax, p + 8, 16);
-+            if (atomic_load(&g_tv_own) && dm_fs_split_now && dm_fs_split_now()) {
++            if (!atomic_load(&g_main_link) && atomic_load(&g_tv_own) && dm_fs_split_now && dm_fs_split_now()) {
 +                // (24 Dec) D-pad up / down = the TV's next / previous view; L3, R3 and D-pad left / right belong to the screen the player holds
 +                if ((b & DM_BTN_UP) && !(prev_btn & DM_BTN_UP)) dm_online_tv_step(1);
 +                if ((b & DM_BTN_DOWN) && !(prev_btn & DM_BTN_DOWN)) dm_online_tv_step(-1);
 +                prev_btn = b; b &= ~(DM_BTN_LEFT | DM_BTN_RIGHT | DM_BTN_UP | DM_BTN_DOWN);
-+            } else if (atomic_load(&g_cp) == 0 && (dm_share_tv_control_player() >= 0 || dm_share_two_pads()) && dm_fs_split_now && dm_fs_split_now()) {   // local play, this pad is player 1: the Mac's window too
++            } else if (!atomic_load(&g_main_link) && atomic_load(&g_cp) == 0 && (dm_share_tv_control_player() >= 0 || dm_share_two_pads()) && dm_fs_split_now && dm_fs_split_now()) {   // local play, this pad is player 1: the Mac's window too
 +                if ((b & DM_BTN_UP) && !(prev_btn & DM_BTN_UP)) tv_step(1, "D-pad up");
 +                if ((b & DM_BTN_DOWN) && !(prev_btn & DM_BTN_DOWN)) tv_step(-1, "D-pad down");
 +                prev_btn = b; b &= ~(DM_BTN_LEFT | DM_BTN_RIGHT | DM_BTN_UP | DM_BTN_DOWN);
 +            } else { prev_btn = b; }
 +            atomic_store(&g_client_b, (b & DM_BTN_B) != 0);
-+            dm_pad_set_player(atomic_load(&g_cp), b & ~DM_BTN_SHAKE, ax[0], ax[1], ax[2], ax[3]);
++            if (atomic_load(&g_main_link)) dm_pad_set_remote(1, b & ~DM_BTN_SHAKE, ax[0], ax[1], ax[2], ax[3]); else dm_pad_set_player(atomic_load(&g_cp), b & ~DM_BTN_SHAKE, ax[0], ax[1], ax[2], ax[3]);   // (hle_hid.c refuses player 2 to a device at home in online play)
 +        } else if (type == MSG_KEYFRAME) { for (int i = 0; i < NSTREAM; i++) atomic_store(&g_force_key[i], 1); if (relay_recent()) relay_keyframe(); }
 +        else if (type == MSG_PING && n >= 8) {   // PONG: the PING's 8 bytes, then this Mac's clock in µs (the VIDEO pts clock: a receiver's latency estimate)
 +            share_msg *m = msg_new(MSG_PONG, 16); if (m) { uint64_t us = now_ns() / 1000; memcpy(m->data + 5, p, 8); memcpy(m->data + 13, &us, 8); q_push(m); } }
-+        else if (type == MSG_SETTINGS) { char j[512]; size_t k = n < sizeof j - 1 ? n : sizeof j - 1; memcpy(j, p, k); j[k] = 0; on_settings(j); send_info(1); info_at = now_ns() + 170000000ull; }   // (the angles of a new field of view are known a frame later: told again then, not at the next PING)
++        else if (type == MSG_SETTINGS) { char j[512]; size_t k = n < sizeof j - 1 ? n : sizeof j - 1; memcpy(j, p, k); j[k] = 0; on_settings(j, atomic_load(&g_main_link)); send_info(1); info_at = now_ns() + 170000000ull; }   // (the angles of a new field of view are known a frame later: told again then, not at the next PING)
 +        else if (type == MSG_VIEW && n >= 4) {   // u16 w, h: the receiver's display area (PROTOCOL.md). The stream: its shape at 1/DM_SHARE_VIEW_DIV (2) of its size, at most
 +            // 1920x1080, even; the encoder is remade at that size and the capture crops the picture to its shape (nvn_mtl.m share_capture). Then u8 stream (optional, 0):
 +            // 1 asks for the other player's view as a second stream (B1); w = h = 0 with stream 1 stops it
@@ -44550,18 +44634,18 @@ index 000000000..5e42dd7f5
 +    pthread_mutex_unlock(&g_vt_mu);
 +    if (mine) atomic_store(&g1_s1, 0);
 +    if (mine) atomic_store(&g_client_b, 0);
-+    if (mine && !viewer()) { atomic_store(&g_tv_own, 0); atomic_store(&g_padview, 0); atomic_store(&g_tv_mode, 0); atomic_store(&g_tv_swap, 0); tv_pip_sync(); int cp = atomic_exchange(&g_cp, 1); dm_pad_set_player(0, 0, 0, 0, 0, 0); dm_pad_set_player(1, 0, 0, 0, 0, 0); dm_pad_remote_players(0); notify_local_player_changed(); SLOG("client disconnected: player %d released", cp + 1); }
++    if (mine && !viewer()) { atomic_store(&g_tv_own, 0); atomic_store(&g_padview, 0); atomic_store(&g_tv_mode, 0); atomic_store(&g_tv_swap, 0); tv_pip_sync(); int cp = atomic_exchange(&g_cp, 1); dm_pad_set_player(0, 0, 0, 0, 0, 0); dm_pad_set_remote(1, 0, 0, 0, 0, 0); dm_pad_remote_players(0); notify_local_player_changed(); SLOG("client disconnected: player %d released", cp + 1); }
 +    else if (mine) SLOG("viewer disconnected");
 +    return NULL;
 +}
 +static int local_peer(uint32_t h) {   // host order: 10/8, 172.16/12, 192.168/16, 169.254/16 (link-local), 127/8, 100.64/10 is NOT local (carrier NAT)
 +    return (h >> 24) == 10 || (h >> 20) == (172u << 4 | 1) || (h >> 16) == (192u << 8 | 168) || (h >> 16) == (169u << 8 | 254) || (h >> 24) == 127;
 +}
-+static void client_attach(int fd, const char *ip) {   // a connected client (TCP, or the online link's socket pair: hle_sharelink.c)
++static void client_attach(int fd, const char *ip, int remote) {   // a connected client (TCP, or the online link's socket pair: hle_sharelink.c)
 +        pthread_mutex_lock(&g_mu);
 +        if (g_fd >= 0) { shutdown(g_fd, SHUT_RDWR); SLOG("a new client replaces the connected one"); }   // its reader closes it when it sees the generation change
 +        atomic_store(&g_active, 0); q_clear_locked();
-+        g_fd = fd; uint64_t gen = ++g_gen; pthread_cond_broadcast(&g_cv);
++        g_fd = fd; uint64_t gen = ++g_gen; atomic_store(&g_main_link, remote); if (remote) { atomic_store(&g_cp, 1); atomic_store(&g_tv_own, 0); } pthread_cond_broadcast(&g_cv);
 +        pthread_mutex_unlock(&g_mu);
 +        pthread_mutex_lock(&g_vt_mu);
 +        g_w = g_w0; g_h = g_h0; if (atomic_load(&g_lactive)) vt_close(0); else { vt_close_all(); atomic_store(&g_s1_on, 0); } int ok = vt_open(0);   // (a new client starts at DM_SHARE_SIZE until its VIEW; stream 1 off until asked)
@@ -44569,7 +44653,7 @@ index 000000000..5e42dd7f5
 +        pthread_mutex_unlock(&g_vt_mu);
 +        if (!ok) { pthread_mutex_lock(&g_mu); if (g_gen == gen) g_fd = -1; pthread_mutex_unlock(&g_mu); close(fd); return; }
 +        SLOG("client %s connected: streaming %dx%d at %d fps, %d kbit/s; %s", ip, g_w, g_h, g_fps, g_kbps, viewer() ? "it watches (DM_SHARE_VIEWER)" : "it plays player 2");
-+        if (!viewer()) { atomic_store(&g_client_fov, NAN); dm_pad_remote_players(1u << 1);
++        if (!viewer()) { atomic_store(&g_client_fov, NAN); dm_pad_remote_players(remote ? 2u : p2_is_remote() ? pad_mask() : 2u);
 +        fov_set(1, NAN); } g_info_last[0] = 0;   // player 2's view as the default until this client sends its own setting
 +        udp_client_reset(); send_hello(); atomic_store(&g_layout_sent, -1); atomic_store(&g_req_pan, -1); atomic_store(&g_tv_mode, 0); atomic_store(&g_tv_swap, 0);   // (the layout is sent again with the first frame asked for)
 +        atomic_store(&g_active, 1);
@@ -44649,7 +44733,7 @@ index 000000000..5e42dd7f5
 +    close(fd);
 +    if (mine) {
 +        pthread_mutex_lock(&g_vt_mu); atomic_store(&g_s1_on, 0); vt_close(1); pthread_mutex_unlock(&g_vt_mu);
-+        dm_pad_set_player(1, 0, 0, 0, 0, 0); dm_pad_remote_players(atomic_load(&g_active) ? 1u << atomic_load(&g_cp) : 0);
++        dm_pad_set_remote(1, 0, 0, 0, 0, 0); dm_pad_remote_players(pad_mask());
 +        SLOG("second gamepad disconnected: player 2 back to this Mac's controller");
 +    }
 +    return NULL;
@@ -44670,7 +44754,7 @@ index 000000000..5e42dd7f5
 +    else n = snprintf(j, sizeof j, "{\"v\":1,\"game\":\"Orbitals\",\"codec\":\"h264\",\"width\":%d,\"height\":%d,\"fps\":%d,\"audio_rate\":%d,\"audio_channels\":2,\"player\":2}", g_sw[1], g_sh[1], g_fps, SHARE_RATE);
 +    share_msg *m = msg_new(MSG_HELLO, (size_t)n); if (m) { memcpy(m->data + 5, j, (size_t)n); q2_push(m); }
 +    m = msg_new(MSG_LAYOUT, 1); if (m) { m->data[5] = 1; q2_push(m); }
-+    dm_pad_remote_players((1u << 0) | (1u << 1)); atomic_store(&g2_active, 1); if (atomic_load(&g_cp) == 0 && !atomic_load(&g_tv_own)) { atomic_store(&g_tv_mode, 2); atomic_store(&g_tv_swap, 0); }   // two gamepads: the TV starts with the split screen, player 1's D-pad up / down changes it
++    atomic_store(&g2_active, 1); dm_pad_remote_players(pad_mask()); if (atomic_load(&g_cp) == 0 && !atomic_load(&g_tv_own)) { atomic_store(&g_tv_mode, 2); atomic_store(&g_tv_swap, 0); }   // two gamepads: the TV starts with the split screen, player 1's D-pad up / down changes it
 +    atomic_store(&g_info2_last, -1); send_info(0);
 +    SLOG("second gamepad %s connected: it plays player 2 (stream 1, %dx%d); the TV shows the split", ip, g_sw[1], g_sh[1]);
 +    pthread_t t; pthread_create(&t, NULL, writer2, (void *)(uintptr_t)gen); pthread_detach(t);
@@ -44701,9 +44785,10 @@ index 000000000..5e42dd7f5
 +        uint8_t type = buf[0]; const uint8_t *p = buf + 1; uint32_t n = len - 1;
 +        if (type == MSG_KEYFRAME) { for (int i = 0; i < NSTREAM; i++) atomic_store(&g_force_key[i], 1); }   // (22 Dec, BUG-039) every stream: the link may carry stream 0 (mirrored) or 1
 +        else if (type == MSG_PING && n >= 8) { share_msg *m = msg_new(MSG_PONG, 16); if (m) { uint64_t us = now_ns() / 1000; memcpy(m->data + 5, p, 8); memcpy(m->data + 13, &us, 8); q_link_push(m); } }
-+        else if (type == MSG_SETTINGS) { char j[512]; size_t k = n < sizeof j - 1 ? n : sizeof j - 1; memcpy(j, p, k); j[k] = 0; on_settings(j); }
++        else if (type == MSG_PAD && n >= 24) { if (!llite_plays()) continue; uint64_t b; int32_t ax[4]; memcpy(&b, p, 8); memcpy(ax, p + 8, 16); dm_pad_set_remote(1, b & ~DM_BTN_SHAKE, ax[0], ax[1], ax[2], ax[3]); }
++        else if (type == MSG_SETTINGS) { char j[512]; size_t k = n < sizeof j - 1 ? n : sizeof j - 1; memcpy(j, p, k); j[k] = 0; on_settings(j, 1); }
 +        else if (type == MSG_VIEW && n >= 4) {
-+            uint16_t vw, vh; memcpy(&vw, p, 2); memcpy(&vh, p + 2, 2);
++            uint16_t vw, vh; memcpy(&vw, p, 2); memcpy(&vh, p + 2, 2); if (atomic_load(&g_llite) && n >= 5 && p[4]) { if (atomic_exchange(&g_lwant0, vw && vh) != (vw && vh)) atomic_store(&g_force_key[0], 1); continue; }   // (its second view: player 1's, a copy of the picture for the device at home, at that one's size)
 +            int iw, ih; fit_stream_size(vw, vh, 1, &iw, &ih);
 +            if (link_s0() || atomic_load(&g1_s1)) { static int nl; if (!nl++) SLOG("link (2nd slot): partner view %ux%u not applied: %s", vw, vh, atomic_load(&g1_s1) ? "stream 1 is the gamepad's second screen (BUG-035: the link's request had shrunk the Thor's bottom to 960x1080)" : "the link mirrors the gamepad's stream 0 (its own shape)"); }
 +            else if (vw >= 64 && vh >= 64 && iw >= 64 && ih >= 64 && (iw != g_sw[1] || ih != g_sh[1] || !g_vt[1])) {
@@ -44721,7 +44806,8 @@ index 000000000..5e42dd7f5
 +    pthread_mutex_unlock(&g_mu);
 +    close(fd);
 +    if (mine) {
-+        pthread_mutex_lock(&g_vt_mu); if (!atomic_load(&g2_active)) { atomic_store(&g_s1_on, 0); vt_close(1); } pthread_mutex_unlock(&g_vt_mu);
++        pthread_mutex_lock(&g_vt_mu); if (!atomic_load(&g2_active) && !atomic_load(&g1_s1)) { atomic_store(&g_s1_on, 0); vt_close(1); } pthread_mutex_unlock(&g_vt_mu);
++        if (atomic_exchange(&g_llite, 0)) { dm_pad_set_remote(1, 0, 0, 0, 0, 0); dm_pad_remote_players(pad_mask()); }
 +        SLOG("link (2nd slot): disconnected");
 +    }
 +    return NULL;
@@ -44731,8 +44817,10 @@ index 000000000..5e42dd7f5
 +    if (g_lfd >= 0) shutdown(g_lfd, SHUT_RDWR);
 +    g_lfd = fd; uint64_t gen = ++g_lgen; while (g_lqh) { share_msg *x = g_lqh->next; free(g_lqh); g_lqh = x; } g_lqt = NULL; g_lqbytes = 0; pthread_cond_broadcast(&g_lcv);
 +    pthread_mutex_unlock(&g_mu);
-+    int s0 = atomic_load(&g_tv_own) && atomic_load(&g_active); atomic_store(&g_link_s0, s0); int ok = 1;
++    atomic_store(&g_llite, dm_link_partner_lite() != 0); atomic_store(&g_lwant0, 0);
++    int s0 = !atomic_load(&g_llite) && atomic_load(&g_tv_own) && atomic_load(&g_active); atomic_store(&g_link_s0, s0); int ok = 1;
 +    if (s0) atomic_store(&g_force_key[0], 1);   // the gamepad's stream 0 (this Mac's own player) mirrored: no second encoder
++    else if (g_vt[1] && (atomic_load(&g1_s1) || atomic_load(&g2_active))) { atomic_store(&g_force_key[1], 1); }   // (25 Dec) a device at home has this stream already: its size stays, the link gets a copy
 +    else { pthread_mutex_lock(&g_vt_mu); g_sw[1] = g_w0; g_sh[1] = g_h0; vt_close(1); ok = vt_open(1);
 +    if (ok) { atomic_store(&g_inflight[1], 0); atomic_store(&g_drop_to_key[1], 0); atomic_store(&g_force_key[1], 1); atomic_store(&g_s1_on, 1); }
 +    pthread_mutex_unlock(&g_vt_mu); }
@@ -44740,7 +44828,7 @@ index 000000000..5e42dd7f5
 +    char j[256]; int n = snprintf(j, sizeof j, "{\"v\":1,\"game\":\"Orbitals\",\"codec\":\"h264\",\"width\":%d,\"height\":%d,\"fps\":%d,\"audio_rate\":%d,\"audio_channels\":2,\"player\":2}", g_sw[s0 ? 0 : 1], g_sh[s0 ? 0 : 1], g_fps, SHARE_RATE);
 +    share_msg *m = msg_new(MSG_HELLO, (size_t)n); if (m) { memcpy(m->data + 5, j, (size_t)n); q_link_push(m); }
 +    m = msg_new(MSG_LAYOUT, 1); if (m) { m->data[5] = 1; q_link_push(m); }
-+    atomic_store(&g_lactive, 1);
++    atomic_store(&g_lactive, 1); if (atomic_load(&g_llite)) dm_pad_remote_players(pad_mask());
 +    atomic_store(&g_force_key[s0 ? 0 : 1], 1);   // (22 Dec, BUG-039) again now the link is active: a key frame encoded before this line was never queued to the link
 +    SLOG("link (2nd slot): sending own view over online link alongside local gamepad (%dx%d)%s", g_sw[s0 ? 0 : 1], g_sh[s0 ? 0 : 1], s0 ? ", a copy of the gamepad's top screen" : "");
 +    pthread_t t; pthread_create(&t, NULL, link_writer, (void *)(uintptr_t)gen); pthread_detach(t);
@@ -44753,11 +44841,12 @@ index 000000000..5e42dd7f5
 +        pthread_mutex_lock(&g_mu); int mine = fd >= 0 && g_fd == fd, lmine = fd >= 0 && g_lfd == fd; pthread_mutex_unlock(&g_mu);
 +        if ((mine || lmine) && !dm_link_up()) { shutdown(fd, SHUT_RDWR); SLOG("link: down: the viewer is gone"); fd = -1; continue; }
 +        if ((mine || lmine) && !dm_link_video_send()) { shutdown(fd, SHUT_RDWR); SLOG("link: the other player does not take this view (its choices): not sent"); fd = -1; continue; }
++        if (lmine && atomic_load(&g_llite) && !atomic_load(&g_active)) { SLOG("link: the device at home is gone: the ExoLink player becomes the only one"); shutdown(fd, SHUT_RDWR); fd = -1; continue; }
 +        if (mine || lmine || !dm_link_up() || !dm_link_video_send()) continue;   // (views plan 3b: only when the other player shows it)
 +        fd = share_link_open(1); if (fd < 0) continue;
 +        int one = 1; setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &one, sizeof one);
 +        pthread_mutex_lock(&g_mu); int local = g_fd >= 0 || (g_tcp_listen && !dm_link_partner_lite()); pthread_mutex_unlock(&g_mu);
-+        if (local) link_attach(fd); else client_attach(fd, "the online link");
++        if (local) link_attach(fd); else client_attach(fd, "the online link", 1);
 +    }
 +    return NULL;
 +}
@@ -44775,7 +44864,7 @@ index 000000000..5e42dd7f5
 +        if (!local_peer(ntohl(a.sin_addr.s_addr)) && !getenv("DM_SHARE_ANY_ADDRESS")) {   // local network only: the stream carries the game's picture, never sent over the internet
 +            SLOG("refused a viewer from %s: not a local-network address (DM_SHARE_ANY_ADDRESS=1 allows it)", ip); close(fd); continue; }
 +        if (pads2() && atomic_load(&g_active) && atomic_load(&g_cp) == 0 && !atomic_load(&g_tv_own) && !viewer()) { client2_attach(fd, ip); continue; }   // the first plays player 1 as a gamepad: this one is the second gamepad
-+        client_attach(fd, ip);
++        client_attach(fd, ip, 0);
 +    }
 +}
 +
@@ -44853,11 +44942,14 @@ index 000000000..5e42dd7f5
 +int dm_share_link_sending(void) { return atomic_load(&g_lactive); }   // this device's view goes to the online partner (fullsplit_apple.c dm_fs_source)
 +uint32_t dm_share_rumble_players(void) {   // (BUG-055) the players whose rumble goes to a client: hle_hid.c vib_targets
 +    if (!g_on) return 0;
-+    uint32_t m = atomic_load(&g2_active) ? 2u : 0; int cp = atomic_load(&g_cp);
++    uint32_t m = atomic_load(&g2_active) || llite_plays() ? 2u : 0; int cp = atomic_load(&g_cp);
 +    if (atomic_load(&g_active) && !viewer() && cp >= 0 && cp < 2) m |= 1u << cp;
 +    return m;
 +}
 +void dm_share_rumble(int player, float amp) {
++    if (g_on && player == 1 && !atomic_load(&g2_active) && llite_plays()) {
++        static int last3 = -1; int v = (int)(fmaxf(0, fminf(1, amp)) * 255 + 0.5f); if (v == last3) return; last3 = v;
++        share_msg *m = msg_new(MSG_RUMBLE, 1); if (m) { m->data[5] = (uint8_t)v; q_link_push(m); } return; }
 +    if (g_on && player == 1 && atomic_load(&g2_active)) {   // (views plan 6) the second gamepad plays player 2: its rumble
 +        static int last2 = -1; int v = (int)(fmaxf(0, fminf(1, amp)) * 255 + 0.5f); if (v == last2) return; last2 = v;
 +        share_msg *m = msg_new(MSG_RUMBLE, 1); if (m) { m->data[5] = (uint8_t)v; q2_push(m); } return; }
@@ -46033,10 +46125,10 @@ index 17b0a6c1b..218dbcc56 100644
  # It measures, it does not test: make -i runs every test even after one fails (the plain run reports that), so the coverage of the others is kept.
 diff --git a/dm/host/tests/lab_test_stubs.c b/dm/host/tests/lab_test_stubs.c
 new file mode 100644
-index 000000000..e5b042e53
+index 000000000..c211bc452
 --- /dev/null
 +++ b/dm/host/tests/lab_test_stubs.c
-@@ -0,0 +1,34 @@
+@@ -0,0 +1,35 @@
 +// (lab, merge 14 Dec) Weak stand-ins for lab host functions that the unit tests' source subsets reference but do not link (crash.c, netlan_*.c, ldn_link.c,
 +// share_apple.m, ...). A test that links the real source gets the real one (a strong definition wins); every stub does nothing and returns 0
 +#define LAB_STUB(name) __attribute__((weak)) long name(void) { return 0; }
@@ -46071,6 +46163,7 @@ index 000000000..e5b042e53
 +LAB_STUB(gate_obs_present)
 +LAB_STUB(gate_obs_set)
 +__attribute__((weak)) _Atomic unsigned dm_fps_ticks;
++LAB_STUB(dm_share_wide)
 diff --git a/dm/host/tests/t_audio_stats.c b/dm/host/tests/t_audio_stats.c
 index 54937a640..071c32111 100644
 --- a/dm/host/tests/t_audio_stats.c
@@ -46399,10 +46492,10 @@ index 000000000..a6f50b3d8
 +}
 diff --git a/dm/host/tests/t_net_step.c b/dm/host/tests/t_net_step.c
 new file mode 100644
-index 000000000..647fe52df
+index 000000000..a54656a14
 --- /dev/null
 +++ b/dm/host/tests/t_net_step.c
-@@ -0,0 +1,41 @@
+@@ -0,0 +1,42 @@
 +// Message 0xC1 "step=" (ldn_link.c): two real links over loopback, one process each; which pairs may start the game's network. Four cases at the same time (~7 s)
 +#include "../ldn_link.c"
 +#include <sys/mman.h>
@@ -46413,6 +46506,7 @@ index 000000000..647fe52df
 +void dm_audren_pause(int on) { (void)on; }
 +void dm_front_partner_pause(int on, int s) { (void)on; (void)s; }
 +static _Atomic int *g_up_n, *g_live; static char *g_said;
++int dm_share_wide(void) { return 0; }
 +int dm_fps_target_live(int t) { atomic_store(g_live, t); setenv("DM_FPS_TARGET", t == 60 ? "60" : "30", 1); return t; }   // (24 Dec) "max=": both offer 60 -> 60
 +void dm_ldn_link_up(void) { (*g_up_n)++; }
 +void dm_ldn_link_lost(void) {}
@@ -47180,10 +47274,10 @@ index 0855e0170..b2ebc67ba 100644
  void dm_gamepad_active(void) {   // On become active: motion_apple.h, Switch 2 transport
 diff --git a/dm/ios/Sources/EclipseLauncher.swift b/dm/ios/Sources/EclipseLauncher.swift
 new file mode 100644
-index 000000000..639a731f2
+index 000000000..4846cd66f
 --- /dev/null
 +++ b/dm/ios/Sources/EclipseLauncher.swift
-@@ -0,0 +1,351 @@
+@@ -0,0 +1,382 @@
 +// The launcher's look on iPhone / iPad in landscape (24 Dec, our design; as the Mac's PCStyleUI.swift): black space, our planet in eclipse, slanted rows.
 +// Only what is drawn: the settings are LauncherModel's, Play and its cloud save questions are LauncherView's (Launcher.swift), online play is OnlineSection.apply, Second screen is the Lite tab.
 +import SwiftUI
@@ -47335,6 +47429,8 @@ index 000000000..639a731f2
 +    @State private var page: String
 +    @State private var tab = 0
 +    @State private var picked = ""
++    @State private var updateText = "Check for updates"
++    @State private var updateFound = false
 +
 +    init(m: LauncherModel, memory: Int, checking: Bool, version: String, play: @escaping () -> Void, playOnline: @escaping () -> Void, withoutCloud: @escaping () -> Void, cloudFolder: String, cloudNote: String, chooseCloud: @escaping () -> Void, clearCloud: @escaping () -> Void) {
 +        self.m = m; self.memory = memory; self.checking = checking; self.version = version; self.play = play; self.playOnline = playOnline; self.withoutCloud = withoutCloud
@@ -47444,8 +47540,20 @@ index 000000000..639a731f2
 +    }
 +
 +    // MARK: saves and help
++    private func checkUpdate() {
++        if updateFound { UIApplication.shared.open(UpdateCheck.page); return }
++        updateText = "Looking for a newer version…"
++        Task { @MainActor in
++            switch await UpdateCheck.ask(current: version.components(separatedBy: "· v").last ?? "0") {
++            case .newest: updateText = "You have the latest version"
++            case .newer(let i): updateFound = true; updateText = "Version \(i.version) is available"
++            case .failed(let t): updateText = t
++            }
++        }
++    }
 +    private var toolsPage: some View {
 +        let about = ["user": ("User", "Each user has a separate save, which is useful when two people share this device."), "cloud": ("Cloud saves", "Choose a folder in iCloud Drive and select the same one in the Mac app. Your save is loaded from there when the game starts and copied back whenever the game saves." + (cloudNote.isEmpty ? "" : "\n\n" + cloudNote)),
++                     "update": ("Check for updates", "Looks for a newer version on the release page. GitHub is contacted only when you press this.\n\nTo update, build the app again with the new builder and install it over this one with the same Apple ID. Your saves are kept."),
 +                     "report": ("Generate a bug report", "Creates a text file with the most recent log messages. Names, folders and codes are removed, and you can read it before sharing it. Nothing is sent automatically.")]
 +        let c = about[picked] == nil ? "user" : picked
 +        return EcPage(title: "Saves and help", tabs: [], tab: $tab, back: home, detail: about[c]!) {
@@ -47455,6 +47563,7 @@ index 000000000..639a731f2
 +                EcSmall(title: cloudFolder.isEmpty ? "Choose folder" : "Change", enabled: !checking) { picked = "cloud"; chooseCloud() }
 +            }
 +            wrap(c == "report") { ProblemReportRow(m: m) }.simultaneousGesture(TapGesture().onEnded { picked = "report" })
++            EcRow(title: updateText, selected: c == "update", tap: { picked = "update" }) { EcSmall(title: updateFound ? "Open" : "Check") { picked = "update"; checkUpdate() } }
 +            if PrewarmManifestUpdate.available { wrap(false) { PrewarmManifestRow() } }
 +        }
 +    }
@@ -47481,6 +47590,16 @@ index 000000000..639a731f2
 +    @AppStorage("chapter") private var chapter = "any"
 +    @AppStorage("net_role") private var role = "join"
 +    @AppStorage("host_room") private var hostRoom = ""
++    @AppStorage("online_share") private var sharing = true
++    @AppStorage("online_one_each") private var oneEach = false
++    @AppStorage("online_everyone") private var everyone = true
++    @State private var chosenSwitch = ""
++    private static let switches = ["share": ("Share my picture online", "Sends your picture to the other player when their device needs it. This lets you play with people who only have ExoLink, or whose device draws only one player."),
++                                   "one": ("Each device draws one player", "Your device draws only your own view and receives the other player's as video. This is faster and cooler, but the other player must share their picture."),
++                                   "all": ("Also play with people who don't share their picture", "Your device then draws both views, which is more demanding: it gets warmer and may run less smoothly. This also applies to people who use ExoLink.\n\nSwitch this off if Quick Match should only find people who share. Friends and room codes always work.")]
++    private func onOff(_ id: String, _ on: Bool, _ set: @escaping (Bool) -> Void) -> some View {
++        EcRow(title: Self.switches[id]!.0, selected: chosenSwitch == id, tap: { chosenSwitch = id }) { EcStep(name: Self.switches[id]!.0, value: on ? "On" : "Off") { _ in chosenSwitch = id; set(!on) } }
++    }
 +    @State private var friends = Friends.load()
 +    @State private var name = ""
 +    @State private var code = ""
@@ -47501,7 +47620,7 @@ index 000000000..639a731f2
 +        let n = name.isEmpty ? c : name; var a = Friends.load().filter { $0.code != c }; a.append((n, c)); Friends.save(a); friends = a; friend = c; name = ""; code = ""; note = "\(n) added and chosen."
 +    }
 +    var body: some View {
-+        EcPage(title: "Play online", tabs: Self.about.map(\.0), tab: $tab, back: back, detail: Self.about[min(max(tab, 0), 2)]) {
++        EcPage(title: "Play online", tabs: Self.about.map(\.0), tab: $tab, back: back, detail: Self.switches[chosenSwitch] ?? Self.about[min(max(tab, 0), 2)]) {
 +            switch tab {
 +            case 0:
 +                roleRow
@@ -47527,8 +47646,14 @@ index 000000000..639a731f2
 +                }
 +            }
 +            HStack { Spacer(); EcBig(title: "Play online", enabled: ready, run: go) }.padding(.top, 6)
++            EcHeading(t: "Sharing")
++            onOff("share", sharing) { sharing = $0; if !$0 { oneEach = false } }
++            if !sharing { Text("\u{26A0}\u{FE0E}  Without sharing, you can't play with people who use ExoLink, and Quick Match may find fewer players.").font(Ec.text(14)).foregroundStyle(Ec.warn).padding(.horizontal, 26).fixedSize(horizontal: false, vertical: true) }
++            onOff("one", oneEach) { oneEach = $0; if $0 { sharing = true } }
++            if oneEach { onOff("all", everyone) { everyone = $0 }.padding(.leading, 20) }
 +        }
 +        .onAppear { friends = Friends.load(); if !friends.contains(where: { $0.code == friend }) { friend = friends.first?.code ?? "" } }
++        .onChange(of: tab) { _, _ in chosenSwitch = "" }
 +        .task {   // tests: DM_LAUNCHER_PRESS=online presses the button after 3 s, when it can be pressed
 +            guard ProcessInfo.processInfo.environment["DM_LAUNCHER_PRESS"] == "online" else { return }
 +            try? await Task.sleep(for: .seconds(3)); fputs("launcher: test press online (ready \(ready))\n", stderr); if ready { go() }
@@ -47710,7 +47835,7 @@ index b15849e39..27b797b99 100644
      if dm_pad_tap_offered() {
          let tapOn = dm_pad_tap()
 diff --git a/dm/ios/Sources/Launcher.swift b/dm/ios/Sources/Launcher.swift
-index 513914b39..9764988fd 100644
+index 513914b39..372dcba1a 100644
 --- a/dm/ios/Sources/Launcher.swift
 +++ b/dm/ios/Sources/Launcher.swift
 @@ -55,7 +55,12 @@ private struct LauncherView: View {
@@ -47721,7 +47846,7 @@ index 513914b39..9764988fd 100644
 +    @State private var inAdvanced = Self.testPage != nil && Self.testPage != "bottom"
 +    // tests only: DM_LAUNCHER_PAGE=<section> opens Advanced at that heading, "bottom" the end of the first page (an iPhone takes no taps from a script)
 +    private static let testPage = ProcessInfo.processInfo.environment["DM_LAUNCHER_PAGE"]
-+    static let projectVersion = "v0.0.22"   // this project's own version, as the Mac launcher shows it (tools/publish/package.sh compares it); the game's is 1.0.5
++    static let projectVersion = "v0.0.23"   // this project's own version, as the Mac launcher shows it (tools/publish/package.sh compares it); the game's is 1.0.5
 +    // the update number players know; the game's own title screen, and so the profile, says 1.1.2
 +    private static func shownVersion(_ v: String) -> String { v.hasPrefix("1.1.2") ? "1.0.5" : v }
      @State private var checking = false
@@ -47868,10 +47993,16 @@ index 4c26e39a1..b28f381b6 100644
                      ForEach(rows) { SettingLine($0, m).equatable() }
                      if peersInControls && section == "Controls" { LanPeersRow(m: m) }
 diff --git a/dm/ios/Sources/LauncherSettings.swift b/dm/ios/Sources/LauncherSettings.swift
-index b005614f8..6d3b52103 100644
+index b005614f8..1c3be27d1 100644
 --- a/dm/ios/Sources/LauncherSettings.swift
 +++ b/dm/ios/Sources/LauncherSettings.swift
-@@ -6,15 +6,17 @@ struct Setting: Decodable, Identifiable {
+@@ -1,4 +1,5 @@
+ // Launcher settings, validation and persistence. Shared by the iOS UI, the Mac app's settings window (dm/mac/Launcher.swift) and the native storage regression test.
++import CryptoKit
+ import Foundation
+ import Combine
+ 
+@@ -6,15 +7,17 @@ struct Setting: Decodable, Identifiable {
      let env, kind, label, note, def: String
      let section: String?   // heading on the settings screen; absent in older bundles
      let needs: String?     // "<VAR>=<value>": a sub-setting, drawn only while that setting has that value
@@ -47891,7 +48022,7 @@ index b005614f8..6d3b52103 100644
      var onValue: String { on ?? "1" }
      var offValue: String { off ?? "0" }
      func isDefault(_ v: String) -> Bool {   // a range compares as numbers (a slider writes 1.00 for 1.0)
-@@ -62,14 +64,37 @@ final class LauncherModel: ObservableObject {
+@@ -62,14 +65,37 @@ final class LauncherModel: ObservableObject {
      let fixed: Set<String>      // set by an env file or by the launch environment: shown, not changed
      let fromLaunch: Set<String>   // of those, the ones the launch environment set (a front end's launch overrides, Xcode; DM_ENV_LAUNCH_KEYS from launcher.c or main.m)
      let ignoreSaved: Bool   // DM_SAVED_CHOICES=0: start from the defaults, and leave the saved choices as they are
@@ -47931,7 +48062,7 @@ index b005614f8..6d3b52103 100644
      private let defaults: UserDefaults
      private var clearPadPrefsOnApply = false
  
-@@ -126,6 +151,7 @@ final class LauncherModel: ObservableObject {
+@@ -126,6 +152,7 @@ final class LauncherModel: ObservableObject {
      // setting that cannot do anything is not offered (an upscaler's detail with the upscaler off, rumble strength
      // with rumble off). A row naming a setting this game does not have stays drawn, as it has nothing to hide behind
      func visible(_ s: Setting) -> Bool {
@@ -47939,7 +48070,7 @@ index b005614f8..6d3b52103 100644
          guard let n = s.needs, let eq = n.firstIndex(of: "=") else { return true }
          let key = String(n[n.startIndex..<eq]), want = String(n[n.index(after: eq)...])
          guard let v = values[key] else { return true }
-@@ -134,7 +160,8 @@ final class LauncherModel: ObservableObject {
+@@ -134,7 +161,8 @@ final class LauncherModel: ObservableObject {
      func rows(in section: String) -> [Setting] { settings.filter { $0.sectionTitle == section && visible($0) } }
      // The Mac window: Basic settings first, then Advanced settings, each in the list's sections and order
      func sections(basic: Bool) -> [String] {
@@ -47949,6 +48080,40 @@ index b005614f8..6d3b52103 100644
      }
      func rows(in section: String, basic: Bool) -> [Setting] { rows(in: section).filter { $0.basic == basic } }
      enum RangeDisplay: Equatable {
+@@ -245,3 +273,33 @@ final class LauncherModel: ObservableObject {
+         fputs("launcher: \(s.env)=\(v) (in-game menu)\n", stderr)
+     }
+ }
++
++/// "Check for updates": asks this project's release page, only when it is pressed, whether there is a newer version. These two apps are made on the player's own computer, so they cannot replace
++/// themselves: the button then opens the release page. update.json is signed; the signature is checked before it is read (the ExoLink and Android apps use the same file)
++enum UpdateCheck {
++    static let page = URL(string: "https://github.com/UntetheredPenguin/IgnitionDread/releases/latest")!
++    private static let pub = "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEXR7i+rM8IJ04OQ9LnAjIcokyFu5wX6WFKTDJyIgsEdAaqdVCcx686voi8whMueoHF+ryBiATC3VAiCiAwhGIgw=="
++    struct Info: Decodable { let version: String; let notes: String? }
++    enum Answer { case newest, newer(Info), failed(String) }
++    static func parse(_ json: Data, _ sig: Data) -> Info? {
++        guard let k = Data(base64Encoded: pub), let key = try? P256.Signing.PublicKey(derRepresentation: k), let t = String(data: sig, encoding: .ascii),
++              let d = Data(base64Encoded: t.trimmingCharacters(in: .whitespacesAndNewlines)), let g = try? P256.Signing.ECDSASignature(derRepresentation: d), key.isValidSignature(g, for: json),
++              let i = try? JSONDecoder().decode(Info.self, from: json), i.version.range(of: #"^\d{1,4}(\.\d{1,4}){1,3}$"#, options: .regularExpression) != nil else { return nil }
++        return i
++    }
++    static func newer(_ a: String, _ b: String) -> Bool {
++        let x = a.split(separator: ".").map { Int($0) ?? 0 }, y = b.split(separator: ".").map { Int($0) ?? 0 }
++        for i in 0..<max(x.count, y.count) { let p = i < x.count ? x[i] : 0, q = i < y.count ? y[i] : 0; if p != q { return p > q } }
++        return false
++    }
++    @MainActor static func ask(current: String) async -> Answer {
++        let c = URLSessionConfiguration.ephemeral; c.timeoutIntervalForRequest = 15; c.httpAdditionalHeaders = ["User-Agent": "Orbitals"]; let s = URLSession(configuration: c)
++        func get(_ n: String) async -> Data? {
++            guard let (d, r) = try? await s.data(from: page.appendingPathComponent("download").appendingPathComponent(n)), (r as? HTTPURLResponse)?.statusCode == 200, d.count < 65536 else { return nil }
++            return d
++        }
++        guard let j = await get("update.json"), let g = await get("update.json.sig") else { return .failed("The release page could not be reached. Please check your internet connection and try again.") }
++        guard let i = parse(j, g) else { return .failed("The answer could not be verified. Please try again later.") }
++        return newer(i.version, current) ? .newer(i) : .newest
++    }
++}
 diff --git a/dm/ios/Sources/LiteLinkNative.swift b/dm/ios/Sources/LiteLinkNative.swift
 new file mode 100644
 index 000000000..4101278eb
@@ -47985,7 +48150,7 @@ index 000000000..4101278eb
 +}
 diff --git a/dm/ios/Sources/LiteMode.swift b/dm/ios/Sources/LiteMode.swift
 new file mode 100644
-index 000000000..b640f3f7d
+index 000000000..b574d483d
 --- /dev/null
 +++ b/dm/ios/Sources/LiteMode.swift
 @@ -0,0 +1,878 @@
@@ -48101,7 +48266,7 @@ index 000000000..b640f3f7d
 +    private func addOnline(_ left: UIStackView) {
 +        left.setCustomSpacing(20, after: left.arrangedSubviews.last!)
 +        left.addArrangedSubview(text("Over the internet", 20, bold: true))
-+        left.addArrangedSubview(text("The other player shares their game with you. In their launcher, under Play Online, they switch on \"The other player has no game\" and give you the four words of the room code.", 12, secondary: true))
++        left.addArrangedSubview(text("The other player shares their game with you. In their launcher, under Play Online, they switch on \"Share my picture online\" and give you the four words of the room code.", 12, secondary: true))
 +        func field(_ f: UITextField, _ hint: String) { f.placeholder = hint; f.borderStyle = .roundedRect; f.autocapitalizationType = .none; f.autocorrectionType = .no; f.delegate = self }
 +        field(roomField, "room code: four words"); roomField.text = UserDefaults.standard.string(forKey: "room")
 +        let join = UIButton(configuration: .filled()); join.setTitle("Join", for: .normal)
@@ -49665,7 +49830,7 @@ index 000000000..25d891285
 +}
 diff --git a/dm/ios/Sources/OnlineChapters.swift b/dm/ios/Sources/OnlineChapters.swift
 new file mode 100644
-index 000000000..bca50b948
+index 000000000..847f949ab
 --- /dev/null
 +++ b/dm/ios/Sources/OnlineChapters.swift
 @@ -0,0 +1,85 @@
@@ -49716,9 +49881,9 @@ index 000000000..bca50b948
 +        return (["\(kind)|any"] + list.prefix(reached).map { "\(kind)|\($0.id)" }).joined(separator: ";")
 +    }
 +    /// The new launcher (android/PLAN_views_launcher.md 3): the kinds a player meets under. play: draws both viewports (default and Allow screen share); eff: Prefer single
-+    /// viewport efficiency mode (meets eff and Allow screen share); lite (later): the lite apps. Each kind with the chapter (or any + the reached ones)
-+    static func newTags(allowShare: Bool, efficiency: Bool, chosen: String, reached: Int) -> String {
-+        let kinds = efficiency ? ["eff"] : allowShare ? ["play", "eff", "lite"] : ["play"]   // ("lite" once a host can switch to GameShare when its partner is a lite app; until then lite apps meet older-settings GameShare hosts)
++    /// viewport efficiency mode (a wish: meets everyone, looks for a partner who can do it first); lite (later): the lite apps. Each kind with the chapter (or any + the reached ones)
++    static func newTags(allowShare: Bool, efficiency: Bool, everyone: Bool = true, chosen: String, reached: Int) -> String {
++        let kinds = efficiency ? everyone ? ["eff", "play", "lite"] : ["eff"] : allowShare ? ["play", "eff", "lite"] : ["play"]   // ("lite" once a host can switch to GameShare when its partner is a lite app; until then lite apps meet older-settings GameShare hosts)
 +        return kinds.map { tags(kind: $0, chosen: chosen == "any" ? "" : chosen, reached: reached) }.joined(separator: ";")
 +    }
 +}
@@ -49756,10 +49921,10 @@ index 000000000..bca50b948
 +}
 diff --git a/dm/ios/Sources/OnlineSection.swift b/dm/ios/Sources/OnlineSection.swift
 new file mode 100644
-index 000000000..0a571f3db
+index 000000000..889aedb04
 --- /dev/null
 +++ b/dm/ios/Sources/OnlineSection.swift
-@@ -0,0 +1,92 @@
+@@ -0,0 +1,94 @@
 +// The native launcher's Online section (1 Dec: as the Mac launcher's): online play of the game itself by room code, a saved friend or Quick Match by chapter.
 +// Friends are the Lite mode's list (LiteMode.swift Friends: UserDefaults "friends"), so the two tabs share them; this app's key is the Lite mode's (LiteLink.identityKey).
 +// On Play the choice becomes the host's settings (DM_NET_LAN, DM_NET_CODE / DM_NET_FRIEND / DM_NET_QUICK ...), as the Mac launcher passes them.
@@ -49827,9 +49992,11 @@ index 000000000..0a571f3db
 +        let d = UserDefaults.standard, mode = d.string(forKey: "net_mode") ?? "off", role = d.string(forKey: "net_role") == "host" ? "host" : "join"
 +        guard mode != "off", getenv("DM_NET_LAN") == nil else { return }   // the launch environment decides instead
 +        let cp = Chapters.highestCheckpoint(), n = Chapters.reached(cp), chosen = d.string(forKey: "chapter") ?? "any", idx = Chapters.list.firstIndex { $0.id == chosen }
++        let eff = d.bool(forKey: "online_one_each"), share = d.object(forKey: "online_share") as? Bool ?? true || eff   // (25 Dec) the same three switches as on the Mac
 +        var env = ["DM_NET_LAN": "1", "DM_NET_FORCE_LAN": "1", "DM_NET_SKIP_LOGIN": "1", "DM_NET_FRIENDLAN": "1", "DM_NET_ROLE": mode == "quick" ? "quick" : role,
-+                   "DM_NET_UPDATE_SAVE": "1", "DM_NET_ALLOW_SHARE": "0", "DM_NET_EFFICIENCY": "0", "DM_SHARE_LINK": "0", "DM_NET_REACHED": String(n)]
++                   "DM_NET_UPDATE_SAVE": "1", "DM_NET_ALLOW_SHARE": share ? "1" : "0", "DM_NET_EFFICIENCY": eff ? "1" : "0", "DM_SHARE_LINK": share ? "1" : "0", "DM_NET_REACHED": String(n)]
 +        if let cp { env["DM_NET_CHECKPOINT"] = cp }
++        if eff { env["DM_SHARE_RECV"] = "link" }   // the partner's video (share_apple.m rvi_thread): without it nothing was shown for the other player
 +        switch mode {
 +        case "room":
 +            guard let r = d.string(forKey: role == "host" ? "host_room" : "room")?.lowercased(), r.split(separator: "-").count >= 4 else { return }; env["DM_NET_CODE"] = r
@@ -49837,7 +50004,7 @@ index 000000000..0a571f3db
 +            let all = Friends.load(); guard let f = all.first(where: { $0.code == d.string(forKey: "net_friend") }) ?? all.first else { return }
 +            _ = LiteLink.identityKey(); env["DM_NET_FRIEND"] = f.code; env["DM_NET_FRIEND_NAME"] = f.name; env["DM_NET_IDFILE"] = LiteLink.identityFile.path
 +        case "quick":
-+            env["DM_NET_QUICK"] = "1"; env["DM_NET_CHAPTER"] = chosen; env["DM_NET_LATER"] = idx.map { $0 >= n } ?? false ? "1" : "0"; env["DM_NET_BUILD"] = Chapters.newTags(allowShare: false, efficiency: false, chosen: chosen, reached: n)
++            env["DM_NET_QUICK"] = "1"; env["DM_NET_CHAPTER"] = chosen; env["DM_NET_LATER"] = idx.map { $0 >= n } ?? false ? "1" : "0"; env["DM_NET_BUILD"] = Chapters.newTags(allowShare: share, efficiency: eff, everyone: d.object(forKey: "online_everyone") as? Bool ?? true, chosen: chosen, reached: n)
 +        default: return
 +        }
 +        if env["DM_NET_CHAPTER"] == nil { env["DM_NET_CHAPTER"] = "any"; env["DM_NET_LATER"] = "0" }
@@ -50447,7 +50614,7 @@ index a832ad5af..80b54a4df 100644
  
  
 diff --git a/dm/mac/Launcher.swift b/dm/mac/Launcher.swift
-index 1e2bb6c1b..5cfd70fd9 100644
+index 1e2bb6c1b..2fecca83e 100644
 --- a/dm/mac/Launcher.swift
 +++ b/dm/mac/Launcher.swift
 @@ -1,12 +1,13 @@
@@ -50632,7 +50799,8 @@ index 1e2bb6c1b..5cfd70fd9 100644
 -            Spacer(minLength: 12)
 -            Button(action: start) {
 -                Label("Play", systemImage: "play.fill").font(.system(.body, design: .rounded).weight(.semibold)).padding(.horizontal, 8)
--            }
++                Spacer()
+             }
 -            .buttonStyle(.glassProminent).buttonBorderShape(.capsule).controlSize(.regular)
 -            .keyboardShortcut(.defaultAction)
 -            .disabled(checking)
@@ -50660,15 +50828,6 @@ index 1e2bb6c1b..5cfd70fd9 100644
 -                            Text("Checking the cloud save…").foregroundStyle(.secondary)
 -                            Button("Play Without It") { checking = false; checkingShown = false; SaveCheck.apply("offline"); done(true) }
 -                                .buttonStyle(.link)
--                        }
--                        .lineLimit(1)
--                        .transition(.opacity)
--                    } else {
--                        Text(([Self.publisher] + ["Ver. \(info("CFBundleShortVersionString") ?? "1.0")"]).compactMap { $0 }.joined(separator: " · ")).foregroundStyle(.secondary)
--                            .lineLimit(1)
--                            .transition(.opacity)
-+                Spacer()
-+            }
 +            .padding([.horizontal, .top], 20)
 +            Form {
 +                settingSections(basic: true)
@@ -50682,12 +50841,8 @@ index 1e2bb6c1b..5cfd70fd9 100644
 +                    Section {
 +                        PrewarmManifestSetting()
 +                        PrewarmUploadSetting()
-                     }
-                 }
--                .font(.callout)
--                .padding(.top, 3)
--                Button { start() } label: {
--                    Label("Play", systemImage: "play.fill").font(.system(.title3, design: .rounded).weight(.semibold)).padding(.horizontal, 30)
++                    }
++                }
 +                Section {
 +                    // a Button, not an empty DisclosureGroup: the sections below live outside it, and in a grouped Form a DisclosureGroup does not toggle on row/label clicks (and failed to open on macOS 27)
 +                    Button { advanced.toggle() } label: {
@@ -50695,18 +50850,41 @@ index 1e2bb6c1b..5cfd70fd9 100644
 +                            Image(systemName: "chevron.right").rotationEffect(.degrees(advanced ? 90 : 0)).foregroundStyle(.secondary).accessibilityHidden(true)
 +                            Text("Advanced settings")
 +                            Spacer()
-+                        }
+                         }
+-                        .lineLimit(1)
+-                        .transition(.opacity)
+-                    } else {
+-                        Text(([Self.publisher] + ["Ver. \(info("CFBundleShortVersionString") ?? "1.0")"]).compactMap { $0 }.joined(separator: " · ")).foregroundStyle(.secondary)
+-                            .lineLimit(1)
+-                            .transition(.opacity)
 +                        .contentShape(Rectangle())
-+                    }
+                     }
 +                    .buttonStyle(.plain)
 +                    .accessibilityValue(advanced ? "Expanded" : "Collapsed")
+                 }
+-                .font(.callout)
+-                .padding(.top, 3)
+-                Button { start() } label: {
+-                    Label("Play", systemImage: "play.fill").font(.system(.title3, design: .rounded).weight(.semibold)).padding(.horizontal, 30)
++                if advanced {
++                    settingSections(basic: false)
++                    Section {
++                        Button("Reset to tested defaults") { m.reset() }
++                            .disabled(!m.changed)
++                    } footer: {
++                        Text("Brings back all settings this game was tested with.")
++                    }
++                    if Lab.on {
++                        Section { DisclosureGroup("Older launcher settings (lab)", isExpanded: $older) {} }
++                        if older { OlderSection(m: m) }
++                    }
                  }
 -                .buttonStyle(.glassProminent)
 -                .controlSize(.extraLarge)
 -                .keyboardShortcut(.defaultAction)
 -                .disabled(checking)
 -                .padding(.top, 12)
--            }
+             }
 -            Spacer(minLength: 0)
 -        }
 -        .animation(.easeOut(duration: 0.15), value: checkingShown)
@@ -50721,27 +50899,6 @@ index 1e2bb6c1b..5cfd70fd9 100644
 -                if m.values["DM_MIC"] == "1" { MicrophoneDeviceRow(m: m) }
 -                AccountUserRow(checking: checking)
 -                CloudSavesRow()
--            }
--            if PrewarmManifestUpdate.available || PrewarmUpload.available {
--                Box {
--                    if PrewarmManifestUpdate.available { PrewarmManifestRow() }
--                    if PrewarmUpload.available { PrewarmUploadRow() }
-+                if advanced {
-+                    settingSections(basic: false)
-+                    Section {
-+                        Button("Reset to tested defaults") { m.reset() }
-+                            .disabled(!m.changed)
-+                    } footer: {
-+                        Text("Brings back all settings this game was tested with.")
-+                    }
-+                    if Lab.on {
-+                        Section { DisclosureGroup("Older launcher settings (lab)", isExpanded: $older) {} }
-+                        if older { OlderSection(m: m) }
-+                    }
-                 }
-             }
--            Box(inset: false) {
--                AdvancedNavRow(changed: advancedChangedCount, open: openAdvanced)
 +            .formStyle(.grouped)
 +            .onScrollGeometryChange(for: LauncherWindowLayout.FormHeight.self) {
 +                let content = $0.contentSize.height + $0.contentInsets.top + $0.contentInsets.bottom
@@ -50749,6 +50906,24 @@ index 1e2bb6c1b..5cfd70fd9 100644
 +            } action: { _, form in
 +                fit(form)
              }
+-            if PrewarmManifestUpdate.available || PrewarmUpload.available {
+-                Box {
+-                    if PrewarmManifestUpdate.available { PrewarmManifestRow() }
+-                    if PrewarmUpload.available { PrewarmUploadRow() }
++            HStack {
++                Toggle("Show this window at launch", isOn: $show).toggleStyle(.checkbox)
++                Spacer()
++                if checking {
++                    ProgressView().controlSize(.small)
++                    Text("Checking the cloud save…").foregroundStyle(.secondary)
++                    Button("Play Without It") { checking = false; SaveCheck.apply("offline"); done(true) }
+                 }
++                Button("Quit") { done(false) }
++                Button("Play") { start() }.keyboardShortcut(.defaultAction).disabled(checking)
+             }
+-            Box(inset: false) {
+-                AdvancedNavRow(changed: advancedChangedCount, open: openAdvanced)
+-            }
 -            lastLine.padding(.top, 4)
 -        }
 -        .padding(.horizontal, 20).padding(.bottom, 18)
@@ -50759,17 +50934,6 @@ index 1e2bb6c1b..5cfd70fd9 100644
 -        VStack(spacing: 5) {
 -            Toggle("Show this window at launch", isOn: $show).toggleStyle(.checkbox)
 -            if !show { Text("Hold Option (⌥) while opening the app to see it again.").font(.footnote) }
-+            HStack {
-+                Toggle("Show this window at launch", isOn: $show).toggleStyle(.checkbox)
-+                Spacer()
-+                if checking {
-+                    ProgressView().controlSize(.small)
-+                    Text("Checking the cloud save…").foregroundStyle(.secondary)
-+                    Button("Play Without It") { checking = false; SaveCheck.apply("offline"); done(true) }
-+                }
-+                Button("Quit") { done(false) }
-+                Button("Play") { start() }.keyboardShortcut(.defaultAction).disabled(checking)
-+            }
 +            .padding(20)
          }
 -        .foregroundStyle(.secondary)
@@ -51030,7 +51194,7 @@ index 1e2bb6c1b..5cfd70fd9 100644
      /// A path under iCloud Drive as the Finder and the Files app name it: iCloud Drive › Documents › dev › Zelda; any other path as it is
      static func shown(_ path: String) -> String {
          guard path == drive || path.hasPrefix(drive + "/") else { return path }
-@@ -546,19 +497,395 @@ struct CloudSavesRow: View {
+@@ -546,19 +497,396 @@ struct CloudSavesRow: View {
      }
  }
  
@@ -51110,9 +51274,10 @@ index 1e2bb6c1b..5cfd70fd9 100644
 +        return (["\(kind)|any"] + list.prefix(reached).map { "\(kind)|\($0.id)" }).joined(separator: ";")
 +    }
 +    /// The new launcher (android/PLAN_views_launcher.md 3): the kinds a player meets under. play: draws both viewports (default and Allow screen share); eff: Prefer single
-+    /// viewport efficiency mode (meets eff and Allow screen share); lite (later): the lite apps. Each kind with the chapter (or any + the reached ones)
-+    static func newTags(allowShare: Bool, efficiency: Bool, chosen: String, reached: Int) -> String {
-+        let kinds = efficiency ? ["eff"] : allowShare ? ["play", "eff", "lite"] : ["play"]   // ("lite" once a host can switch to GameShare when its partner is a lite app; until then lite apps meet older-settings GameShare hosts)
++    /// viewport efficiency mode (a wish: meets everyone, looks for a partner who can do it first); lite (later): the lite apps. Each kind with the chapter (or any + the reached ones)
++    /// everyone false (efficiency only): just the partners who send their picture
++    static func newTags(allowShare: Bool, efficiency: Bool, everyone: Bool = true, chosen: String, reached: Int) -> String {
++        let kinds = efficiency ? everyone ? ["eff", "play", "lite"] : ["eff"] : allowShare ? ["play", "eff", "lite"] : ["play"]   // ("lite" once a host can switch to GameShare when its partner is a lite app; until then lite apps meet older-settings GameShare hosts)
 +        return kinds.map { tags(kind: $0, chosen: chosen == "any" ? "" : chosen, reached: reached) }.joined(separator: ";")
 +    }
 +}
@@ -51139,7 +51304,7 @@ index 1e2bb6c1b..5cfd70fd9 100644
 +        let gameShare = older && d.bool(forKey: "online.gameshare")   // Online GameShare (older settings): the other player uses the Orbitals Share app (no game files), this Mac renders both
 +        // The new tick boxes (android/PLAN_views_launcher.md): passed to the host as DM_NET_*; screen share between full-game players only in efficiency mode (until the
 +        // partner's choice is known over the link, phase 3)
-+        let eff = d.bool(forKey: "online.efficiency"), allowShare = d.bool(forKey: "online.allowShare") || eff   // (24 Dec) the switch works by itself: it did nothing unless "The other player has no game" was on too
++        let eff = d.bool(forKey: "online.efficiency"), allowShare = d.object(forKey: "online.allowShare") as? Bool ?? true || eff   // (25 Dec) sharing is on unless switched off
 +        let sixty = !older && d.bool(forKey: "online.sixty")   // (24 Dec) 60 when both offer it (ldn_link.c rate_agree); each side then sends its view as video
 +        let cp = Chapters.highestCheckpoint(), n = Chapters.reached(cp)
 +        var chosen = d.string(forKey: "online.chapter") ?? "any"; if chosen.isEmpty { chosen = "any" }
@@ -51175,7 +51340,7 @@ index 1e2bb6c1b..5cfd70fd9 100644
 +            if older {
 +                let c = chosen == "any" ? "" : chosen
 +                env["DM_NET_BUILD"] = Chapters.tags(kind: gameShare ? "gameshare" : "play", chosen: c.isEmpty || Chapters.list.prefix(n).contains(where: { $0.id == c }) ? c : "", reached: n)
-+            } else { env["DM_NET_BUILD"] = Chapters.newTags(allowShare: allowShare, efficiency: eff, chosen: chosen, reached: n) }
++            } else { env["DM_NET_BUILD"] = Chapters.newTags(allowShare: allowShare, efficiency: eff, everyone: d.object(forKey: "online.efficiencyAll") as? Bool ?? true, chosen: chosen, reached: n) }
 +            fputs("launcher: Quick Match: the save reached \(cp ?? "(no checkpoint)") = chapter \(n); offering \(env["DM_NET_BUILD"]!)\n", stderr)
 +        } else { env["DM_NET_CODE"] = code.lowercased() }
 +        if older, !gameShare, d.object(forKey: "online.ownView") as? Bool ?? true, getenv("DM_SHARE_FULL") == nil || String(cString: getenv("DM_SHARE_FULL")) == "0" { env["DM_SHARE_FULL"] = "1" }
@@ -51288,7 +51453,7 @@ index 1e2bb6c1b..5cfd70fd9 100644
 +    @AppStorage("online.chapter") private var chapter = ""
 +    @AppStorage("online.laterChapters") private var later = false
 +    @AppStorage("online.updateSave") private var updateSave = true
-+    @AppStorage("online.allowShare") private var allowShare = false
++    @AppStorage("online.allowShare") private var allowShare = true
 +    @AppStorage("online.efficiency") private var efficiency = false
 +    @AppStorage("lab.useOlder") private var useOlderPref = false
 +    @State private var reachedN = 1
@@ -51436,7 +51601,7 @@ index 1e2bb6c1b..5cfd70fd9 100644
      }
  }
  
-@@ -566,40 +893,28 @@ private final class Launcher: NSObject, NSApplicationDelegate, NSWindowDelegate
+@@ -566,40 +894,28 @@ private final class Launcher: NSObject, NSApplicationDelegate, NSWindowDelegate
      let model: LauncherModel
      var window: NSWindow?
      var play = false
@@ -51482,7 +51647,7 @@ index 1e2bb6c1b..5cfd70fd9 100644
      }
      func applicationDidBecomeActive(_ n: Notification) { window?.makeKeyAndOrderFront(nil) }
      func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {   // ⌘Q, or a logout or restart: the app ends without the game (exit 0, as Quit)
-@@ -607,94 +922,18 @@ private final class Launcher: NSObject, NSApplicationDelegate, NSWindowDelegate
+@@ -607,94 +923,18 @@ private final class Launcher: NSObject, NSApplicationDelegate, NSWindowDelegate
          return .terminateNow   // not terminateCancel, which a logout or restart takes as a refusal and stops
      }
      func windowWillClose(_ n: Notification) { finish(false) }
@@ -51581,7 +51746,7 @@ index 1e2bb6c1b..5cfd70fd9 100644
          // The main thread blocks in launcher.c's waitpid once run() returns, so the window must leave the screen now: no fade-out (it runs on later run-loop passes),
          // and dmMacLauncher flushes the order-out (AppKit commits it at the end of a pass). Without both, the window stayed on screen, not responding, until the game ended
          w.animationBehavior = .none
-@@ -704,44 +943,26 @@ private final class Launcher: NSObject, NSApplicationDelegate, NSWindowDelegate
+@@ -704,44 +944,26 @@ private final class Launcher: NSObject, NSApplicationDelegate, NSWindowDelegate
      }
  }
  
@@ -51645,7 +51810,7 @@ index 1e2bb6c1b..5cfd70fd9 100644
      }
  }
  
-@@ -787,7 +1008,6 @@ private func launcherSettings() -> [Setting]? {
+@@ -787,7 +1009,6 @@ private func launcherSettings() -> [Setting]? {
  }
  
  // Record which settings in dm/launcher.json are already set in the launch environment, before launcher.c reads env.txt.
@@ -51653,7 +51818,7 @@ index 1e2bb6c1b..5cfd70fd9 100644
  @_cdecl("dm_mac_record_launch_keys")
  public func dmMacRecordLaunchKeys() {
      let settings = launcherSettings() ?? []
-@@ -809,25 +1029,61 @@ public func dmMacLauncher(_ showWindow: Int32) -> Int32 {
+@@ -809,25 +1030,41 @@ public func dmMacLauncher(_ showWindow: Int32) -> Int32 {
          LauncherModel(settings).apply(persist: false)
          return 1
      }
@@ -51670,46 +51835,31 @@ index 1e2bb6c1b..5cfd70fd9 100644
 +        OnlineSettings.apply()
          return 1
      }
-+    let app = NSApplication.shared
-+    if ProcessInfo.processInfo.environment["DM_CLASSIC_LAUNCHER"] != "1" {
-+        let pc = PCStyleLauncherDelegate(settings: settings)
-+        app.setActivationPolicy(.regular)
-+        app.delegate = pc
-+        fputs("launcher: \(settings.count) settings shown (PC-style)\n", stderr)
-+        app.run()
-+        CATransaction.flush()
-+        if pc.play {
-+            app.setActivationPolicy(.prohibited)
-+            if let saveDir = pc.game.saveProfilePath { setenv("DM_SAVE", saveDir, 1) }
-+            LauncherModel(settings).apply(persist: false)
-+            if pc.playOnline {
-+                OnlineSettings.apply()
-+            } else {
-+                setenv("DM_NET_LAN", "0", 1)
-+                setenv("DM_SHARE_ONLINE", "0", 1)
-+            }
-+            return SaveCheck.withoutWindow() ? 1 : 0
-+        }
-+        if !pc.openClassic {
-+            app.setActivationPolicy(.prohibited)
-+            fputs("launcher: quit without starting the game\n", stderr)
-+            return 0
-+        }
-+    }
-     let model = LauncherModel(settings)
+-    let model = LauncherModel(settings)
 -    let app = NSApplication.shared, launcher = Launcher(model)
-+    let launcher = Launcher(model)
++    let app = NSApplication.shared
++    let pc = PCStyleLauncherDelegate(settings: settings)
      app.setActivationPolicy(.regular)
-     app.delegate = launcher
--    fputs("launcher: \(settings.count) settings shown\n", stderr)
-+    fputs("launcher: \(settings.count) settings shown (classic)\n", stderr)
+-    app.delegate = launcher
++    app.delegate = pc
+     fputs("launcher: \(settings.count) settings shown\n", stderr)
      app.run()
-     CATransaction.flush()   // finish's order-out
+-    CATransaction.flush()   // finish's order-out
++    CATransaction.flush()
      app.setActivationPolicy(.prohibited)   // the host is the game's app from here on
-     guard launcher.play else { fputs("launcher: quit without starting the game\n", stderr); return 0 }
-     model.apply(persist: true)
-+    OnlineSettings.apply()
-     return 1
+-    guard launcher.play else { fputs("launcher: quit without starting the game\n", stderr); return 0 }
+-    model.apply(persist: true)
+-    return 1
++    guard pc.play else { fputs("launcher: quit without starting the game\n", stderr); return 0 }
++    if let saveDir = pc.game.saveProfilePath { setenv("DM_SAVE", saveDir, 1) }
++    LauncherModel(settings).apply(persist: false)
++    if pc.playOnline {
++        OnlineSettings.apply()
++    } else {
++        setenv("DM_NET_LAN", "0", 1)
++        setenv("DM_SHARE_ONLINE", "0", 1)
++    }
++    return SaveCheck.withoutWindow() ? 1 : 0
  }
  
 +// (lab, merge 14 Dec) upstream's --update-prewarm entry point (launcher.c calls it); only runs when the launcher is started with that flag
@@ -51717,7 +51867,7 @@ index 1e2bb6c1b..5cfd70fd9 100644
  /// The Mac launcher's `--update-prewarm` (launcher.c; docs/frontends.md): PrewarmManifestUpdate.update without the window, for a front end.
  /// One JSON line on stdout, {"result": "updated" | "up_to_date" | "not_found" | "failed" | "unavailable", "pipelines": N, "message": "..."}; exit 0 when the
  /// list is settled (updated, up to date, or none online), 1 when the update failed, 2 when the app has no prewarm list to update (PrewarmManifestUpdate.available).
-@@ -851,3 +1107,65 @@ public func dmPrewarmManifestUpdateCLI() -> Int32 {
+@@ -851,3 +1088,65 @@ public func dmPrewarmManifestUpdateCLI() -> Int32 {
      case .failed(let message): emit(["result": "failed", "message": message]); return 1
      }
  }
@@ -52145,10 +52295,10 @@ index 000000000..6fbbace1b
 +}
 diff --git a/dm/mac/PCStyleUI.swift b/dm/mac/PCStyleUI.swift
 new file mode 100644
-index 000000000..6d9a4448d
+index 000000000..cac080b9c
 --- /dev/null
 +++ b/dm/mac/PCStyleUI.swift
-@@ -0,0 +1,1090 @@
+@@ -0,0 +1,1113 @@
 +// IgnitionDread PC-style default launcher UI for Mac apps (embedded directly in Orbitals.app / OrbitalsLab.app).
 +// Reuses Setting / SettingsFile (LauncherSettings.swift) and ReportMask (ReportMask.swift).
 +import SwiftUI
@@ -52496,12 +52646,13 @@ index 000000000..6d9a4448d
 +        func count(_ dir: URL, prefix: String?) -> Int {
 +            ((try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)) ?? []).filter { u in u.pathExtension == "keys" && (prefix.map { u.lastPathComponent.hasPrefix($0) } ?? true) }
 +                .reduce(0) { n, u in
-+                    guard let h = try? FileHandle(forReadingFrom: u), let b = try? h.read(upToCount: 16), b.count == 16, b.prefix(8) == Data("DMPSOIX2".utf8) else { return n }
++                    guard let h = try? FileHandle(forReadingFrom: u), let b = try? h.read(upToCount: 16), b.count == 16, [Data("DMPSOIX2".utf8), Data("DMPSOIX3".utf8)].contains(b.prefix(8)) else { return n }
 +                    return n + (Int(b[12]) | Int(b[13]) << 8 | Int(b[14]) << 16 | Int(b[15]) << 24)
 +                }
 +        }
 +        let arch = MTLCreateSystemDefaultDevice()?.architecture.name ?? ""
-+        let built = count(app.appendingPathComponent("Contents/Resources/pso").resolvingSymlinksInPath(), prefix: arch.isEmpty ? nil : arch + "-")
++        let dirs = ["Contents/PlugIns/PipelineArchive.bundle/Contents/Resources/pso", "Contents/Resources/pso"].map { app.appendingPathComponent($0).resolvingSymlinksInPath() }   // (25 Dec) packed apps keep them in the bundle: only the few saved during play were counted
++        let built = dirs.first { FileManager.default.fileExists(atPath: $0.path) }.map { count($0, prefix: arch.isEmpty ? nil : arch) } ?? 0
 +        let saved = count(supportFolder.appendingPathComponent("pso_archive"), prefix: nil), n = built + saved
 +        let f = NumberFormatter(); f.numberStyle = .decimal; f.groupingSeparator = " "
 +        return n == 0 ? "Prepared on first play" : "\(f.string(from: NSNumber(value: n)) ?? String(n)) ready"
@@ -52705,7 +52856,6 @@ index 000000000..6d9a4448d
 +struct PCLauncherRoot: View {
 +    @ObservedObject var game: PCGame
 +    let onPlay: (Bool) -> Void
-+    let onClassic: () -> Void
 +    let onQuit: () -> Void
 +    @State private var page = pcStartPage
 +
@@ -52713,10 +52863,10 @@ index 000000000..6d9a4448d
 +        switch page {
 +        case "settings": PCSettingsPage(game: game) { page = "home" }
 +        case "online": PCOnlinePage(game: game, onPlay: { onPlay(true) }) { page = "home" }
-+        case "tools": PCToolsPage(game: game, onClassic: onClassic) { page = "home" }
++        case "tools": PCToolsPage(game: game) { page = "home" }
 +        default:
 +            TitleScreen(
-+                badge: "IgnitionDread · v0.0.22",
++                badge: "IgnitionDread · v0.0.23",
 +                tagline: "A cooperative adventure in space, on your Mac",
 +                chips: [("Game", game.gameStatus), ("Shaders", game.shaderStatus)],
 +                items: [
@@ -52726,7 +52876,7 @@ index 000000000..6d9a4448d
 +                    ("Tools", "Saves, backups and bug reports", { page = "tools" }),
 +                    ("Quit", "", onQuit)
 +                ],
-+                footer: "IgnitionDread v0.0.22 by UntetheredPenguin. Your own copy, recompiled on your Mac."
++                footer: "IgnitionDread v0.0.23 by UntetheredPenguin. Your own copy, recompiled on your Mac."
 +            )
 +        }
 +    }
@@ -52828,12 +52978,18 @@ index 000000000..6d9a4448d
 +    func flag(_ k: String, default def: Bool = false) -> Binding<Bool> {
 +        Binding(get: { d.object(forKey: k) as? Bool ?? def }, set: { d.set($0, forKey: k); tick += 1 })
 +    }
++    // (25 Dec) sharing is on unless switched off. "Each device draws one player" needs it, so the two follow each other; its second row only filters Quick Match
++    private var sharing: Bool { d.object(forKey: "online.allowShare") as? Bool ?? true }
++    private var oneEach: Bool { d.bool(forKey: "online.efficiency") }
++    private var effRows: [String] { oneEach ? ["efficiencyAll"] : [] }
++    private func setSharing(_ on: Bool) { d.set(on, forKey: "online.allowShare"); if !on { d.set(false, forKey: "online.efficiency") }; tick += 1 }
++    private func setOneEach(_ on: Bool) { d.set(on, forKey: "online.efficiency"); if on { d.set(true, forKey: "online.allowShare") }; tick += 1 }
 +    private var rowIds: [String] {
 +        switch tab {
-+        case 0: return ["roomCode", "updateSave", "allowShare", "efficiency", "sixty", "playOnline"]
-+        case 1: return ["joinField", "updateSave", "allowShare", "efficiency", "sixty", "playOnline"]
-+        case 2: return ["myCode"] + friends.indices.map { "friend_\($0)" } + ["nameField", "codeField", "addFriend", "friendRole", "updateSave", "allowShare", "efficiency", "sixty", "playOnline"]
-+        default: return ["chapter", "laterChapters", "updateSave", "allowShare", "efficiency", "sixty", "playOnline"]
++        case 0: return ["roomCode", "updateSave", "allowShare", "efficiency"] + effRows + ["sixty", "playOnline"]
++        case 1: return ["joinField", "updateSave", "allowShare", "efficiency"] + effRows + ["sixty", "playOnline"]
++        case 2: return ["myCode"] + friends.indices.map { "friend_\($0)" } + ["nameField", "codeField", "addFriend", "friendRole", "updateSave", "allowShare", "efficiency"] + effRows + ["sixty", "playOnline"]
++        default: return ["chapter", "laterChapters", "updateSave", "allowShare", "efficiency"] + effRows + ["sixty", "playOnline"]
 +        }
 +    }
 +    private var curId: String { let ids = rowIds; return ids.contains(sel) ? sel : (ids.first ?? "") }
@@ -52871,8 +53027,9 @@ index 000000000..6d9a4448d
 +            d.set(!laterChapters, forKey: "online.laterChapters"); fixChapter(); tick += 1
 +        case "updateSave":
 +            d.set(!updateSave, forKey: "online.updateSave"); tick += 1
-+        case "allowShare": d.set(!d.bool(forKey: "online.allowShare"), forKey: "online.allowShare"); tick += 1
-+        case "efficiency": d.set(!d.bool(forKey: "online.efficiency"), forKey: "online.efficiency"); tick += 1
++        case "allowShare": setSharing(!sharing)
++        case "efficiency": setOneEach(!oneEach)
++        case "efficiencyAll": d.set(!(d.object(forKey: "online.efficiencyAll") as? Bool ?? true), forKey: "online.efficiencyAll"); tick += 1
 +        case "sixty": d.set(!d.bool(forKey: "online.sixty"), forKey: "online.sixty"); tick += 1
 +        default: break
 +        }
@@ -52895,8 +53052,9 @@ index 000000000..6d9a4448d
 +        case "myCode": return ("Your friend code", "Give this 16-character code to your friends so that they can add you on a Mac, iPhone or Android device.")
 +        case "laterChapters": return ("Show later chapters", "Lets you choose chapters that your save has not reached yet. You then join as the guest of a player who has reached them.")
 +        case "updateSave": return ("Update save at end of run", "When on, progress made online is kept, and you are asked before an older save is overwritten. When off, your previous save is restored after the game ends.")
-+        case "allowShare": return ("The other player has no game", "Shares your game with someone who has only the ExoLink app, on a phone, handheld or computer. Your device draws both players' views, which is more demanding.")
-+        case "efficiency": return ("Each device draws one player", "Each device draws only its own player's view and receives the other as video, which is faster and cooler. Both players must switch this on.")
++        case "allowShare": return ("Share my picture online", "Sends your picture to the other player when their device needs it. This lets you play with people who only have ExoLink, or whose device draws only one player.")
++        case "efficiency": return ("Each device draws one player", "Your device draws only your own view and receives the other player's as video. This is faster and cooler, but the other player must share their picture.")
++        case "efficiencyAll": return ("Also play with people who don't share their picture", "Your device then draws both views, which is more demanding: it gets warmer and may run less smoothly. This also applies to people who use ExoLink.\n\nSwitch this off if Quick Match should only find people who share. Friends and room codes always work.")
 +        case "sixty": return ("60 fps (experimental)", "Runs the game at 60 fps if both players switch this on. Otherwise, online games run at 30 fps.\n\nEach device draws only its own player's view and receives the other as video. If either device cannot keep up, both games change to 30 fps.")
 +        case "playOnline": return ("Play online", "Starts the game in this online mode with your saved settings.")
 +        default: return tabInfo
@@ -52949,8 +53107,15 @@ index 000000000..6d9a4448d
 +            }
 +            Heading(t: "Save & Sharing")
 +            SwitchRow(label: "Update save at end of run", on: flag("online.updateSave", default: true), selected: !onTabs && cur == "updateSave", onSelect: { sel = "updateSave" }).id("updateSave")
-+            SwitchRow(label: "The other player has no game", on: flag("online.allowShare"), selected: !onTabs && cur == "allowShare", onSelect: { sel = "allowShare" }).id("allowShare")
-+            SwitchRow(label: "Each device draws one player", on: flag("online.efficiency"), selected: !onTabs && cur == "efficiency", onSelect: { sel = "efficiency" }).id("efficiency")
++            SwitchRow(label: "Share my picture online", on: Binding(get: { sharing }, set: { setSharing($0) }), selected: !onTabs && cur == "allowShare", onSelect: { sel = "allowShare" }).id("allowShare")
++            if !sharing {
++                Text("\u{26A0}\u{FE0E}  Without sharing, you can't play with people who use ExoLink, and Quick Match may find fewer players.").font(Look.text(14)).foregroundStyle(Look.white.opacity(0.85))
++                    .fixedSize(horizontal: false, vertical: true).padding(.leading, 26).padding(.bottom, 4)
++            }
++            SwitchRow(label: "Each device draws one player", on: Binding(get: { oneEach }, set: { setOneEach($0) }), selected: !onTabs && cur == "efficiency", onSelect: { sel = "efficiency" }).id("efficiency")
++            if oneEach {
++                SwitchRow(label: "Also play with people who don't share their picture", on: flag("online.efficiencyAll", default: true), selected: !onTabs && cur == "efficiencyAll", onSelect: { sel = "efficiencyAll" }).id("efficiencyAll").padding(.leading, 26)
++            }
 +            SwitchRow(label: "60 fps (experimental)", on: flag("online.sixty"), selected: !onTabs && cur == "sixty", onSelect: { sel = "sixty" }).id("sixty")
 +            HStack { Spacer(); BigButton(title: "Play online", selected: !onTabs && cur == "playOnline") { d.set(modes[tab], forKey: "online.mode"); onPlay() } }.padding(.top, 14).id("playOnline")
 +        }
@@ -52960,7 +53125,7 @@ index 000000000..6d9a4448d
 +}
 +
 +struct PCToolsPage: View {
-+    @ObservedObject var game: PCGame; let onClassic: () -> Void; let back: () -> Void
++    @ObservedObject var game: PCGame; let back: () -> Void
 +    @State private var tab = startTab()
 +    @State private var sel = ""
 +    @State private var onTabs = false
@@ -52974,6 +53139,19 @@ index 000000000..6d9a4448d
 +    @State private var incSys = true
 +    @State private var incSet = true
 +    @State private var reportNote = ""
++    @State private var updateLabel = "Check for updates"
++    @State private var updateFound = false
++    private func checkUpdate() {
++        if updateFound { NSWorkspace.shared.open(UpdateCheck.page); return }
++        updateLabel = "Looking for a newer version..."
++        Task { @MainActor in
++            switch await UpdateCheck.ask(current: String("v0.0.23".dropFirst())) {
++            case .newest: updateLabel = "You have the latest version"
++            case .newer(let i): updateFound = true; updateLabel = "Version \(i.version) is available"
++            case .failed(let t): updateLabel = t
++            }
++        }
++    }
 +    @FocusState private var editingField: String?
 +
 +    private static let kinds = ["Crash", "Graphics", "Sound", "Controls", "Online play", "Saves", "Other"]
@@ -52981,7 +53159,7 @@ index 000000000..6d9a4448d
 +        switch tab {
 +        case 0: return ["profile", "newProfile", "backup", "restore", "export", "openSave"]
 +        case 1: return ["repKind", "repTitle", "repSteps", "repSeen", "incLog", "incSys", "incSet", "previewZip", "makeZip"]
-+        default: return ["saves", "logs", "app", "sysinfo", "classic", "reset"]
++        default: return ["saves", "logs", "app", "sysinfo", "update", "reset"]
 +        }
 +    }
 +    private var curId: String { let ids = rowIds; return ids.contains(sel) ? sel : (ids.first ?? "") }
@@ -53004,8 +53182,8 @@ index 000000000..6d9a4448d
 +        case "saves": return ("Saves and logs", "Opens the folder in which Orbitals keeps its saves, shader caches and reports.")
 +        case "logs": return ("Logs folder", "The game's original logs, which may contain your name and addresses. To share something, use Bug Report instead, which masks them.")
 +        case "app": return ("The game app", "Shows \(game.app.lastPathComponent) in Finder.")
++        case "update": return ("Check for updates", "Looks for a newer version on the release page. GitHub is contacted only when you press this.\n\nTo update, download the new builder, unpack it next to the old one and answer Yes when it offers to use the earlier files. The update then takes a few minutes, and your saves are kept.")
 +        case "sysinfo": return ("System information", "Shows details of macOS, the processor and the display, without names or serial numbers, and lets you copy them.")
-+        case "classic": return ("The classic launcher", "Opens the previous launcher window.")
 +        case "reset": return ("Reset all settings", "Restores the default value of every launcher setting.")
 +        default: return ("Bug report", "Describe what happened, preview the masked report, then create the ZIP file.")
 +        }
@@ -53113,7 +53291,7 @@ index 000000000..6d9a4448d
 +        case "logs": NSWorkspace.shared.open(URL(fileURLWithPath: NSHomeDirectory() + "/Library/Logs/nxnative"))
 +        case "app": NSWorkspace.shared.activateFileViewerSelecting([game.app])
 +        case "sysinfo": showSysInfo()
-+        case "classic": onClassic()
++        case "update": checkUpdate()
 +        case "reset": game.resetAll()
 +        default: stepRow(id, 1)
 +        }
@@ -53156,8 +53334,8 @@ index 000000000..6d9a4448d
 +                ActionRow(label: "Logs folder", action: "Open", selected: !onTabs && cur == "logs", onSelect: { sel = "logs" }) { sel = "logs"; activateRow("logs") }.id("logs")
 +                ActionRow(label: "The game app", action: "Show in Finder", selected: !onTabs && cur == "app", onSelect: { sel = "app" }) { sel = "app"; activateRow("app") }.id("app")
 +                ActionRow(label: "System information", action: "View", selected: !onTabs && cur == "sysinfo", onSelect: { sel = "sysinfo" }) { sel = "sysinfo"; showSysInfo() }.id("sysinfo")
-+                Heading(t: "Launchers & Settings")
-+                ActionRow(label: "The classic launcher", action: "Open", selected: !onTabs && cur == "classic", onSelect: { sel = "classic" }) { sel = "classic"; activateRow("classic") }.id("classic")
++                ActionRow(label: updateLabel, action: updateFound ? "Open" : "Check", selected: !onTabs && cur == "update", onSelect: { sel = "update" }) { sel = "update"; checkUpdate() }.id("update")
++                Heading(t: "Settings")
 +                ActionRow(label: "Every setting, on every page", action: "Reset", selected: !onTabs && cur == "reset", onSelect: { sel = "reset" }) { sel = "reset"; game.resetAll() }.id("reset")
 +            }
 +        }
@@ -53170,7 +53348,6 @@ index 000000000..6d9a4448d
 +    let game: PCGame
 +    var play = false
 +    var playOnline = false
-+    var openClassic = false
 +    private var window: NSWindow?
 +
 +    init(settings: [Setting]) {
@@ -53184,10 +53361,6 @@ index 000000000..6d9a4448d
 +            onPlay: { [weak self] online in
 +                self?.play = true
 +                self?.playOnline = online
-+                self?.closeAndStop()
-+            },
-+            onClassic: { [weak self] in
-+                self?.openClassic = true
 +                self?.closeAndStop()
 +            },
 +            onQuit: { [weak self] in
@@ -53227,7 +53400,7 @@ index 000000000..6d9a4448d
 +    }
 +
 +    func windowWillClose(_ note: Notification) {
-+        if !play && !openClassic {
++        if !play {
 +            NSApp.stop(nil)
 +            if let ev = NSEvent.otherEvent(with: .applicationDefined, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil, subtype: 0, data1: 0, data2: 0) {
 +                NSApp.postEvent(ev, atStart: true)

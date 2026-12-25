@@ -10,7 +10,7 @@ On the console, Orbitals offers two ways to play with someone on another device:
 
 Our online mode builds on the **local wireless** code that is already in the game. The app replaces the console's local wireless service (`nn::ldn`) with its own version, which sends the packets to the other player's app over the internet instead of by radio. To the game, the other player appears to be in the same room.
 
-Only the game's own small gameplay packets (positions, inputs and lobby state, replicated by Unreal Engine) and a few control messages of ours are sent over the internet. If both players allow it, each device also sends the picture of its own view, encrypted in the same way. No game sound is transmitted.
+Only the game's own small gameplay packets (positions, inputs and lobby state, replicated by Unreal Engine) and a few control messages of ours are sent over the internet. If the other device needs it and picture sharing is on (the default on a Mac), a device also sends the picture of its own view, encrypted in the same way. No game sound is transmitted.
 
 ## What the app changes in the running game
 

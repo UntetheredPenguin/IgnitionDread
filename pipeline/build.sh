@@ -1,5 +1,5 @@
 #!/bin/bash
-# IgnitionDread Builder (v0.0.22): turns your own Orbitals .nup into a Mac app, iPhone/iPad app, and ExoLink apps.
+# IgnitionDread Builder (v0.0.23): turns your own Orbitals .nup into a Mac app, iPhone/iPad app, and ExoLink apps.
 #
 #   pipeline/build.sh --nup "/path/to/Orbitals [040032B023CA4000][v327680].nup" [options]
 #
@@ -77,6 +77,26 @@ PY=$(command -v python3)
   || die "Python 3.12 or newer for Apple silicon is required. Install it with: brew install python@3.13"
 mkdir -p "$WORK" "$OUT"
 
+# ---------- an update: the finished work of an earlier version beside this one ----------
+# Everything the new version did not change (the game's code, the shaders) is then taken over instead of being made again. The copy shares its data with the original
+# (same disk only), so it takes hardly any space; the earlier version's folder is not changed and can be deleted afterwards.
+if [ $need_game -gt 0 ] && [ ! -e "$WORK/build" ] && [ ! -e "$WORK/nxnative" ]; then
+  up=$(dirname "$HERE"); places=("$up"/*/work); case "$(basename "$up")" in IgnitionDread*) places+=("$(dirname "$up")"/IgnitionDread*/work "$(dirname "$up")"/IgnitionDread*/*/work) ;; esac
+  earlier=""
+  for d in "${places[@]}"; do
+    [ -d "$d/build" ] && [ -d "$d/nxnative/.git" ] && ls "$d"/build/patched_*.key >/dev/null 2>&1 || continue   # (a build that got past the long first part)
+    [ "$(stat -f %d "$d")" = "$(stat -f %d "$WORK")" ] || continue
+    [ -z "$earlier" ] || [ "$d/build" -nt "$earlier/build" ] && earlier=$d
+  done
+  if [ -n "$earlier" ] && ask "An earlier version was found in the folder \"$(basename "$(dirname "$earlier")")\". Would you like to use its files? The update is then much faster."; then
+    say "Taking over the earlier version's files"
+    rm -rf "$WORK/taking-over"; mkdir "$WORK/taking-over"
+    if cp -Rcp "$earlier/build" "$earlier/nxnative" "$WORK/taking-over/"; then mv "$WORK/taking-over/nxnative" "$WORK/taking-over/build" "$WORK/"
+    else echo "That did not work. Everything will be made again."; fi
+    rm -rf "$WORK/taking-over"
+  fi
+fi
+
 if [ $need_game -gt 0 ]; then
   if [ ! -x "$WORK/venv/bin/python" ]; then
     say "Python packages (once)"
@@ -148,7 +168,7 @@ if [ $T_IOS = 1 ]; then
 fi
 if [ $T_VAND = 1 ]; then
   say "ExoLink for Android"
-  ( cd "$HERE/share" && ./build_android.sh ) && cp -f "$HERE/share/out/OrbitalsShare.apk" "$OUT/OrbitalsExoLink.apk"
+  swift "$HERE/tools/unlock.swift" "$NUP" "$HERE/share/prebuilt/ExoLink-Android.locked" "$OUT/OrbitalsExoLink.apk" || die "ExoLink for Android could not be unlocked with this game file"
 fi
 if [ $T_AND = 1 ]; then
   a=(--nup "$NUP" --out "$OUT" --work "$WORK"); [ $YES = 1 ] && a+=(--yes); [ $AND_SEND = 1 ] && a+=(--send)

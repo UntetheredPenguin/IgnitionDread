@@ -16,7 +16,7 @@ import (
 //go:embed ui
 var uiFS embed.FS
 
-var version = "0.0.22"
+var version = "0.0.23"
 
 type buildState struct {
 	mu      sync.Mutex
@@ -73,13 +73,6 @@ func main() {
 		}
 		fmt.Printf("This is Orbitals (%s, %d files, %d MB)\n", summary.TitleID, summary.FileCount, summary.SizeBytes/(1024*1024))
 		switch *target {
-		case "android":
-			out, err := SignPrebuiltLite(*nupPath, *outDir, func(l string) { fmt.Println(l) })
-			if err != nil {
-				fmt.Fprintf(os.Stderr, "Error: %v\n", err)
-				os.Exit(1)
-			}
-			fmt.Println("SUCCESS:", out)
 		case "android-source":
 			out, err := BuildAndroidLite(*nupPath, *outDir, func(l string) { fmt.Println(l) })
 			if err != nil {
@@ -87,7 +80,7 @@ func main() {
 				os.Exit(1)
 			}
 			fmt.Println("SUCCESS:", out)
-		case "ios", "windows", "linux":
+		case "android", "ios", "windows", "linux":
 			out, err := UnlockReady(*target, *nupPath, *outDir, func(l string) { fmt.Println(l) })
 			if err != nil {
 				fmt.Fprintf(os.Stderr, "Error: %v\n", err)
@@ -192,7 +185,7 @@ func main() {
 			case "android-source":
 				out, err = BuildAndroidLite(req.Nup, req.Out, state.appendLog)
 			default:
-				out, err = SignPrebuiltLite(req.Nup, req.Out, state.appendLog)
+				out, err = UnlockReady("android", req.Nup, req.Out, state.appendLog)
 			}
 			state.mu.Lock()
 			state.Running = false

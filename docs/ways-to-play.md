@@ -10,7 +10,7 @@ Orbitals is a co-operative game for two players. Find the row that describes you
 | An Android handheld with the full game, and any second device | **Play** on the handheld; the second device joins with ExoLink | You see your view on the handheld; the other player sees theirs on the second device |
 | An Android handheld with the full game and a second screen, built in or connected by cable | **Play** on the handheld | You see your view on the main screen, the other player theirs on the second. See [Playing on two screens](../android-native/README.md#playing-on-two-screens) |
 | Two devices that each have the game | **Online** | Each player has a full-screen view |
-| A Mac with the game, and a friend elsewhere who does not have it | **Play online** with *The other player has no game* on; your friend uses ExoLink | You see your view on the Mac; your friend sees theirs on their device |
+| A Mac with the game, and a friend elsewhere who does not have it | **Play online** with *Share my picture online* on (the default); your friend uses ExoLink | You see your view on the Mac; your friend sees theirs on their device |
 
 An iPhone can also run the game for a second device; this is [an experimental feature](experimental.md#the-iphone-as-host-for-a-second-device). Unless you play online, only the first device needs the game. A phone or handheld that joins over Wi-Fi uses the small **ExoLink app**, which does not contain the game.
 
@@ -74,8 +74,10 @@ There are three ways to find another player. In each case, one of you opens **Pl
 ## Joining over the internet without the game
 Only one of you needs the game. It runs on that player's Mac, which sends the picture and sound to the other player's **ExoLink app**. This works on Android, iPhone, iPad, Windows, Linux and Steam Deck.
 
-1. **On the Mac:** open *Play online*, switch on **The other player has no game**, and choose a room code, a friend or Quick Match. Press Play, then choose Play Local in the game.
+1. **On the Mac:** open *Play online*, make sure that **Share my picture online** is on (the default), and choose a room code, a friend or Quick Match. Press Play, then choose Play Local in the game.
 2. **In ExoLink:** go to **Over the internet** and enter the four words of the room code, choose your friend, or press **Quick Match**.
+
+**Who controls what online:** each of you has one player and one controller for it. You are player 1, and the person who joins with ExoLink is always player 2. You can connect more devices at either end, for example a handheld or a PC on the TV. One handheld at the host's home can be used as player 1's controller; every other device only shows the picture. Nobody can control the other person's player.
 
 The friend code of an ExoLink app is shown on the same page. Finding each other usually takes a few seconds but can take several minutes. The Mac needs a good upload speed: about 3 to 12 Mbit/s. The picture becomes less sharp if the connection is slower.
 

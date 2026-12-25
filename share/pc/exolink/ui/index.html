@@ -28,7 +28,7 @@
         <button class="row main" id="p2"><span>Play as player 2<small>For two people: this screen shows your own view</small></span></button>
         <button class="row" id="p1"><span>Use as my own controller<small>You are player 1. At first, this screen shows the other player's view</small></span></button></div>
       <h2>By address</h2><div class="row" style="cursor:default"><input type="text" id="addr" placeholder="192.168.x.x" aria-label="Address of the other device"><button class="row" id="go" style="width:auto;margin:0;flex:none">Connect</button></div>
-      <h2>Over the internet</h2><p class="hint">The other player shares their game with you. In their launcher, under Play Online, they switch on "The other player has no game".</p>
+      <h2>Over the internet</h2><p class="hint">The other player shares their game with you. In their launcher, under Play Online, they switch on "Share my picture online".</p>
       <div class="row still"><input type="text" id="room" placeholder="room code: four words" aria-label="Room code" autocomplete="off" autocapitalize="none" spellcheck="false"><button class="row side" id="roomGo">Join</button></div>
       <div class="row still"><select id="chapter" aria-label="Chapter for Quick Match"></select><button class="row side" id="quick">Quick Match</button></div>
       <h3>Friends</h3><div id="friends"></div>
@@ -37,6 +37,7 @@
     </section>
     <section><h2>Options</h2><div id="opts"></div>
       <button class="row" id="steam" hidden><span>Add to Steam<small id="steamText">Puts ExoLink into your Steam library, so that you can also start it in the Steam Deck's Gaming Mode</small></span></button>
+      <button class="row" id="upd" hidden><span><b id="updName" style="font:inherit">Check for updates</b><small id="updText">You have version @VERSION@. ExoLink contacts GitHub only when you press this</small></span></button>
       <h2>Something went wrong?</h2><button class="row" id="rep"><span>Generate a bug report<small>Creates a text without your name, folders or addresses. Nothing is sent automatically</small></span></button>
       <div id="repBox" hidden><textarea id="repText" aria-label="Bug report"></textarea><button class="row" id="copy">Copy</button></div></section>
   </main>
@@ -77,6 +78,19 @@ $('copy').onclick = async () => { try { await navigator.clipboard.writeText($('r
 
 fetch('/api/steam').then(r => r.json()).then(o => { $('steam').hidden = !o.show; }).catch(() => {});
 $('steam').onclick = async () => { $('steam').disabled = true; try { const o = await (await fetch('/api/steam', {method: 'POST'})).json(); $('steamText').textContent = o.text; $('steamText').className = o.ok ? '' : 'bad'; } catch (e) { } $('steam').disabled = false; $('steam').focus(); };
+
+let updNew = '';
+fetch('/api/update').then(r => r.json()).then(o => { $('upd').hidden = !o.show; }).catch(() => {});
+$('upd').onclick = async () => {
+  $('upd').disabled = true; $('updText').className = ''; $('updText').textContent = updNew ? 'Downloading version ' + updNew + '…' : 'Looking for a newer version…';
+  try {
+    const o = await (await fetch('/api/update?do=' + (updNew ? 'install' : 'check'), {method: 'POST'})).json();
+    if (o.version) { updNew = o.version; $('updName').textContent = 'Update to version ' + o.version; $('updText').textContent = o.notes || 'Your settings and friends are kept'; }
+    else { $('updText').textContent = o.text; $('updText').className = o.ok ? '' : 'bad'; }
+    if (o.done) { setTimeout(() => window.close(), 2500); return; }
+  } catch (e) { $('updText').textContent = 'ExoLink has been closed. Please start it again.'; $('updText').className = 'bad'; }
+  $('upd').disabled = false; $('upd').focus();
+};
 
 // ---- over the internet
 const chapters = [['any', 'Any chapter'], ['SettlementInterior', 'The Settlement'], ['FirstArrival', 'Asteroid Fields: first arrival'], ['MusicHulk', 'The Music Hulk'], ['ColourHulk', 'The Colour Hulk'], ['GravityHulk', 'The Gravity Hulk'], ['PumpHulk', 'Frozen Depths: the Pump Hulk'], ['CargoShip', 'The Cargo Ship'], ['ShipGraveyard', 'The Ship Graveyard'], ['FactoryTrench', 'The Factory'], ['SecretGardens', 'The Secret Gardens'], ['TogenBossFight', 'Togen']];
