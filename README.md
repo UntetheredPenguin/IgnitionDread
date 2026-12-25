@@ -1,7 +1,7 @@
 # IgnitionDread: A reimagined way to play Orbitals on a Mac, iPhone, Android, and more!
 
 > [!IMPORTANT]
-> **Please move to version 0.0.23, whichever version you have now.** In earlier versions, some online settings stopped you from finding other players. From this version on, updating is much easier, too. **[How to update each app](docs/updating.md)**
+> **Please move to version 0.0.23 in line with** **[updating.md (How to update each app)](docs/updating.md)**. In earlier versions, some online settings stopped you from finding other players. From this version on, updating is much easier, too.
 
 **IgnitionDread, version 0.0.23.** Orbitals is a co-operative game for two players. IgnitionDread turns **your own copy** of it into apps that let you play on one screen, on two devices in your home, or online.
 
