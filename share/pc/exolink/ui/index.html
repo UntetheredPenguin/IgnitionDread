@@ -48,7 +48,7 @@
 'use strict';
 const $ = i => document.getElementById(i), B = {A:0,B:1,X:2,Y:3,LS:4,RS:5,L:6,R:7,ZL:8,ZR:9,PLUS:10,MINUS:11,LEFT:12,UP:13,RIGHT:14,DOWN:15}, bit = n => 1 << B[n];
 const note = t => fetch('/api/note?t=' + encodeURIComponent(t), {method: 'POST'}).catch(() => {});
-const O = Object.assign({labels: false, volume: 100, rumble: true, fov: null, last: '', room: '', chapter: 'any', friends: []}, '@STORE@'), keep = () => fetch('/api/store', {method: 'POST', body: JSON.stringify(O)}).catch(() => {});
+const O = Object.assign({labels: false, volume: 100, rumble: true, fov: null, last: '', room: '', chapter: 'SettlementInterior', friends: []}, '@STORE@'), keep = () => fetch('/api/store', {method: 'POST', body: JSON.stringify(O)}).catch(() => {});
 { const s = new WebSocket(`ws://${location.host}/alive`); s.onclose = () => { document.title = 'Orbitals ExoLink (ended)'; }; }
 
 // ---- the start page
@@ -93,7 +93,7 @@ $('upd').onclick = async () => {
 };
 
 // ---- over the internet
-const chapters = [['any', 'Any chapter'], ['SettlementInterior', 'The Settlement'], ['FirstArrival', 'Asteroid Fields: first arrival'], ['MusicHulk', 'The Music Hulk'], ['ColourHulk', 'The Colour Hulk'], ['GravityHulk', 'The Gravity Hulk'], ['PumpHulk', 'Frozen Depths: the Pump Hulk'], ['CargoShip', 'The Cargo Ship'], ['ShipGraveyard', 'The Ship Graveyard'], ['FactoryTrench', 'The Factory'], ['SecretGardens', 'The Secret Gardens'], ['TogenBossFight', 'Togen']];
+const chapters = [['any', 'Any chapter'], ['SettlementInterior', 'Chapter 1: The Settlement'], ['FirstArrival', 'Chapter 2: Asteroid Fields'], ['MusicHulk', 'Chapter 3: Deep Matter Caves, rhythm'], ['ColourHulk', 'Chapter 4: Deep Matter Caves, lasers'], ['GravityHulk', 'Chapter 5: Deep Matter Caves, core'], ['PumpHulk', 'Chapter 6: Frozen Depths'], ['CargoShip', 'Chapter 7: The Drone Carrier'], ['ShipGraveyard', 'Chapter 8: The Ship Graveyard'], ['FactoryTrench', 'Chapter 9: The Forge'], ['SecretGardens', 'Chapter 10: Secret Gardens'], ['TogenBossFight', 'Chapter 11: One Mind Machine']].concat(O.bonus ? [['HangOut', '???']] : []);
 for (const [v, t] of chapters) $('chapter').add(new Option(t, v)); $('chapter').value = O.chapter; $('room').value = O.room;
 const online = (code, name) => { pick = {name, online: code}; join(false); };
 const wrong = (i, t) => { $(i).value = ''; $(i).placeholder = t; $(i).focus(); };
@@ -162,7 +162,7 @@ function message(m) {
   else if (t === 0xF0) say(new TextDecoder().decode(p), 6000);
   else if (t === 0x04) rtt = Number(new DataView(p.buffer, p.byteOffset, 8).getBigUint64(0, true)) / 1000;
   else if (t === 0x01) { openAt = performance.now(); if (everOpen) say('Connected again'); else say('Connected, waiting for the picture…'); everOpen = true; sent = ''; lastPad = ''; json(own ? {pan: 0, gamepad: 1} : {pan: 0}); if (O.fov !== null) json({fov: O.fov}); sizes(); }
-  else if (t === 0x05) { const o = JSON.parse(new TextDecoder().decode(p)); if ('side' in o) side = o.side; const h = own && (o.pads ?? 1) < 2; if (h !== homeSwap) { homeSwap = h; if (!chosen) { wantSwap = h; apply(); } } if ('fov' in o) fov = {k: o.fov, min: o.fov_min, max: o.fov_max, def: o.fov_default ?? (O.fov === null ? o.fov : fov.def)}; fresh = true; }
+  else if (t === 0x05) { const o = JSON.parse(new TextDecoder().decode(p)); if (o.done && !O.bonus) { O.bonus = true; keep(); $('chapter').add(new Option('???', 'HangOut')); } if ('side' in o) side = o.side; const h = own && (o.pads ?? 1) < 2; if (h !== homeSwap) { homeSwap = h; if (!chosen) { wantSwap = h; apply(); } } if ('fov' in o) fov = {k: o.fov, min: o.fov_min, max: o.fov_max, def: o.fov_default ?? (O.fov === null ? o.fov : fov.def)}; fresh = true; }
   else if (t === 0x06) { play = p[0] !== 0; apply(); }
   else if (t === 0x08 && O.rumble) { const g = pad(), a = g?.vibrationActuator, v = p[0] / 255; if (a) v ? a.playEffect('dual-rumble', {duration: 1000, strongMagnitude: v, weakMagnitude: v}).catch(() => {}) : a.reset?.(); }
 }

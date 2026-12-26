@@ -8,6 +8,7 @@ These features are already useful to some players, but they are not finished. **
 | [The iPhone as host for a second device](#the-iphone-as-host-for-a-second-device) | iPhone | *Settings, Experimental, Play with a phone or handheld* |
 | [Single tick, both players](#single-tick-both-players) | iPhone | *Settings, Experimental* |
 | [Light streaming](#light-streaming) | Mac | *Settings, Experimental* |
+| [120 fps](#120-fps) | Mac, iPhone | *Settings, Experimental* |
 | [Online play at 60 fps](#online-play-at-60-fps) | Mac | *Play online* in the launcher |
 
 ## Frame generation
@@ -15,7 +16,7 @@ The game runs at 30 frames per second, and the app inserts an additional frame b
 
 - **Benefit:** smoother motion with less heat than true 60 fps.
 - **Drawbacks:** the controls respond slightly more slowly, fast movement may smear, and some people find the effect uncomfortable.
-- **Requirement:** *Frame rate* must be set to 30 fps.
+- **Requirement:** *Frame rate* must be set to 30 fps. This applies only to this feature; you do not have to choose 30 fps for normal play.
 - **Online:** permitted. The game itself still runs at 30 fps, so both players stay in step.
 
 ## The iPhone as host for a second device
@@ -39,11 +40,21 @@ The equivalent feature on the Mac: both players' views are drawn as one wide pic
 - **Benefit:** a cooler and quieter Mac while someone plays on a second device.
 - **Performance:** 30 fps for each player.
 - **Requirement:** *Play with a phone or handheld* must be on.
+- **With *Frame rate* at 30 fps, you do not need this switch:** the Mac then draws this way by itself whenever both views are needed.
+
+## 120 fps
+Runs the game at up to 120 fps when you play locally. Online play is not affected.
+
+- **Benefit:** the smoothest motion, on a 120 Hz screen.
+- **Drawbacks:** much more heat, and few devices can keep it up. In our test on a MacBook Pro with an M4 Max chip, the game ran at about 60 fps at the default resolution. Try a low resolution.
+- **With a second device or the inset,** each player gets 60 fps at best.
+- **Requirement:** *Frame rate* must be set to 60 fps.
 
 ## Online play at 60 fps
-Online games run at 30 fps. Two Macs can play at 60 fps if both players switch on *60 fps (experimental)* on the *Play online* page. [Ways to play](ways-to-play.md#playing-online) explains online play itself.
+Online games run at 30 fps. Two Macs can play at 60 fps if both players set *Frame rate* to 60 fps and switch on *60 fps (experimental)* on the *Play online* page. [Ways to play](ways-to-play.md#60-fps-online) explains how it works.
 
-- **Benefit:** smoother motion. Each Mac draws only its own player's view and receives the other as video.
+- **Benefit:** smoother motion.
+- **Matching:** the switch does not affect whom you play with. If the other player cannot use 60 fps, both games run at 30 fps.
 - **If a Mac cannot keep up,** both games change to 30 fps.
 
 ## Tell us about your experience

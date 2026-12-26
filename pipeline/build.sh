@@ -1,5 +1,5 @@
 #!/bin/bash
-# IgnitionDread Builder (v0.0.23): turns your own Orbitals .nup into a Mac app, iPhone/iPad app, and ExoLink apps.
+# IgnitionDread Builder (v0.0.24): turns your own Orbitals .nup into a Mac app, iPhone/iPad app, and ExoLink apps.
 #
 #   pipeline/build.sh --nup "/path/to/Orbitals [040032B023CA4000][v327680].nup" [options]
 #

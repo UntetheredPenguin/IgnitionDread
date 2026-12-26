@@ -34,6 +34,8 @@ def main():
     ap.add_argument('--hold', default='')
     ap.add_argument('--wait', type=float, default=120, help='keep retrying the connection this long')
     ap.add_argument('--fov', default='', help='SETTINGS to send: k@seconds,... (k a number or null), e.g. 1.5@20,null@30; INFO replies are printed')
+    ap.add_argument('--pad', action='store_true', help='as player 1\'s controller with two screens (the Thor): gamepad + tvown, both streams asked for; stream 1 goes to video1.h264')
+    ap.add_argument('--views', choices=['own', 'other'], help='as ExoLink on one screen: its own player large and the other small, or after L3 the other one large; both streams are recorded')
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
     buttons = 0
@@ -49,7 +51,14 @@ def main():
     print('connected')
     s.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
     send(s, 0x10, b'test_client.py')
-    vf = open(os.path.join(a.out, 'video.h264'), 'wb')
+    if a.pad:
+        send(s, 0x14, json.dumps({'gamepad': 1, 'tvown': 1}).encode())
+        send(s, 0x15, struct.pack('<HHB', 1920, 1080, 0)); send(s, 0x15, struct.pack('<HHB', 1240, 1080, 1))
+    if a.views:
+        big, small = (1920, 1080), (632, 356)
+        for sid, (w, h) in enumerate((big, small) if a.views == 'own' else (small, big)):
+            send(s, 0x15, struct.pack('<HHB', w, h, sid))
+    vf = open(os.path.join(a.out, 'video.h264'), 'wb'); vf1 = open(os.path.join(a.out, 'video1.h264'), 'wb'); n1 = [0, None]
     wf = wave.open(os.path.join(a.out, 'audio.wav'), 'wb'); wf.setnchannels(2); wf.setsampwidth(2); wf.setframerate(48000)
     stats = dict(video=0, keys=0, vbytes=0, audio=0, peak=0, rtt=[])
     hello = None
@@ -83,6 +92,8 @@ def main():
                 hello = json.loads(p); print('HELLO', hello)
             elif t == 0x02:
                 key = p[0] & 1
+                if p[0] & 2:
+                    n1[0] += 1; n1[1] = n1[1] or time.time(); vf1.write(p[9:]); continue
                 if first_video is None:
                     first_video = time.time(); print('first video message: key frame' if key else 'first video message: NOT a key frame')
                 stats['video'] += 1; stats['keys'] += key; stats['vbytes'] += len(p) - 9; vf.write(p[9:])
@@ -98,7 +109,9 @@ def main():
                 (sent,) = struct.unpack('<Q', p[:8]); stats['rtt'].append((time.monotonic_ns() // 1000 - sent) / 1000)
     except (EOFError, socket.timeout) as e:
         print('stopped:', e)
-    s.close(); vf.close(); wf.close()
+    s.close(); vf.close(); vf1.close(); wf.close()
+    if n1[0]:
+        print(f"second screen: {n1[0]} frames ({n1[0] / max(time.time() - n1[1], .1):.1f} fps)")
     span = time.time() - (first_video or time.time()) or 1
     rtt = sorted(stats['rtt'])
     print(f"video: {stats['video']} frames ({stats['video'] / span:.1f} fps), {stats['keys']} key frames, {stats['vbytes'] * 8 / span / 1e6:.1f} Mbit/s")

@@ -27,6 +27,6 @@ targets:
         CODE_SIGN_IDENTITY: ""
         HEADER_SEARCH_PATHS: ["$(SRCROOT)/link/host"]
         # parts of the game app that ldn_link.c uses if they are there; here they are not
-        OTHER_LDFLAGS: ["-Wl,-U,_dm_fps_target_live", "-Wl,-U,_dm_fps_ticks", "-Wl,-U,_dm_front_link_note", "-Wl,-U,_dm_front_notice", "-Wl,-U,_dm_front_partner_pause", "-Wl,-U,_dm_front_save_mismatch", "-Wl,-U,_dm_front_sync_banner", "-Wl,-U,_dm_fs_split_now"]
-        MARKETING_VERSION: "0.0.23"
+        OTHER_LDFLAGS: ["-Wl,-U,_dm_ldn_hosting", "-Wl,-U,_dm_share_client_on", "-Wl,-U,_dm_share_wide_set", "-Wl,-U,_dm_fps_target_live", "-Wl,-U,_dm_fps_ticks", "-Wl,-U,_dm_front_link_note", "-Wl,-U,_dm_front_notice", "-Wl,-U,_dm_front_partner_pause", "-Wl,-U,_dm_front_save_mismatch", "-Wl,-U,_dm_front_sync_banner", "-Wl,-U,_dm_fs_split_now"]
+        MARKETING_VERSION: "0.0.24"
         CURRENT_PROJECT_VERSION: "1"

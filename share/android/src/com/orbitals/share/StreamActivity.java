@@ -566,6 +566,7 @@ public final class StreamActivity extends Activity implements ShareClient.Listen
         lastRxMs = System.currentTimeMillis();
         try {
             JSONObject o = new JSONObject(json);
+            if (o.optInt("done", 0) > 0) getSharedPreferences(LauncherActivity.PREFS, MODE_PRIVATE).edit().putBoolean("bonus", true).apply();   // the credits were reached together: Quick Match may offer the bonus episode
             final double k = o.optDouble("fov", 1), mn = o.optDouble("fov_min", -0.6), mx = o.optDouble("fov_max", 3), ac = o.optDouble("across", 0), gm = o.optDouble("game_across", 0);
             mySide = o.optInt("side", mySide);
             final boolean alone = o.optInt("pads", 1) < 2;

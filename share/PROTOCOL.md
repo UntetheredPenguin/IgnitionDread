@@ -1,7 +1,7 @@
 # Orbitals Share protocol (v1)
 
 The Mac (or any nxnative host started with `DM_SHARE=1`) runs the game and streams it to one light client on the local network; the client's controller is **player 2**.
-Host side: `nxnative/dm/host/share_apple.m`. Clients: `share/android` (Java), `share/ios` (Swift), `share/pc` (Python; test: `share/test_pc_viewer.py`). Test client: `share/test_client.py`.
+Host side: `nxnative/dm/host/share_apple.m`. Clients: `share/android` (Java), `share/ios` (Swift), `share/pc` (Python), `tools/exolink_pc` (Go). Test client: `share/test_client.py`.
 
 ## Finding the host
 - Bonjour / mDNS service type `_dmshare._tcp`, instance name `Orbitals on <Mac name>`, port in the record.
@@ -27,7 +27,7 @@ All integers are little-endian.
 | 0x03 | AUDIO | u64 pts µs, then 480 frames (10 ms) of s16 stereo interleaved at 48 kHz |
 | 0x04 | PONG | the 8 bytes of the PING it answers |
 | 0x07 | AUDIO_OPUS | u64 pts µs, then one Opus packet: 10 ms (480 frames), 48 kHz stereo, pre-skip 312. Only over the online link (online GameShare, 256 kbit/s, DM_SHARE_OPUS_KBPS); the local stream keeps AUDIO. Clients that do not know it ignore it |
-| 0x05 | INFO | UTF-8 JSON: the host's view of this player's settings (field of view and its limits), optional `"fov_default"` = the host's own default ; optional `"side"` = this player's half in the game's split screen, 0 left, 1 right: a client that puts a split screen together uses it; optional `"pads"` = 2: two handhelds are the controllers and the TV shows both, so each starts with its own view (1: the only one, it starts with the other player's) (`"views":1` of earlier 24 Dec builds is gone: every device changes its own view); sent on a change and after each SETTINGS |
+| 0x05 | INFO | UTF-8 JSON: the host's view of this player's settings (field of view and its limits), optional `"fov_default"` = the host's own default ; optional `"side"` = this player's half in the game's split screen, 0 left, 1 right: a client that puts a split screen together uses it; optional `"pads"` = 2: two handhelds are the controllers and the TV shows both, so each starts with its own view (1: the only one, it starts with the other player's) (`"views":1` of earlier 24 Dec builds is gone: every device changes its own view); optional `"done"` = 1 (since 0.0.24): the host's save has reached the credits, so this app may offer the bonus episode in Quick Match from now on; sent on a change and after each SETTINGS |
 | 0x06 | LAYOUT | u8: 1 = two views (split play), 0 = one picture for both players (menus, films, loading): stream 1 is black then and the client shows stream 0 full, on its main (top) screen only, with view switching off; the player's choice comes back with 1. A host sends it to each new client and on every change |
 | 0x08 | RUMBLE | u8 strength 0..255: the stronger of the client player's two motors, sent on each change (0 = stop). The client may scale it or ignore it |
 
@@ -40,8 +40,8 @@ The host drops video (never queues it) when the link falls behind, and resumes a
 | 0x11 | PAD | u64 buttons, then i32 lx, ly, rx, ry (−32767..32767, **up and right positive**). Send on every change, and at least every 100 ms while anything is held |
 | 0x12 | KEYFRAME | empty: ask for a key frame (after a decoder error) |
 | 0x13 | PING | 8 bytes, echoed back as PONG (round-trip time) |
-| 0x14 | SETTINGS | UTF-8 JSON, any of: `{"fov":1.2}` (`null` = the host's default; a client with no saved value sends none), `{"pan":0/1}`, `{"info":1}` (asks for a fresh INFO), `{"gamepad":1}`, `{"padview":0..2}` (old apps; new ones do not send it). Unknown keys are ignored |
-| 0x15 | VIEW | u16 w, u16 h, u8 stream (optional, 0): the area the stream is shown in; the host encodes that shape, at most 1920x1080. Stream 1 asks for the other player's view (VIDEO flags bit 1), 0 x 0 stops it. Send on a change only, never on a timer (except over the online link, which does not resend) |
+| 0x14 | SETTINGS | UTF-8 JSON, any of: `{"fov":1.2}` (`null` = the host's default; a client with no saved value sends none), `{"pan":0/1}`, `{"info":1}` (asks for a fresh INFO), `{"gamepad":1}`, `{"large":0/1}` (online between two full games only, SPEC_ONLINE section 5), `{"padview":0..2}` (old apps; new ones do not send it). Unknown keys are ignored |
+| 0x15 | VIEW | u16 w, u16 h, u8 stream (optional, 0): the area the stream is shown in; the host encodes that shape, at most 1920x1080. Stream 1 asks for the other player's view (VIDEO flags bit 1), 0 x 0 stops it. **The larger of the two is the picture shown large** (since 0.0.24): it carries the game's interface and prompts, the other one none; with equal areas it is stream 0. So send both sizes again whenever the player swaps the views. Send on a change only, never on a timer (except over the online link, which does not resend) |
 
 Button bits (`nxnative/dm/host/dm_input.h`, Switch layout: A right, B bottom, X top, Y left):
 
@@ -57,6 +57,13 @@ Button bits (`nxnative/dm/host/dm_input.h`, Switch layout: A right, B bottom, X 
 | 7 | R | 15 | D-pad down |
 
 When the client disconnects, player 2's buttons are released and the controller slot is freed.
+
+## Several clients at once (0.0.23, 25 Dec 2026)
+The messages are the same; this is about what a host does with more than one client.
+- **Encode each view once, not once per client.** There are never more than two views. Each client gets copies of the view it asked for. "Own view" and "stream 1" are relative to the client: the same encoded view is stream 0 for one client and stream 1 for another (VIDEO flags bit 1).
+- **At home:** the first client is player 2, or player 1's controller if it sends `{"gamepad":1}`. Our Android host takes up to four clients; the Mac and iPhone take two at home and one over the online link.
+- **In online play each person has one controller, for their own player.** At the host's end one client can be player 1's controller. Every other client at home is a screen: it gets pictures and sound, its views work, and its PAD messages are ignored. Player 2 belongs to the person online alone.
+- Decide this by the mode in which the game was started, not by who is connected at the moment. Otherwise a short loss of the link hands the other person's player to a device at home.
 
 ## UDP media (29 Nov 2026)
 Why: on the single TCP connection a lost Wi-Fi packet near the end of a burst waited for the 230 ms retransmission timeout, and every byte behind it (both screens and the

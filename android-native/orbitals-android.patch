@@ -5263,10 +5263,10 @@ index 0000000000000000000000000000000000000000..f663451b041e84efd7232591a6b3807e
 +}
 diff --git a/android/app/src/jvmtest/java/dev/nxnative/android/OrbitalsOnlineJvmTest.java b/android/app/src/jvmtest/java/dev/nxnative/android/OrbitalsOnlineJvmTest.java
 new file mode 100644
-index 0000000000000000000000000000000000000000..1d2268b88c2a9d4dbf203d2e13d996b725cd9611
+index 0000000000000000000000000000000000000000..269ecf6218315c27a00d7683a92f2efd514e128f
 --- /dev/null
 +++ b/android/app/src/jvmtest/java/dev/nxnative/android/OrbitalsOnlineJvmTest.java
-@@ -0,0 +1,66 @@
+@@ -0,0 +1,74 @@
 +package dev.nxnative.android;
 +
 +import java.nio.charset.StandardCharsets;
@@ -5309,10 +5309,18 @@ index 0000000000000000000000000000000000000000..1d2268b88c2a9d4dbf203d2e13d996b7
 +        equal("play|any;play|SettlementInterior;eff|any;eff|SettlementInterior;lite|any;lite|SettlementInterior", OrbitalsOnlineConfig.quickTags(OrbitalsOnlineConfig.kinds(true, false, true), "any", 1));
 +        equal(true, OrbitalsOnlineConfig.quickTags(OrbitalsOnlineConfig.kinds(true, false, true), "any", 11).length() < 1024);
 +        if (!OrbitalsOnlineConfig.picture(new java.util.ArrayList<>(), true, true, true, "any", null).isEmpty()) throw new AssertionError("offline play: nothing to share");
-+        for (String s : new String[] {"DM_NET_LAN=1", "DM_FPS_TARGET=30", "DM_NET_ROLE=host", "DM_NET_CODE=kato-mire-subo-lane", "DM_NET_REACHED=6", "DM_NET_LATER=1", "DM_SHARE_LINK=0", "DM_NET_CHECKPOINT=PumpHulk1"}) equal(true, h.contains(s));
++        for (String s : new String[] {"DM_NET_LAN=1", "DM_FPS_TARGET=30", "DM_NET_ROLE=host", "DM_NET_CODE=kato-mire-subo-lane", "DM_NET_REACHED=6", "DM_NET_CHAPTER=any", "DM_NET_LATER=0", "DM_SHARE_LINK=0", "DM_NET_CHECKPOINT=PumpHulk1"}) equal(true, h.contains(s));
 +        List<String> f = env("friend", "", "0123456789ABCDEF", "join", "any", null);
 +        for (String s : new String[] {"DM_NET_ROLE=join", "DM_NET_FRIEND=0123-4567-89AB-CDEF", "DM_NET_IDFILE=/k", "DM_NET_FRIEND_NAME=Test X", "DM_NET_CHAPTER=any", "DM_NET_LATER=0"}) equal(true, f.contains(s));
 +        List<String> q = env("quick", "", "", "", "any", null); equal(true, q.contains("DM_NET_QUICK=1")); equal(true, q.contains("DM_NET_BUILD=play|any;play|SettlementInterior")); equal(false, String.join(" ", q).contains("DM_NET_CODE"));
++        // (25 Dec) the default chapter, and the bonus episode: only with a save that has reached the credits, only met by choosing it
++        equal("SettlementInterior", OrbitalsOnlineConfig.choice("", null)); equal("PumpHulk", OrbitalsOnlineConfig.choice(null, "PumpHulk1")); equal("any", OrbitalsOnlineConfig.choice("any", "PumpHulk1")); equal("MusicHulk", OrbitalsOnlineConfig.choice("MusicHulk", "PumpHulk1"));
++        equal("PumpHulk", OrbitalsOnlineConfig.choice("HangOut", "PumpHulk1")); equal("TogenBossFight", OrbitalsOnlineConfig.choice("HangOut", "TogenBossFight")); equal("HangOut", OrbitalsOnlineConfig.choice("HangOut", "HangOut_Start")); equal("TogenBossFight", OrbitalsOnlineConfig.choice("", "Credits"));
++        equal(11, OrbitalsOnlineConfig.reached("HangOut_Start")); equal(11, OrbitalsOnlineConfig.offered("TogenBossFight")); equal(12, OrbitalsOnlineConfig.offered("Credits")); equal(12, OrbitalsOnlineConfig.CHAPTER.length); equal(12, OrbitalsOnlineConfig.CHAPTER_NAME.length); equal("???", OrbitalsOnlineConfig.CHAPTER_NAME[11]);
++        equal(false, OrbitalsOnlineConfig.quickTags("play", "any", 12).contains("HangOut")); equal("play|HangOut", OrbitalsOnlineConfig.quickTags("play", "HangOut", 11));
++        List<String> bonus = env("quick", "", "", "", "HangOut", "HangOut_Start"), later = env("quick", "", "", "", "TogenBossFight", "PumpHulk1");
++        for (String s : new String[] {"DM_NET_CHAPTER=HangOut", "DM_NET_REACHED=12", "DM_NET_LATER=0", "DM_NET_BUILD=play|HangOut"}) equal(true, bonus.contains(s));
++        for (String s : new String[] {"DM_NET_CHAPTER=TogenBossFight", "DM_NET_REACHED=6", "DM_NET_LATER=1"}) equal(true, later.contains(s));
 +        copySave();
 +        System.out.println(checks + " online checks passed");
 +    }
@@ -7238,10 +7246,10 @@ index 0000000000000000000000000000000000000000..ca6875500fda581c2393e532798b44ee
 +}
 diff --git a/android/app/src/main/java/dev/nxnative/android/OrbitalsDefaults.java b/android/app/src/main/java/dev/nxnative/android/OrbitalsDefaults.java
 new file mode 100644
-index 0000000000000000000000000000000000000000..7e0fb18c73b86151eefd10e506a728b82db1bed0
+index 0000000000000000000000000000000000000000..ae6834e655c7d3d6332e96088d9fa47c75f23b95
 --- /dev/null
 +++ b/android/app/src/main/java/dev/nxnative/android/OrbitalsDefaults.java
-@@ -0,0 +1,93 @@
+@@ -0,0 +1,96 @@
 +package dev.nxnative.android;
 +
 +import java.util.ArrayList;
@@ -7273,6 +7281,9 @@ index 0000000000000000000000000000000000000000..7e0fb18c73b86151eefd10e506a728b8
 +        int at(String v) { int i = Arrays.asList(values).indexOf(v); return i < 0 ? Arrays.asList(values).indexOf(def) : i; }
 +        boolean onOff() { return values.length == 2 && values[0].equals("1") && values[1].equals("0"); }
 +    }
++
++    /** Smoothing's text, here and not in game.tsv: that file is part of a finished preparation. The rule: dm/host/android/smooth_auto.h */
++    static final String SMOOTHING = "Smooths edges and fine lines. Without it, edges look jagged. If the game stays below 20 fps for about half a minute while both players are shown, smoothing turns off until the next menu or loading screen.";
 +
 +    static final String GAME = "Game", PICTURE = "Picture", PLAYERS = "Two players", SOUND = "Sound", CONTROLS = "Controls", PERFORMANCE = "Performance";
 +    static final String[] GROUPS = {GAME, PICTURE, PLAYERS, SOUND, CONTROLS, PERFORMANCE};
@@ -7453,10 +7464,10 @@ index 0000000000000000000000000000000000000000..9fc90d82f962824faea35708da1b2dd9
 +}
 diff --git a/android/app/src/main/java/dev/nxnative/android/OrbitalsOnline.java b/android/app/src/main/java/dev/nxnative/android/OrbitalsOnline.java
 new file mode 100644
-index 0000000000000000000000000000000000000000..f3c808c2c902478d0b71f6fc8ce1eb8d9626d2a1
+index 0000000000000000000000000000000000000000..91f30c06c21949556dbefebd5286394f82f17f54
 --- /dev/null
 +++ b/android/app/src/main/java/dev/nxnative/android/OrbitalsOnline.java
-@@ -0,0 +1,255 @@
+@@ -0,0 +1,266 @@
 +package dev.nxnative.android;
 +
 +import android.app.AlertDialog;
@@ -7539,13 +7550,27 @@ index 0000000000000000000000000000000000000000..f3c808c2c902478d0b71f6fc8ce1eb8d
 +    }
 +    static void once(Context c, String mode) { p(c).edit().putString("orbonline_mode", mode).putString("orbonline_once", "off".equals(mode) ? "0" : "1").commit(); }
 +
++    /** The save's HighestCheckpointName, or null (a new save, or none) */
++    static String checkpoint(File save) {
++        String cp = null;
++        if (save != null) for (String s : new String[] {"save/ProfileSave", "ProfileSave"}) if (cp == null) cp = OrbitalsOnlineConfig.checkpoint(read(new File(save, s), 4 << 20));
++        return cp;
++    }
++    /** The chapter lists' entries: any chapter, the story's, and the bonus episode once the save has reached the credits */
++    static String[] chapterNames(String checkpoint) {
++        String[] n = new String[OrbitalsOnlineConfig.offered(checkpoint) + 1];
++        n[0] = chapterName("any");
++        System.arraycopy(OrbitalsOnlineConfig.CHAPTER_NAME, 0, n, 1, n.length - 1);
++        return n;
++    }
++
 +    /** At the start of a run; save: the game's save folder of this run */
 +    static List<String> env(Context c, String id, File save) {
 +        if (!has(id) || "off".equals(mode(c))) return new ArrayList<>();
-+        String m = mode(c), cp = null, name = friendName(c);
-+        for (String s : new String[] {"save/ProfileSave", "ProfileSave"}) if (cp == null) cp = OrbitalsOnlineConfig.checkpoint(read(new File(save, s), 4 << 20));
++        String m = mode(c), cp, name = friendName(c);
++        cp = checkpoint(save);
 +        File k = "friend".equals(m) ? key(c) : null;
-+        String chapter = BuildConfig.NX_ORBITALS && !"quick".equals(m) ? "any" : get(c, "chapter", "any");
++        String chapter = OrbitalsOnlineConfig.choice(get(c, "chapter", ""), cp);   // counts in Quick Match only (OrbitalsOnlineConfig.env)
 +        List<String> e = OrbitalsOnlineConfig.picture(OrbitalsOnlineConfig.env(m, get(c, "host".equals(m) ? "hroom" : "jroom", ""), name == null ? "" : get(c, "friend", ""), name,
 +                get(c, "role", "host"), k == null ? null : k.getPath(), chapter, cp), "1".equals(get(c, "share", "1")), BuildConfig.NX_ORBITALS && "1".equals(get(c, "eff", "0")), "1".equals(get(c, "effall", "1")), chapter, cp);
 +        if (BuildConfig.NX_INTERNET_PLAY && !e.isEmpty()) e.add("DM_NET_INTERNET=1");
@@ -7674,10 +7699,7 @@ index 0000000000000000000000000000000000000000..f3c808c2c902478d0b71f6fc8ce1eb8d
 +        }
 +        Button ch = button(a, box, Tx.s(R.string.game_online_chapter, chapterName(chapter[0])), () -> { });
 +        ch.setOnClickListener(v -> {
-+            String[] names = new String[OrbitalsOnlineConfig.CHAPTER.length + 1];
-+            names[0] = chapterName("any");
-+            System.arraycopy(OrbitalsOnlineConfig.CHAPTER_NAME, 0, names, 1, names.length - 1);
-+            new PadFocus.Builder(a).setTitle(Tx.s(R.string.game_online_chapter_title)).setSingleChoiceItems(names, OrbitalsOnlineConfig.chapter(chapter[0]) + 1, (x, w) -> {
++            new PadFocus.Builder(a).setTitle(Tx.s(R.string.game_online_chapter_title)).setSingleChoiceItems(chapterNames(null), OrbitalsOnlineConfig.chapter(chapter[0]) + 1, (x, w) -> {
 +                chapter[0] = w == 0 ? "any" : OrbitalsOnlineConfig.CHAPTER[w - 1];
 +                ch.setText(Tx.s(R.string.game_online_chapter, chapterName(chapter[0])));
 +                x.dismiss();
@@ -7714,10 +7736,10 @@ index 0000000000000000000000000000000000000000..f3c808c2c902478d0b71f6fc8ce1eb8d
 +}
 diff --git a/android/app/src/main/java/dev/nxnative/android/OrbitalsOnlineConfig.java b/android/app/src/main/java/dev/nxnative/android/OrbitalsOnlineConfig.java
 new file mode 100644
-index 0000000000000000000000000000000000000000..7d57b4944e4c3e61fc6aee82d9ceb7197651a264
+index 0000000000000000000000000000000000000000..b88df3e222d4de77bb3741f3c57141d4e098f683
 --- /dev/null
 +++ b/android/app/src/main/java/dev/nxnative/android/OrbitalsOnlineConfig.java
-@@ -0,0 +1,184 @@
+@@ -0,0 +1,196 @@
 +package dev.nxnative.android;
 +
 +import java.math.BigInteger;
@@ -7734,9 +7756,12 @@ index 0000000000000000000000000000000000000000..7d57b4944e4c3e61fc6aee82d9ceb719
 +    private static final String B32 = "0123456789ABCDEFGHJKMNPQRSTVWXYZ", CONS = "bdfgklmnprstvz", VOWEL = "aeiou";
 +    static final String[] MODES = {"off", "friend", "host", "join", "quick"};
 +    /** Chapter ids, their names, and the words of a save's checkpoint that belong to each (Launcher.swift Chapters.list) */
-+    static final String[] CHAPTER = {"SettlementInterior", "FirstArrival", "MusicHulk", "ColourHulk", "GravityHulk", "PumpHulk", "CargoShip", "ShipGraveyard", "FactoryTrench", "SecretGardens", "TogenBossFight"};
-+    static final String[] CHAPTER_NAME = {"The Settlement", "Asteroid Fields: first arrival", "The Music Hulk", "The Colour Hulk", "The Gravity Hulk", "Frozen Depths: the Pump Hulk",
-+            "The Cargo Ship", "The Ship Graveyard", "The Factory", "The Secret Gardens", "Togen"};
++    static final String[] CHAPTER = {"SettlementInterior", "FirstArrival", "MusicHulk", "ColourHulk", "GravityHulk", "PumpHulk", "CargoShip", "ShipGraveyard", "FactoryTrench", "SecretGardens", "TogenBossFight", "HangOut"};
++    static final String[] CHAPTER_NAME = {"Chapter 1: The Settlement", "Chapter 2: Asteroid Fields", "Chapter 3: Deep Matter Caves, rhythm", "Chapter 4: Deep Matter Caves, lasers", "Chapter 5: Deep Matter Caves, core",
++            "Chapter 6: Frozen Depths", "Chapter 7: The Drone Carrier", "Chapter 8: The Ship Graveyard", "Chapter 9: The Forge", "Chapter 10: Secret Gardens", "Chapter 11: One Mind Machine", "???"};
++    /** The story's chapters; after them the bonus episode, shown as "???": offered only once the save has reached the credits, and met only by players who choose it too (never through "any") */
++    static final int STORY = 11;
++    static final String BONUS = "HangOut";
 +    private static final String[][] WORDS = {{"Settlement"}, {"FirstArrival", "Push", "AsteroidFields", "Asteroid Fields", "DMC"}, {"Music"}, {"Colour", "Color"}, {"Gravity"},
 +            {"Pump", "FrozenDepths", "Frozen Depths"}, {"Cargo"}, {"Graveyard", "ScrapYard", "TurretArena"}, {"Factory", "Trench", "Tower"}, {"Secret", "LightAndDark"}, {"Togen"}};
 +
@@ -7826,8 +7851,17 @@ index 0000000000000000000000000000000000000000..7d57b4944e4c3e61fc6aee82d9ceb719
 +        }
 +        return null;
 +    }
++    /** The save has reached the credits (ldn_link.c dm_save_finished) */
++    static boolean finished(String checkpoint) { return checkpoint != null && (checkpoint.toLowerCase(Locale.ROOT).contains("hangout") || checkpoint.contains("Credits")); }
++    /** The chapter Quick Match uses: the stored choice; without one, or with the bonus episode chosen and a save that has not got there, the latest chapter the save has reached */
++    static String choice(String stored, String checkpoint) {
++        return stored == null || stored.isEmpty() || BONUS.equals(stored) && !finished(checkpoint) ? CHAPTER[reached(checkpoint) - 1] : stored;
++    }
++    /** How many chapters the lists offer */
++    static int offered(String checkpoint) { return finished(checkpoint) ? CHAPTER.length : STORY; }
 +    /** How many chapters a save with this checkpoint has reached (at least 1) */
 +    static int reached(String checkpoint) {
++        if (finished(checkpoint)) return STORY;
 +        if (checkpoint != null) for (int i = WORDS.length - 1; i >= 0; i--) for (String w : WORDS[i]) if (checkpoint.contains(w)) return i + 1;
 +        return 1;
 +    }
@@ -7849,7 +7883,7 @@ index 0000000000000000000000000000000000000000..7d57b4944e4c3e61fc6aee82d9ceb719
 +    static String quickTags(String kind, String chapter, int reached) {
 +        if (chapter(chapter) >= 0) return kind + "|" + chapter;
 +        StringBuilder s = new StringBuilder(kind + "|any");
-+        for (int i = 0; i < reached && i < CHAPTER.length; i++) s.append(";").append(kind).append("|").append(CHAPTER[i]);
++        for (int i = 0; i < reached && i < STORY; i++) s.append(";").append(kind).append("|").append(CHAPTER[i]);
 +        return s.toString();
 +    }
 +
@@ -7858,7 +7892,7 @@ index 0000000000000000000000000000000000000000..7d57b4944e4c3e61fc6aee82d9ceb719
 +        String code = room(room), fr = friend(friend);
 +        boolean quick = "quick".equals(mode), withFriend = "friend".equals(mode), withRoom = "host".equals(mode) || "join".equals(mode);
 +        if (!(quick || withFriend && fr != null && idFile != null || withRoom && code != null)) return Collections.emptyList();
-+        int n = reached(checkpoint), ch = chapter(chapter);
++        int n = finished(checkpoint) ? CHAPTER.length : reached(checkpoint), ch = quick ? chapter(chapter) : -1;   // a friend or a room code: whatever the two saves have reached
 +        // DM_FPS_TARGET: both games run their logic at 30, whatever this device's own rate is (our rule, 22 Dec 2026)
 +        List<String> e = new ArrayList<>(Arrays.asList("DM_NET_LAN=1", "DM_NET_FORCE_LAN=1", "DM_NET_SKIP_LOGIN=1", "DM_NET_FRIENDLAN=1", "DM_FPS_TARGET=30",
 +                "DM_NET_ROLE=" + (withFriend ? "join".equals(friendRole) ? "join" : "host" : mode), "DM_NET_ALLOW_SHARE=0", "DM_NET_EFFICIENCY=0", "DM_SHARE_LINK=0",
@@ -7904,10 +7938,10 @@ index 0000000000000000000000000000000000000000..7d57b4944e4c3e61fc6aee82d9ceb719
 +}
 diff --git a/android/app/src/main/java/dev/nxnative/android/OrbitalsOnlinePage.java b/android/app/src/main/java/dev/nxnative/android/OrbitalsOnlinePage.java
 new file mode 100644
-index 0000000000000000000000000000000000000000..294437498496c4f0e6b9cd12b80c96631f8dfd86
+index 0000000000000000000000000000000000000000..f1805bda983d3f4353fbbf9ccccef8cf44d8aec1
 --- /dev/null
 +++ b/android/app/src/main/java/dev/nxnative/android/OrbitalsOnlinePage.java
-@@ -0,0 +1,206 @@
+@@ -0,0 +1,203 @@
 +package dev.nxnative.android;
 +
 +import android.content.SharedPreferences;
@@ -7933,7 +7967,7 @@ index 0000000000000000000000000000000000000000..294437498496c4f0e6b9cd12b80c9663
 +            "1. Give these four words to the other player, who chooses Join and enters them.\n2. Press Play online here.\n3. In the game, open Play Online and wait. The other player is invited automatically.",
 +            "1. Enter the four words the other player gave you.\n2. Press Play online here.\n3. In the game, wait in the main menu. The invitation arrives automatically once the other player has opened Play Online.",
 +            "Exchange friend codes once, add your friend below, then choose them here. One of you hosts and the other joins. The host opens Play Online in the game while the other player waits in the main menu.",
-+            "Matches you with anyone looking for a game at the same chapter. In the game, open Play Online and wait."};
++            "Matches you with anyone looking for a game at the same chapter. Press Play online here and wait in the game's main menu. When someone is found, the game tells you what to do."};
 +
 +    private static String get(MainActivity a, String k, String d) { return Prefs.of(a).getString("orbonline_" + k, d); }
 +    private static void put(MainActivity a, String k, String v) { Prefs.of(a).edit().putString("orbonline_" + k, v).commit(); }
@@ -7957,12 +7991,9 @@ index 0000000000000000000000000000000000000000..294437498496c4f0e6b9cd12b80c9663
 +        } else if (t == 2) friends(a, c, again);
 +        else {
 +            LinearLayout card = card(a, c, "Chapter");
-+            String now = get(a, "chapter", "any");
++            String cp = OrbitalsOnline.checkpoint(Folders.save(a, g)), now = OrbitalsOnlineConfig.choice(get(a, "chapter", ""), cp);
 +            card.addView(row(a, "🗺️", "Starting chapter", "The chapter you want to play. You are matched with players who chose the same one. Any chapter matches you with everyone at a chapter your save has reached.", OrbitalsOnline.chapterName(now), () -> {
-+                String[] names = new String[OrbitalsOnlineConfig.CHAPTER.length + 1];
-+                names[0] = OrbitalsOnline.chapterName("any");
-+                System.arraycopy(OrbitalsOnlineConfig.CHAPTER_NAME, 0, names, 1, names.length - 1);
-+                new PadFocus.Builder(a).setTitle("Chapter").setSingleChoiceItems(names, OrbitalsOnlineConfig.chapter(now) + 1, (x, w) -> {
++                new PadFocus.Builder(a).setTitle("Chapter").setSingleChoiceItems(OrbitalsOnline.chapterNames(cp), OrbitalsOnlineConfig.chapter(now) + 1, (x, w) -> {
 +                    x.dismiss(); put(a, "chapter", w == 0 ? "any" : OrbitalsOnlineConfig.CHAPTER[w - 1]); again.run();
 +                }).setNegativeButton(Tx.s(R.string.common_cancel), null).show();
 +            }).view);
@@ -8116,7 +8147,7 @@ index 0000000000000000000000000000000000000000..294437498496c4f0e6b9cd12b80c9663
 +}
 diff --git a/android/app/src/main/java/dev/nxnative/android/OrbitalsPage.java b/android/app/src/main/java/dev/nxnative/android/OrbitalsPage.java
 new file mode 100644
-index 0000000000000000000000000000000000000000..255eab7c11c078b776859e6ecd18eb6d5534cc32
+index 0000000000000000000000000000000000000000..d223ed949cc16e20679efc72c57e6cff2d475405
 --- /dev/null
 +++ b/android/app/src/main/java/dev/nxnative/android/OrbitalsPage.java
 @@ -0,0 +1,178 @@
@@ -8262,11 +8293,11 @@ index 0000000000000000000000000000000000000000..255eab7c11c078b776859e6ecd18eb6d
 +            if (s.view.getParent() != null) ((LinearLayout) s.view.getParent()).removeView(s.view);
 +            if (drop.contains(t)) continue;
 +            Place p = places.get(t);
-+            String text = p != null ? p.info : options.get(t);
++            boolean smooth = t.startsWith("Smoothing");
++            String text = p != null ? p.info : smooth ? OrbitalsDefaults.SMOOTHING : options.get(t);
 +            if (p != null && p.name != null) s.title.setText(p.name);
 +            if (p == null && text != null && !(Ui.ORB && s.toggle != null)) s.value(null);   // the long text is behind the (i) now; the switch shows the state
 +            if (text != null) info(a, s, text);
-+            boolean smooth = t.startsWith("Smoothing");
 +            if (BuildConfig.NX_ORBITALS) {   // the public app: named rows only (OrbitalsDefaults.FIRST, ADVANCED)
 +                String nn = PUBLIC_NAMES.getOrDefault(t, p != null && p.name != null ? p.name : smooth ? "Smoothing" : t);
 +                if (text != null) { s.title.setText(nn); byName.put(nn, s); }   // (its (i) is there already)
@@ -8881,7 +8912,7 @@ index 98a5d6f86c0cb355a308c56b1e3a11d9e43f93c5..5b33945001c98ab594efedaff3cdfafb
      }
  
 diff --git a/android/app/src/main/java/dev/nxnative/android/SidePanel.java b/android/app/src/main/java/dev/nxnative/android/SidePanel.java
-index e190968dd4d5091bc7bce3610be353694edb1593..a7aaf11658f73616865b5862294ba5708e725e92 100644
+index e190968dd4d5091bc7bce3610be353694edb1593..fca65a2a5ebb7c6695700ba2fa5f616f47b2aec3 100644
 --- a/android/app/src/main/java/dev/nxnative/android/SidePanel.java
 +++ b/android/app/src/main/java/dev/nxnative/android/SidePanel.java
 @@ -62,15 +62,15 @@ final class SidePanel extends FrameLayout {
@@ -9161,7 +9192,7 @@ index e190968dd4d5091bc7bce3610be353694edb1593..a7aaf11658f73616865b5862294ba570
 +        box.addView(g);
 +        note(q.info);
 +        for (Profile.Option opt : Profile.of(game()).options) if (opt.env.equals("DM_UE_TAAU"))
-+            check("Smoothing", "Smooths edges and fine lines. Without it, edges look jagged, but the game runs faster in busy places when both players are shown.", Prefs.gameOption(act, game(), opt.env),
++            check("Smoothing", OrbitalsDefaults.SMOOTHING, Prefs.gameOption(act, game(), opt.env),
 +                    on -> { Prefs.gameOption(act, game(), opt.env, on); pushLiveOption(opt.env, on); });
 +        check(sh.title, sh.info, sh.at(pr.getString("orbset_sharp", null)) == 0, on -> { int i = on ? 0 : 1; pr.edit().putString("orbset_sharp", sh.values[i]).commit(); pushLines(sh.env[i]); });
 +        check("Frame-rate counter and readouts", "Shows the frame rate, temperature and memory use in a corner of the screen.", Prefs.overlay(act, game()), on -> Prefs.overlay(act, game(), on));
@@ -77460,7 +77491,7 @@ index 0000000000000000000000000000000000000000..a61b4f1719234e1f37ec2c7732937d18
 +    if '--check' in sys.argv: sys.exit(0 if OUT.is_file() and OUT.read_text(encoding='utf-8') == t else 'android/LICENCES-ORBITALS.txt is out of date: run android/orbitals_licences.py')
 +    OUT.write_text(t, encoding='utf-8'); print(OUT.name, len(t))
 diff --git a/dm/games/040032B023CA4000/README.md b/dm/games/040032B023CA4000/README.md
-index 8f9a98307a224a2cd657e629f469a92f5c726135..8239fce687bb202ec9f494c2ff7f75f3bdc8a239 100644
+index 8f9a98307a224a2cd657e629f469a92f5c726135..b84b13e3f071972acf578f378081b5d8e0215a69 100644
 --- a/dm/games/040032B023CA4000/README.md
 +++ b/dm/games/040032B023CA4000/README.md
 @@ -82,6 +82,7 @@ AYN Thor Max (Snapdragon 8 Gen 2, Adreno 740, 16 GB, Android 13), the Deluxe NUP
@@ -77471,7 +77502,7 @@ index 8f9a98307a224a2cd657e629f469a92f5c726135..8239fce687bb202ec9f494c2ff7f75f3
  ## Open
  - [A present copy that waited for its frame's timeline value came after the next frame's work (Android)](../../../docs/reference/frame-rate.md#a-present-copy-that-waited-for-its-frames-timeline-value-came-after-the-next-frames-work-android): from the last submission to the screen p50 96-102 ms, 50-54 after.
  - [Frame generation's pacing fed on its own present backlog (Android)](../../../docs/reference/frame-rate.md#frame-generations-pacing-fed-on-its-own-present-backlog-android): with frame generation the latency grew from 83 to 163 ms and the game fell from 19 to 15 fps within a minute; 55-57 ms and steady after.
-@@ -89,3 +90,13 @@ AYN Thor Max (Snapdragon 8 Gen 2, Adreno 740, 16 GB, Android 13), the Deluxe NUP
+@@ -89,3 +90,15 @@ AYN Thor Max (Snapdragon 8 Gen 2, Adreno 740, 16 GB, Android 13), the Deluxe NUP
  - 60 fps, later chapters (and the engine region's room on an iPhone there: [Memory](#memory)), online play (Gameshare, Play Online), the sound (Wwise opens with no red line; not listened to).
  - An IPA (none built yet) and an iPhone or iPad run.
  - **Android, resolved (2026-11-16): the GPU timeout about 20 s into the first area.** Cause: Unreal's Niagara draw-argument compute `742f0130cd7af9e4` (global shader 1117) takes each sprite emitter's instance count either from a culled-count buffer texture or, for task flags 0, from its `RWBuffer<uint>` counts (binding 3, an R32_UINT storage texel buffer) with an `imageLoad` through a float image of unknown format; Turnip converted the count (75 read as `0x37160000`, 75 x 2^-23; 100 as `0x37480000`), and the shader wrote that as the instance count of the emitter's indexed indirect draw of one quad (vertex shaders `ec1fb403caef4dd3`, `bdf384c443a2a6ce`). Fix: texel buffer bindings are retyped to their texture's integer class like images ([Found on this game](#found-on-this-game)). Found with `DM_VK_IND_PEEK=4` (the arguments read once the parts before are done, and the dispatch that wrote them: `ind check` lines). Checked on Turnip Gen8 V39: with `DM_VK_IND_PEEK=4` no argument over the limits in 60 s of the first area (before the fix, 2 to 8 a run, from the first seconds); three plain runs reached 27 to 30 fps in the first area with no GPU hang line and no new `gpu timeout` in the kernel log, but each ended within 30 to 60 s when the phone stopped responding (the low-memory killer's `device is not responding`, a `system_server` watchdog backtrace, load average 30): a phone that had been up 33 hours through many GPU hangs; a run after a reboot, and one on the system driver, are still to do. Earlier record of the investigation (2026-11-15/16): the timeout came every run on Turnip T30, mainline and Gen8 V39 (AYN Thor, Adreno 740; `GPU hang: vkWaitSemaphores -4`, the kernel log `adreno-gen7-gmu: gpu timeout`). Background pipelines (`DM_VK_PSO_ASYNC=0`), the pipeline cache, Turnip's LRZ and tiled rendering (`TU_DEBUG=nolrz`, `sysmem`) and indirect counts read on the CPU (`DM_VK_MDI_GPU=0`) did not change it; the GPU never finished the first 20-draw part of the hung submission (`DM_VK_CHUNK=20`, `DM_VK_CHUNK_PASS=20`, `DM_VK_PARTLOG=1`); the arguments guest memory held while the draws were recorded (`DM_VK_IND_PEEK=1`) were sane until a frame or two before, so skipping on them (`=2`) did not help, and a capture (`=3`) ran into the timeout. Open: a run with texel buffers unbound (`DM_VK_TBUF=0`, the counts then read as zero) was recorded as timing out too, which this cause does not explain; not repeated. The runs are scripted with `DM_CTL` (`P2 <keys>` for player 2).
@@ -77485,6 +77516,8 @@ index 8f9a98307a224a2cd657e629f469a92f5c726135..8239fce687bb202ec9f494c2ff7f75f3
 +| Settlement | 50 ms GPU, 18.9 fps | 39 ms GPU, 24.0 fps |
 +
 +In the settlement most of the cost is Unreal's velocity pass (about 500 draws, 5.0 ms), which draws the animated figures once more. Leaving the props out of it saves nothing. Without smoothing the edges are jagged and thin lines disappear.
++
++On Android it steps aside by itself (25 Dec 2026, `dm/host/android/smooth_auto.h`): once both views have stayed below 20 fps for about half a minute it is dropped, and it returns after a menu, a load or one full picture. A dip does nothing. `DM_SMOOTH_AUTO=0` keeps it on.
 diff --git a/dm/games/040032B023CA4000/game.tsv b/dm/games/040032B023CA4000/game.tsv
 index 7fb0e0a621835246c85532a349f9e6a40fddff56..7b02519c343cc790c7e3f39a67ff6d6a3cb6ca78 100644
 --- a/dm/games/040032B023CA4000/game.tsv
@@ -87104,18 +87137,10 @@ index e5e29a0de4544c432f3f671a92f4b9b0745065da..034d27a160231b4b52fb88a97a78a580
  // No batch can be begun (a slot's batch still runs after the hang time): the upload goes on in the submission being recorded, with its staging (the batch before it was sent,
  // so its image's first barrier and copies come before; an upload stopped half-way would leave a tracked image with part of its content for good)
 diff --git a/dm/gfx/vk_android/vka_draw.c b/dm/gfx/vk_android/vka_draw.c
-index 4b4a9e7932660aca06af9a341e32448e9d209a3c..c625ed5429bd55515d0d3c07fa947c2e96520a4e 100644
+index 4b4a9e7932660aca06af9a341e32448e9d209a3c..f9436121f8aeff4b85f8286009d0f53cd495ac9e 100644
 --- a/dm/gfx/vk_android/vka_draw.c
 +++ b/dm/gfx/vk_android/vka_draw.c
-@@ -9,6 +9,7 @@
- #include "vka.h"
- #include "vka_tess.h"
- #include "vka_prim_restart.h"
-+int dm_share_link_viewer(void) __attribute__((weak));   // share_android.c: the online partner watches this device's view → the HUD-free scene picture by default (30 Nov: goal text off the other screen)
- #include "vka_skipwarn.h"
- #include "vka_gmem.h"
- #include "vka_rt_inputs.h"
-@@ -31,6 +32,7 @@
+@@ -31,6 +31,7 @@
  #include <stdlib.h>
  #include <time.h>
  #include <string.h>
@@ -87123,7 +87148,7 @@ index 4b4a9e7932660aca06af9a341e32448e9d209a3c..c625ed5429bd55515d0d3c07fa947c2e
  
  static void dy_forget_ds(void);
  static VkCommandBuffer g_cb; static unsigned g_slot; static int g_prof, g_dyn_filter = 1, g_pass_keep = 1, g_vb_filter = 1;   // g_prof: this draw is timed (vka_draw)
-@@ -61,7 +63,15 @@ static uint64_t g_skip_dev[VKS_N];   // the skips the warning counts by cause (v
+@@ -61,7 +62,15 @@ static uint64_t g_skip_dev[VKS_N];   // the skips the warning counts by cause (v
  int vka_layer_on(void);
  #define SKIP_COUNT(bad) do { if (!((bad) & VKA_BAD_MISSING)) g_skip_dev[VKS_SHADER]++; else if (!vka_layer_on()) g_skip_dev[VKS_MISSING]++; } while (0)
  static uint32_t g_claim_words;   // the draw's claim words (an upper bound of its primitives): 0 = its geometry shader takes no claim
@@ -87140,7 +87165,7 @@ index 4b4a9e7932660aca06af9a341e32448e9d209a3c..c625ed5429bd55515d0d3c07fa947c2e
  #define SKIP(...) do { g_skipped++; static _Atomic int n_; if (atomic_fetch_add(&n_, 1) < 4) VRED(__VA_ARGS__); return; } while (0)
  
  // Whether draws and dispatches run. Without placed guest memory (an emulator's driver) the GPU sees no memory pool, so a game's draws would read nothing and only cost:
-@@ -554,9 +564,13 @@ void vka_rp_note_ts(void) { if (R.on && R.df) g_zs.nts++; if (g_zlog_pass && zlo
+@@ -554,9 +563,13 @@ void vka_rp_note_ts(void) { if (R.on && R.df) g_zs.nts++; if (g_zlog_pass && zlo
  // Game barriers (OP_BARRIER) that came with a pass open: taken inside it (DM_VK_BAR_KEEP), ended it at once, ended it later at a draw that needed it (bar_hazard)
  static uint64_t g_bar_in, g_bar_kept, g_bar_late;
  int vka_rp_on(void) { return R.on; }
@@ -87155,7 +87180,7 @@ index 4b4a9e7932660aca06af9a341e32448e9d209a3c..c625ed5429bd55515d0d3c07fa947c2e
      if (g_zlog_pass && zlog_room()) VLOG("zlog pass %llu end", (unsigned long long)vka_n_rp);
      g_zlog_pass = 0;
      vka_oq_pass_end();   // an occlusion query active in the pass ends inside it
-@@ -567,6 +581,8 @@ void vka_rp_end(void) {
+@@ -567,6 +580,8 @@ void vka_rp_end(void) {
      if (R.df || R.sf) { src |= VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT; acc |= VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT; }
      if (R.swrite) { src |= VK_PIPELINE_STAGE_ALL_GRAPHICS_BIT; acc |= VK_ACCESS_SHADER_WRITE_BIT; }
      vka_barrier_stages(g_cb, src, acc, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_ACCESS_MEMORY_READ_BIT | VK_ACCESS_MEMORY_WRITE_BIT);
@@ -87164,7 +87189,7 @@ index 4b4a9e7932660aca06af9a341e32448e9d209a3c..c625ed5429bd55515d0d3c07fa947c2e
      vka_fgui_pass_end(g_cb);   // the pre-UI / UI layer snapshots at their passes' ends (vka_fgui.c)
      vka_xp_ts(g_cb, 1);
      bcrt_flush();        // block-compressed targets drawn through shadows: their blocks back (bcrt_attach)
-@@ -1257,7 +1273,7 @@ static int ubo_desc(uint64_t addr, uint64_t size, VkDescriptorBufferInfo *bi) {
+@@ -1257,7 +1272,7 @@ static int ubo_desc(uint64_t addr, uint64_t size, VkDescriptorBufferInfo *bi) {
  }
  // DM_VK_SB_PEEK=<hex key>[,…] (diagnostic): the storage buffers those shaders may write, as the CPU sees them when the draw or dispatch is recorded and again once its
  // submission has completed (vka_draw_peek_commit), to follow sums a shader leaves for the CPU (agl's scene analysis). The first DM_VK_SB_PEEK_LINES (default 200) lines from frame DM_VK_SB_PEEK_FROM (default 0) are logged
@@ -87173,7 +87198,7 @@ index 4b4a9e7932660aca06af9a341e32448e9d209a3c..c625ed5429bd55515d0d3c07fa947c2e
  static sb_peek *g_peek;   // this submission's, handed to the completion at its commit
  static _Atomic int g_peek_lines;
  static int peek_room(void) {   // counts a line only while below the limit, so a larger DM_VK_SB_PEEK_LINES set later gives room again
-@@ -1285,10 +1301,27 @@ static void peek_line(const sb_peek *p, const char *when, uint64_t fence) {   //
+@@ -1285,10 +1300,27 @@ static void peek_line(const sb_peek *p, const char *when, uint64_t fence) {   //
      int at[8], n = peek_ats("DM_VK_SB_PEEK_AT", at);
      for (int i = 0; i < n; i++) if (i == 0 || peek_room()) peek_line1(p, when, fence, at[i]); else break;
  }
@@ -87202,7 +87227,7 @@ index 4b4a9e7932660aca06af9a341e32448e9d209a3c..c625ed5429bd55515d0d3c07fa947c2e
          free(p);
      }
  }
-@@ -1437,7 +1470,8 @@ static void sb_peek_note(uint64_t key, int st, const vka_res *r) {
+@@ -1437,7 +1469,8 @@ static void sb_peek_note(uint64_t key, int st, const vka_res *r) {
      if (vka_frame() < (uint64_t)VKA_ENV("DM_VK_SB_PEEK_FROM", 0)) return;   // not yet: the lines are kept for the frames asked for
      sb_peek *p = calloc(1, sizeof *p); if (!p) return;
      p->key = key; p->addr = r->addr; p->size = r->size; p->frame = vka_frame(); p->st = st; p->binding = (int)r->binding; p->flags = (int)r->flags;
@@ -87212,7 +87237,7 @@ index 4b4a9e7932660aca06af9a341e32448e9d209a3c..c625ed5429bd55515d0d3c07fa947c2e
      if (!cpu_read(p->addr, p->w, (size_t)p->n * 4)) { free(p); return; }
      if (peek_room()) { peek_line(p, "recorded", 0); gmem_reach(key, p); }
      p->next = g_peek; g_peek = p;
-@@ -1699,6 +1733,11 @@ static int stage_writes(const vka_dstate *d, int st, const vka_shader *sh, const
+@@ -1699,6 +1732,11 @@ static int stage_writes(const vka_dstate *d, int st, const vka_shader *sh, const
          uint32_t k = g_w.n;
          VkWriteDescriptorSet *w = &g_w.w[k]; VkDescriptorBufferInfo *bi = &g_w.bi[k]; VkDescriptorImageInfo *ii = &g_w.ii[k];
          g_w.ad[k] = r[i].what == VKA_R_BUF ? r[i].addr : 0; g_w.dim[k] = r[i].dim;
@@ -87224,7 +87249,7 @@ index 4b4a9e7932660aca06af9a341e32448e9d209a3c..c625ed5429bd55515d0d3c07fa947c2e
          *w = (VkWriteDescriptorSet){VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstBinding = r[i].binding, .dstArrayElement = r[i].elem, .descriptorCount = 1, .descriptorType = (VkDescriptorType)r[i].desc};
          int ok = 1;
          switch (r[i].desc) {
-@@ -1753,7 +1792,7 @@ static int stage_writes(const vka_dstate *d, int st, const vka_shader *sh, const
+@@ -1753,7 +1791,7 @@ static int stage_writes(const vka_dstate *d, int st, const vka_shader *sh, const
                  if (tid && vka_tex_id_is_buffer(tid)) {   // a buffer texture read as an image: its copy (vka_tbuf.c, made in make_images); as a storage image, not done
                      if (!storage) v = vka_tbuf_image_view(tid, r[i].dim);
                      else { static _Atomic int k; if (atomic_fetch_add(&k, 1) < 8) VRED("shader %016llx binding %u: buffer texture ID %d bound as a storage image: not done, it reads and writes nothing", (unsigned long long)sh->key, r[i].binding, tid); }
@@ -87233,7 +87258,7 @@ index 4b4a9e7932660aca06af9a341e32448e9d209a3c..c625ed5429bd55515d0d3c07fa947c2e
                      if (!v && !V.null_desc) { VRED_ONCE("an unbound image of shape %#x and no null descriptors: the draw is skipped", r[i].dim); g_skip_dev[VKS_FEATURE]++; return 0; }
                      tid = 0;
                  } else if (tid) v = vka_tex_id_view_samp_rec(tid, storage ? 0 : r[i].sid, g_cb, r[i].dim, wbf_view_of_binding(storage, r[i].flags, DMSH_VK_BF_RW), &lay, &nearest);   // (a shader image only read: not a GPU write)
-@@ -1787,6 +1826,10 @@ static int stage_writes(const vka_dstate *d, int st, const vka_shader *sh, const
+@@ -1787,6 +1825,10 @@ static int stage_writes(const vka_dstate *d, int st, const vka_shader *sh, const
              VkBufferView bv = (r[i].what == VKA_R_TBUF || r[i].what == VKA_R_TEX || r[i].what == VKA_R_IMG) && r[i].tid ? vka_tbuf_view(r[i].tid, storage, r[i].dim & DMSH_VK_DIM_UINT ? 1 : r[i].dim & DMSH_VK_DIM_SINT ? 2 : 0, sh->key, st, r[i].binding) : VK_NULL_HANDLE;
              if (!bv && !V.null_desc) { VRED_ONCE("an unbound texel buffer and no null descriptors: the draw is skipped"); g_skip_dev[VKS_FEATURE]++; return 0; }
              g_w.bv[k] = bv; w->pTexelBufferView = &g_w.bv[k];
@@ -87244,7 +87269,7 @@ index 4b4a9e7932660aca06af9a341e32448e9d209a3c..c625ed5429bd55515d0d3c07fa947c2e
              break; }
          default: VRED_ONCE("descriptor type %u in a binding record", r[i].desc); return 0;
          }
-@@ -1796,11 +1839,21 @@ static int stage_writes(const vka_dstate *d, int st, const vka_shader *sh, const
+@@ -1796,11 +1838,21 @@ static int stage_writes(const vka_dstate *d, int st, const vka_shader *sh, const
  }
  // Each stage's bindings, walked once a draw or dispatch (walk_all): the images first used are made from them (make_images), then set 0 is written from them (bind_sets)
  static struct { int n[VKA_NSTAGE], pool[VKA_NSTAGE]; char why[VKA_NSTAGE][200]; vka_res r[VKA_NSTAGE][512]; } g_wk;
@@ -87266,7 +87291,7 @@ index 4b4a9e7932660aca06af9a341e32448e9d209a3c..c625ed5429bd55515d0d3c07fa947c2e
          g_wk.n[st] = vka_walk(&d->b, st, s->e, s->b, s->lib->h->ssbo_align, V.sb_align, rd_cb, NULL, g_wk.r[st], 512, &g_wk.pool[st], g_wk.why[st], sizeof g_wk.why[st]);
          // A c2 array is a typed view of the full, mixed handle table. Other dimensions have no element in this view.
          // Keep their array indices and fill them with the usual null/zero descriptor, without preparing their images.
-@@ -1821,6 +1874,10 @@ static void walk_all(const vka_dstate *d, vka_shader *const sh[VKA_NSTAGE]) {
+@@ -1821,6 +1873,10 @@ static void walk_all(const vka_dstate *d, vka_shader *const sh[VKA_NSTAGE]) {
  // them (as half floats, as normalized bytes; an R32 float view may flush denormal or NaN patterns). So the draw's pipeline takes the stage's module with those bindings
  // retyped (vka_shader_tex_module, vka_pso.c pstate_fill) and their records ask for views of the integer class. From the walk (walk_all, just before); a stage whose module
  // the rewrite refuses keeps the class twins. DM_VK_TEX_RETYPE=0 (live): never, as before
@@ -87277,7 +87302,7 @@ index 4b4a9e7932660aca06af9a341e32448e9d209a3c..c625ed5429bd55515d0d3c07fa947c2e
  static void tex_masks(vka_shader *const sh[VKA_NSTAGE], uint64_t tu[5], uint64_t ts[5]) {
      if (!VKA_ENV("DM_VK_TEX_RETYPE", 1)) return;
      static const int st_of[] = {0, 1, 2, 3, 4, 6, 7};
-@@ -1829,7 +1886,7 @@ static void tex_masks(vka_shader *const sh[VKA_NSTAGE], uint64_t tu[5], uint64_t
+@@ -1829,7 +1885,7 @@ static void tex_masks(vka_shader *const sh[VKA_NSTAGE], uint64_t tu[5], uint64_t
          int rg = vka_shader_tex_range(s); if (rg < 0 || rg >= 5) continue;
          vka_res *r = g_wk.r[st]; uint64_t um = 0, sm = 0, fm = 0, lo = (uint64_t)rg * DMSH_VK_STAGE_BINDINGS;
          for (int i = 0; i < g_wk.n[st]; i++) {
@@ -87286,7 +87311,7 @@ index 4b4a9e7932660aca06af9a341e32448e9d209a3c..c625ed5429bd55515d0d3c07fa947c2e
              if (r[i].desc != VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER && r[i].desc != VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE && r[i].desc != VK_DESCRIPTOR_TYPE_STORAGE_IMAGE
                  && r[i].desc != VK_DESCRIPTOR_TYPE_UNIFORM_TEXEL_BUFFER && r[i].desc != VK_DESCRIPTOR_TYPE_STORAGE_TEXEL_BUFFER) continue;   // (a buffer texture: its texel buffer view is of its own format, vka_tbuf.c)
              if (r[i].binding < lo || r[i].binding >= lo + 64) continue;
-@@ -1842,7 +1899,7 @@ static void tex_masks(vka_shader *const sh[VKA_NSTAGE], uint64_t tu[5], uint64_t
+@@ -1842,7 +1898,7 @@ static void tex_masks(vka_shader *const sh[VKA_NSTAGE], uint64_t tu[5], uint64_t
          vka_texmod_key tk = {DMSH_VK_MOD_BASE, 0, 0, 0, 0, -1, um, sm, 0, 0};   // (the rewrite's check on the base module; the pipeline's own module is made in pstate_fill)
          if (!vka_shader_tex_module(s, &tk)) continue;
          tu[rg] |= um; ts[rg] |= sm;
@@ -87295,7 +87320,7 @@ index 4b4a9e7932660aca06af9a341e32448e9d209a3c..c625ed5429bd55515d0d3c07fa947c2e
              r[i].dim |= um >> (r[i].binding - lo) & 1 ? DMSH_VK_DIM_UINT : DMSH_VK_DIM_SINT;
      }
  }
-@@ -1983,6 +2040,7 @@ static int make_images(const vka_dstate *d, vka_shader *const sh[VKA_NSTAGE], in
+@@ -1983,6 +2039,7 @@ static int make_images(const vka_dstate *d, vka_shader *const sh[VKA_NSTAGE], in
              vka_tex_id_view(r[i].tid, g_cb, r[i].dim, wbf_view_of_binding(r[i].what == VKA_R_IMG, r[i].flags, DMSH_VK_BF_RW), NULL);
          }
          for (int i = 0; i < g_wk.n[st]; i++) if (r[i].what == VKA_R_TEX && r[i].tid && vka_tbuf_pending(r[i].tid, r[i].dim)) {   // a buffer texture read as an image: its copy (vka_tbuf.c), outside the pass
@@ -87303,7 +87328,7 @@ index 4b4a9e7932660aca06af9a341e32448e9d209a3c..c625ed5429bd55515d0d3c07fa947c2e
              any = 1; if (dry) return 1;
              vka_tbuf_refresh(r[i].tid, r[i].dim, g_cb);
          }
-@@ -2003,13 +2061,18 @@ static int draw_writes(vka_shader *const sh[VKA_NSTAGE], const vka_dstate *d) {
+@@ -2003,13 +2060,18 @@ static int draw_writes(vka_shader *const sh[VKA_NSTAGE], const vka_dstate *d) {
  }
  // After a game barrier taken inside the pass (vka_rp_game_barrier): this draw needs the pass ended first when it writes memory (earlier draws of the pass may read what it
  // overwrites), reads the texture pool directly (any texture, the pass's targets among them), or samples a texture whose image the pass draws into
@@ -87324,7 +87349,7 @@ index 4b4a9e7932660aca06af9a341e32448e9d209a3c..c625ed5429bd55515d0d3c07fa947c2e
      }
      return 0;
  }
-@@ -2455,6 +2518,12 @@ static void draw_body(vka_dstate *d, const p_set_rt *rt, int has_rt, const p_sci
+@@ -2455,6 +2517,12 @@ static void draw_body(vka_dstate *d, const p_set_rt *rt, int has_rt, const p_sci
  // DM_VK_SKIP_FS=<fragment key>[,...] (live, up to 8): drops all draws of those pixel shaders, to measure their GPU cost; the picture is wrong
  typedef struct { uint64_t vs, fs, gs; double draws, verts, joined, ind, inst; } ss_ent;
  static ss_ent g_ss[4096]; static int g_ss_n, g_ss_last = -1; static uint64_t g_ss_t0, g_ss_tick;
@@ -87337,7 +87362,7 @@ index 4b4a9e7932660aca06af9a341e32448e9d209a3c..c625ed5429bd55515d0d3c07fa947c2e
  static uint64_t ss_now(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (uint64_t)t.tv_sec * 1000000000ull + (uint64_t)t.tv_nsec; }
  static int ss_cmp(const void *a, const void *b) { double x = ((const ss_ent *)a)->verts, y = ((const ss_ent *)b)->verts; return x < y ? 1 : x > y ? -1 : 0; }
  static void ss_dump(void) {
-@@ -2498,6 +2567,35 @@ static int bind_log_hit(uint64_t a, uint64_t b) {
+@@ -2498,6 +2566,35 @@ static int bind_log_hit(uint64_t a, uint64_t b) {
      return 0;
  }
  
@@ -87373,7 +87398,7 @@ index 4b4a9e7932660aca06af9a341e32448e9d209a3c..c625ed5429bd55515d0d3c07fa947c2e
  // DM_VK_BISECT=<stage>:<mask hex>:<value hex> (live): drops the draws (stages 0-4) or dispatches (stage 5) whose shader of that stage has
  // key & mask == value; a draw without a shader in that stage is kept, and so is one with a geometry shader unless the stage is 2. To find a shader by halving: mask 0 drops every draw that has the stage at all
  static int bisect_drop(vka_shader *const *sh) {
-@@ -3033,7 +3131,10 @@ static void draw_body(vka_dstate *d, const p_set_rt *rt, int has_rt, const p_sci
+@@ -3033,7 +3130,10 @@ static void draw_body(vka_dstate *d, const p_set_rt *rt, int has_rt, const p_sci
          d->b.base_instance = (uint32_t)(dw ? dw->base_instance : di->base_instance);
          ind = 0;
      }
@@ -87385,7 +87410,7 @@ index 4b4a9e7932660aca06af9a341e32448e9d209a3c..c625ed5429bd55515d0d3c07fa947c2e
      if (bisect_drop(sh) || vka_cap_dry()) { g_skipped++; return; }   // (a dry capture: nothing more goes to the GPU, vka_capture.c)
      if (!mesh && VKA_ENV("DM_VK_SHADER_STATS", 0)) {
          int slot = ss_slot(sh[0]->key, sh[1] ? sh[1]->key : 1, sh[2] ? sh[2]->key : 0); g_ss_last = slot;
-@@ -3059,6 +3160,24 @@ static void draw_body(vka_dstate *d, const p_set_rt *rt, int has_rt, const p_sci
+@@ -3059,6 +3159,24 @@ static void draw_body(vka_dstate *d, const p_set_rt *rt, int has_rt, const p_sci
                  VLOG("bindings of draw %016llx stage %d: binding %u elem %u what %u desc %u dim %#x flags %#x tid %d sid %d addr %#llx size %#llx %s", (unsigned long long)sh[st]->key, st,
                       x->binding, x->elem, x->what, x->desc, x->dim, x->flags, x->tid, x->sid, (unsigned long long)x->addr, (unsigned long long)x->size, why); }
      }
@@ -87394,7 +87419,7 @@ index 4b4a9e7932660aca06af9a341e32448e9d209a3c..c625ed5429bd55515d0d3c07fa947c2e
 +    // DM_SHARE_SRC=1 (local, live; the screen share's option B, 2026-11-28): the scene picture before the HUD and before Unreal's upscale is the first image the
 +    // full-screen upscale draw (pixel shader DM_SHARE_SRC_KEY, default f5fb2ea217468f2e: the 1920x1080 pass) samples; kept for the present's share copy (vka_share.h)
 +    int dm_share_want1(void) __attribute__((weak));
-+    if (sh[1] && ((dm_share_want1 && dm_share_want1()) || VKA_ENV("DM_SHARE_SRC", dm_share_link_viewer && dm_share_link_viewer()))) {
++    if (sh[1] && ((dm_share_want1 && dm_share_want1()) || VKA_ENV("DM_SHARE_SRC", 0))) {
 +        static uint64_t key; if (!key) { char b[32]; key = vka_env_str("DM_SHARE_SRC_KEY", b, sizeof b) && *b ? strtoull(b, NULL, 16) : 0xf5fb2ea217468f2eull; }
 +        if (sh[1]->key == key) for (int i = 0; i < g_wk.n[1]; i++) { const vka_res *q = &g_wk.r[1][i];
 +            if (q->what == VKA_R_TEX && q->tid) { void vka_share_scene_set(vka_img *im); vka_img *im = vka_tex_id_img(q->tid, g_cb);
@@ -87410,7 +87435,7 @@ index 4b4a9e7932660aca06af9a341e32448e9d209a3c..c625ed5429bd55515d0d3c07fa947c2e
      if (make_images(d, sh, 1)) { vka_rp_end(); make_images(d, sh, 0); }
      int same = R.on && rt_same(rt, has_rt, &R.rt);
      if (R.on && g_pass_keep && !same) vka_rp_end();   // a SET_RT of other targets ends the pass here, before the checks below (its end is no late barrier)
-@@ -3325,7 +3444,9 @@ static void draw_body(vka_dstate *d, const p_set_rt *rt, int has_rt, const p_sci
+@@ -3325,7 +3443,9 @@ static void draw_body(vka_dstate *d, const p_set_rt *rt, int has_rt, const p_sci
          vka_vp_adjust.on = 0;
      }
      if (g_rtl_pass && rtl_room()) {   // DM_VK_RT_LOG: the draw's state
@@ -87421,7 +87446,7 @@ index 4b4a9e7932660aca06af9a341e32448e9d209a3c..c625ed5429bd55515d0d3c07fa947c2e
          for (uint32_t i = 0; i < R.ncolor && cn < sizeof cm; i++) if (R.cf[i]) cn += (size_t)snprintf(cm + cn, sizeof cm - cn, " c%u mask %x out %x blend %d(%d,%d,%d/%d,%d,%d)", i, k.att[i].mask,
                                                                                            fs ? fs->fcomp[i] : 0, k.att[i].en, k.att[i].src, k.att[i].dst, k.att[i].op, k.att[i].srca, k.att[i].dsta, k.att[i].opa);
          int32_t cnt = dw ? dw->count : di->count, ins = dw ? dw->instances : di->instances;
-@@ -3551,6 +3672,7 @@ static VkPipeline cs_pipe(vka_shader *cs, const vka_layout *lay) {
+@@ -3551,6 +3671,7 @@ static VkPipeline cs_pipe(vka_shader *cs, const vka_layout *lay) {
              int img = r[i].what == VKA_R_IMG && (r[i].desc == VK_DESCRIPTOR_TYPE_STORAGE_IMAGE || r[i].desc == VK_DESCRIPTOR_TYPE_STORAGE_TEXEL_BUFFER);
              int tex = r[i].what == VKA_R_TEX && (r[i].desc == VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER || r[i].desc == VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE
                                                   || r[i].desc == VK_DESCRIPTOR_TYPE_UNIFORM_TEXEL_BUFFER);   // (a texture: its fetches and samples)
@@ -87429,7 +87454,7 @@ index 4b4a9e7932660aca06af9a341e32448e9d209a3c..c625ed5429bd55515d0d3c07fa947c2e
              if (!(img || tex) || r[i].binding >= 64 || (r[i].dim & (DMSH_VK_DIM_SINT | DMSH_VK_DIM_UINT))) continue;
              int c = r[i].tid ? vka_tex_id_class_rec(r[i].tid) : 0; uint64_t bit = 1ull << r[i].binding;
              if (r[i].elem) c = 0;   // (an array binding keeps its float type)
-@@ -3561,7 +3683,7 @@ static VkPipeline cs_pipe(vka_shader *cs, const vka_layout *lay) {
+@@ -3561,7 +3682,7 @@ static VkPipeline cs_pipe(vka_shader *cs, const vka_layout *lay) {
      if (um | sm) {
          VkPipeline q = vka_cs_pipeline_img(cs, lay, um, sm);
          if (q) {
@@ -87438,7 +87463,7 @@ index 4b4a9e7932660aca06af9a341e32448e9d209a3c..c625ed5429bd55515d0d3c07fa947c2e
              return q;
          }
          if (vka_pso_wait) return VK_NULL_HANDLE;   // being made in the background: the dispatch skipped, not run with the base pipeline
-@@ -4243,6 +4365,22 @@ void vka_dispatch(vka_dstate *d, const p_dispatch *dp) {
+@@ -4243,6 +4364,22 @@ void vka_dispatch(vka_dstate *d, const p_dispatch *dp) {
          VkCommandBuffer was = atomic_exchange(&vka_disp_pend, g_cb);
          if (was == g_cb) g_disp_saved++;   // the one the dispatch before this one left: never recorded
      }
@@ -88521,7 +88546,7 @@ index da70c77546ce1b83a4be3385e2b6be66893bc18b..45bfdd6cebdcc3f3107f82b448fca8c9
          }
          if (!r->nan && !r->inf) continue;
 diff --git a/dm/gfx/vk_android/vka_present.c b/dm/gfx/vk_android/vka_present.c
-index 950ae9bb02e201fa40b8d0097be32618a470eeb9..8a4e008452d2e4979fd0198108bfb382e587b919 100644
+index 950ae9bb02e201fa40b8d0097be32618a470eeb9..44bd967fd55ddfa17410f7d8f5e1e78aeb8bdb59 100644
 --- a/dm/gfx/vk_android/vka_present.c
 +++ b/dm/gfx/vk_android/vka_present.c
 @@ -9,7 +9,9 @@
@@ -88617,12 +88642,14 @@ index 950ae9bb02e201fa40b8d0097be32618a470eeb9..8a4e008452d2e4979fd0198108bfb382
          if (!r) r = vk.vkCreateSampler(V.dev, &si, NULL, &g_rot.samp[0]);   // nearest
          si.magFilter = si.minFilter = VK_FILTER_LINEAR;
          if (!r) r = vk.vkCreateSampler(V.dev, &si, NULL, &g_rot.samp[1]);
-@@ -232,17 +273,19 @@ static int one_pass_wanted(void) { int ps = present_scale(); return ps == PS_BIC
+@@ -232,17 +273,22 @@ static int one_pass_wanted(void) { int ps = present_scale(); return ps == PS_BIC
  // turned by g_pre: the preTransform is the turn applied to the content before presentation, so ROTATE_90 draws the picture a quarter turn clockwise, and the display's
  // (u, v) lands on the image's (s, t) = (1 - v, u); ROTATE_180 on (1 - u, 1 - v), ROTATE_270 on (v, 1 - u). The vertex shader maps the viewport's own (0..1) position to
  // texture coordinates with m and t
 -static void rot_copy(VkCommandBuffer cb, unsigned k, uint32_t idx, vka_img *im, int ok, int cx, int cy, int cw, int ch, int dx, int dy, int dw, int dh, int linear) {
 +// pip: drawn over the picture already in the image, with a white edge of 2 pixels (the views' overlay, DM_FS_VIEW=1), instead of the whole picture on black
++// Drawn from in place of the window texture: the picture before the interface, of the same size (sh_pre_same): the inset and the second display (BUG-072)
++static struct { VkImageView view; VkImage img; } g_clean;
 +static void rot_copy_(VkCommandBuffer cb, unsigned k, uint32_t idx, vka_img *im, int ok, int cx, int cy, int cw, int ch, int dx, int dy, int dw, int dh, int linear, int pip) {
      if (!rot_ready(g_swap_fmt)) return;
 -    vka_img_barrier(cb, g_simg[idx], VK_IMAGE_ASPECT_COLOR_BIT, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
@@ -88634,6 +88661,7 @@ index 950ae9bb02e201fa40b8d0097be32618a470eeb9..8a4e008452d2e4979fd0198108bfb382
      VkRenderingInfo ri = {VK_STRUCTURE_TYPE_RENDERING_INFO, .renderArea = {{0, 0}, g_ext}, .layerCount = 1, .colorAttachmentCount = 1, .pColorAttachments = &ca};
      vk.vkCmdBeginRendering(cb, &ri);
      VkImageView view = ok ? vka_view(im, g_pfmt ? g_pfmt : raw_unorm_twin(im->f.vk), VK_IMAGE_VIEW_TYPE_2D, VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1, vka_swap_rb() ? &g_swz_rb : NULL) : VK_NULL_HANDLE;
++    if (view && pip && g_clean.view) view = g_clean.view;
      if (view) {
          VkDescriptorImageInfo ii = {g_rot.samp[linear && !nearest_wanted()], view, VK_IMAGE_LAYOUT_GENERAL};   // nearest_wanted: the launcher's Upscaler or Screen scaling, nearest neighbor
 -        VkWriteDescriptorSet w = {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstSet = g_rot.set[k], .descriptorCount = 1, .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .pImageInfo = &ii};
@@ -88641,7 +88669,7 @@ index 950ae9bb02e201fa40b8d0097be32618a470eeb9..8a4e008452d2e4979fd0198108bfb382
          vk.vkUpdateDescriptorSets(V.dev, 1, &w, 0, NULL);
          float W = (float)g_ext.width, H = (float)g_ext.height;   // the image; the display is H x W for a quarter turn
          VkViewport v = {0, 0, 0, 0, 0, 1};
-@@ -259,8 +302,11 @@ static void rot_copy(VkCommandBuffer cb, unsigned k, uint32_t idx, vka_img *im,
+@@ -259,8 +305,11 @@ static void rot_copy(VkCommandBuffer cb, unsigned k, uint32_t idx, vka_img *im,
          if (present_ll()) { sv = -sv; ov = (cy + ch) / th; }
          float pc[6] = {su * a, su * b, sv * c, sv * d, ou + su * e, ov + sv * f};
          VkRect2D sc = {{0, 0}, g_ext};
@@ -88654,7 +88682,7 @@ index 950ae9bb02e201fa40b8d0097be32618a470eeb9..8a4e008452d2e4979fd0198108bfb382
          rk.vkCmdPushConstants(cb, g_rot.lay, VK_SHADER_STAGE_VERTEX_BIT, 0, sizeof pc, pc);
          rk.vkCmdSetViewport(cb, 0, 1, &v);
          rk.vkCmdSetScissor(cb, 0, 1, &sc);
-@@ -270,11 +316,16 @@ static void rot_copy(VkCommandBuffer cb, unsigned k, uint32_t idx, vka_img *im,
+@@ -270,11 +319,16 @@ static void rot_copy(VkCommandBuffer cb, unsigned k, uint32_t idx, vka_img *im,
      vka_img_barrier(cb, g_simg[idx], VK_IMAGE_ASPECT_COLOR_BIT, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_PRESENT_SRC_KHR);
  }
  
@@ -88671,7 +88699,7 @@ index 950ae9bb02e201fa40b8d0097be32618a470eeb9..8a4e008452d2e4979fd0198108bfb382
  static VkPipeline fsr_pipe(const uint32_t *frag, size_t fsize, VkFormat fmt) {
      VkShaderModule sm[2] = {0}; VkPipeline p = VK_NULL_HANDLE;
      VkShaderModuleCreateInfo mv = {VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO, .codeSize = sizeof vka_fsr_vert, .pCode = vka_fsr_vert}, mf = mv;
-@@ -289,12 +340,13 @@ static VkPipeline fsr_pipe(const uint32_t *frag, size_t fsize, VkFormat fmt) {
+@@ -289,12 +343,13 @@ static VkPipeline fsr_pipe(const uint32_t *frag, size_t fsize, VkFormat fmt) {
      VkPipelineRasterizationStateCreateInfo rs = {VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO, .polygonMode = VK_POLYGON_MODE_FILL, .cullMode = VK_CULL_MODE_NONE, .lineWidth = 1};
      VkPipelineMultisampleStateCreateInfo ms = {VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO, .rasterizationSamples = VK_SAMPLE_COUNT_1_BIT};
      VkPipelineColorBlendAttachmentState cba = {.colorWriteMask = 0xf};
@@ -88686,7 +88714,7 @@ index 950ae9bb02e201fa40b8d0097be32618a470eeb9..8a4e008452d2e4979fd0198108bfb382
      if (!r) r = rk.vkCreateGraphicsPipelines(V.dev, VK_NULL_HANDLE, 1, &gi, NULL, &p);
      for (int i = 0; i < 2; i++) if (sm[i]) rk.vkDestroyShaderModule(V.dev, sm[i], NULL);
      if (r) VRED("FSR: pipeline for format %d: %d", fmt, r);
-@@ -366,6 +418,11 @@ static int fsr_mid(unsigned k, uint32_t w, uint32_t h) {
+@@ -366,6 +421,11 @@ static int fsr_mid(unsigned k, uint32_t w, uint32_t h) {
      g_fsr.mw[k] = w; g_fsr.mh[k] = h;
      return 1;
  }
@@ -88698,7 +88726,15 @@ index 950ae9bb02e201fa40b8d0097be32618a470eeb9..8a4e008452d2e4979fd0198108bfb382
  static uint32_t fsr_bits(float f) { uint32_t u; memcpy(&u, &f, 4); return u; }
  // The texture's crop [cx, cx + cw) x [cy, cy + ch) scaled to [dx, dx + dw) x [dy, dy + dh) of swapchain image idx, the rest black. The constants are AMD's FsrEasuConOffset and
  // FsrRcasCon (ffx_fsr1.h) in C; for a lower-left origin (the texture stored bottom-up) EASU's rows are read from the bottom: con0's y scale negated and its offset from the crop's top.
-@@ -385,7 +442,7 @@ static int fsr_copy(VkCommandBuffer cb, unsigned k, uint32_t idx, vka_img *im, i
+@@ -373,6 +433,7 @@ static uint32_t fsr_bits(float f) { uint32_t u; memcpy(&u, &f, 4); return u; }
+ static int fsr_copy(VkCommandBuffer cb, unsigned k, uint32_t idx, vka_img *im, int cx, int cy, int cw, int ch, int dx, int dy, int dw, int dh) {
+     VkImageView src = vka_view(im, g_pfmt ? g_pfmt : raw_unorm_twin(im->f.vk), VK_IMAGE_VIEW_TYPE_2D, VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1, NULL);
+     if (!src) { VRED_ONCE("FSR: window texture serial %llu (format %#x) has no view to sample: blitted", (unsigned long long)im->serial, im->d.format); return 0; }
++    if (g_clean.view) src = g_clean.view;
+     vka_barrier(cb);   // the replay's writes to the window texture (earlier submissions, in submission order)
+     VkDescriptorImageInfo ii[2] = {{g_fsr.samp, src, VK_IMAGE_LAYOUT_GENERAL}, {g_fsr.samp, g_fsr.view[k], VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL}};
+     VkWriteDescriptorSet w[2] = {{VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstSet = g_fsr.set[k][0], .descriptorCount = 1, .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .pImageInfo = &ii[0]},
+@@ -385,7 +446,7 @@ static int fsr_copy(VkCommandBuffer cb, unsigned k, uint32_t idx, vka_img *im, i
      for (int i = 0; i < 16; i++) pc[i] = fsr_bits(easu[i]);
      // Sharpening off (DM_VK_FSR_SHARP below 0) and no turn: EASU draws straight into the letterbox of the swapchain image, no intermediate image and no RCAS pass. Its fragment
      // coordinates then start at the letterbox corner, so the constants' offsets move by (dx, dy) in output pixels
@@ -88707,7 +88743,7 @@ index 950ae9bb02e201fa40b8d0097be32618a470eeb9..8a4e008452d2e4979fd0198108bfb382
          float e2 = easu[2] - dx * easu[0], e3 = easu[3] - dy * easu[1]; pc[2] = fsr_bits(e2); pc[3] = fsr_bits(e3);
          VkViewport vd = {(float)dx, (float)dy, (float)dw, (float)dh, 0, 1}; VkRect2D sd = {{0, 0}, g_ext};
          vka_img_barrier(cb, g_simg[idx], VK_IMAGE_ASPECT_COLOR_BIT, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
-@@ -404,19 +461,29 @@ static int fsr_copy(VkCommandBuffer cb, unsigned k, uint32_t idx, vka_img *im, i
+@@ -404,19 +465,29 @@ static int fsr_copy(VkCommandBuffer cb, unsigned k, uint32_t idx, vka_img *im, i
          return 1;
      }
      VkViewport v = {0, 0, (float)dw, (float)dh, 0, 1}; VkRect2D sc = {{0, 0}, {(uint32_t)dw, (uint32_t)dh}};
@@ -88739,7 +88775,7 @@ index 950ae9bb02e201fa40b8d0097be32618a470eeb9..8a4e008452d2e4979fd0198108bfb382
      // RCAS: con0 = FsrRcasCon's (its packed half at word 1 is for the 16-bit path, unused here); words 4-9 turn the swapchain pixel q back to the picture's,
      // q.x * (4, 5) + q.y * (6, 7) + (8, 9): rot_copy's turns in whole pixels (ROTATE_90: the picture's (x, y) = (q.y - dx, W - 1 - dy - q.x)), the viewport as rot_copy's
      int W = (int)g_ext.width, H = (int)g_ext.height, m[6];
-@@ -429,6 +496,10 @@ static int fsr_copy(VkCommandBuffer cb, unsigned k, uint32_t idx, vka_img *im, i
+@@ -429,6 +500,10 @@ static int fsr_copy(VkCommandBuffer cb, unsigned k, uint32_t idx, vka_img *im, i
      memset(pc, 0, sizeof pc);
      { float st = (float)VKA_ENVF("DM_VK_FSR_SHARP", 0.25);   // below 0: no sharpening at all (RCAS's strength 0 leaves every pixel as EASU made it; the pass still places and turns it)
        pc[0] = fsr_bits(st < 0 ? 0.0f : exp2f(-st)); }
@@ -88750,7 +88786,7 @@ index 950ae9bb02e201fa40b8d0097be32618a470eeb9..8a4e008452d2e4979fd0198108bfb382
      memcpy(&pc[4], m, sizeof m);
      sc = (VkRect2D){{0, 0}, g_ext};
      vka_img_barrier(cb, g_simg[idx], VK_IMAGE_ASPECT_COLOR_BIT, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
-@@ -437,7 +508,7 @@ static int fsr_copy(VkCommandBuffer cb, unsigned k, uint32_t idx, vka_img *im, i
+@@ -437,7 +512,7 @@ static int fsr_copy(VkCommandBuffer cb, unsigned k, uint32_t idx, vka_img *im, i
      ri.renderArea = sc;
      vk.vkCmdBeginRendering(cb, &ri);
      rk.vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, g_fsr.rcas);
@@ -88759,7 +88795,7 @@ index 950ae9bb02e201fa40b8d0097be32618a470eeb9..8a4e008452d2e4979fd0198108bfb382
      rk.vkCmdPushConstants(cb, g_fsr.lay, VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof pc, pc);
      rk.vkCmdSetViewport(cb, 0, 1, &v);
      rk.vkCmdSetScissor(cb, 0, 1, &sc);
-@@ -447,6 +518,52 @@ static int fsr_copy(VkCommandBuffer cb, unsigned k, uint32_t idx, vka_img *im, i
+@@ -447,6 +522,52 @@ static int fsr_copy(VkCommandBuffer cb, unsigned k, uint32_t idx, vka_img *im, i
      return 1;
  }
  
@@ -88812,7 +88848,7 @@ index 950ae9bb02e201fa40b8d0097be32618a470eeb9..8a4e008452d2e4979fd0198108bfb382
  // ---------- One-pass scalers: bicubic and SGSR 1 straight into the swapchain image (vka_present_scale.h) ----------
  // DM_VK_PRESENT_SCALE=bicubic (Catmull-Rom, 9 bilinear fetches) or sgsr1 (Qualcomm's SGSR 1, the neural upscaler's filter as a fragment pass): one draw over the letterbox of
  // the swapchain image, the bars cleared by the same pass, turned for pre-rotation as RCAS is; no intermediate image. The FSR passes' layout, sets and sampler (fsr_base);
-@@ -789,6 +906,8 @@ static void window_take(void) {   // g_pmu held
+@@ -789,6 +910,8 @@ static void window_take(void) {   // g_pmu held
      g_win_ack = gen; pthread_cond_broadcast(&g_pcv);
  }
  
@@ -88821,7 +88857,7 @@ index 950ae9bb02e201fa40b8d0097be32618a470eeb9..8a4e008452d2e4979fd0198108bfb382
  // ---------- The present queue ----------
  typedef struct {
      tex_t t;
-@@ -801,6 +920,8 @@ typedef struct {
+@@ -801,6 +924,8 @@ typedef struct {
      int first, own;        // first image of the game frame, and whether src holds a guest image reference
      int origin_ll;
      uint64_t cr_ticket, cr_fence, frame;   // DM_VK_CRUMBS: the game frame's ticket and its picture's submission (a generated image keeps them; its own ticket and fence differ), and the frame when the game presented
@@ -88830,7 +88866,7 @@ index 950ae9bb02e201fa40b8d0097be32618a470eeb9..8a4e008452d2e4979fd0198108bfb382
  } pq_item;
  static pq_item g_pq[PQ];
  static uint64_t g_pq_in, g_pq_read, g_pq_done, g_pq_fill;   // tickets: reserved, taken by the present thread, shown; filled (a ticket is reserved by the game's present, filled when the replay reaches it: vka_worker.c)
-@@ -853,6 +974,8 @@ static void frame_rate(double period) {
+@@ -853,6 +978,8 @@ static void frame_rate(double period) {
          uint64_t now = now_ns(), hold = (uint64_t)VKA_ENV("DM_VK_FRAME_RATE_HOLD", 5000) * 1000000ull;
          if (fps >= top || !hold || now - top_t > hold) { top = fps; top_t = now; }
          fps = top;
@@ -88839,7 +88875,7 @@ index 950ae9bb02e201fa40b8d0097be32618a470eeb9..8a4e008452d2e4979fd0198108bfb382
      }
      // Frame generation on (DM_VK_FG_KEEP_RATE, live, 1): the output rate with CHANGE_FRAME_RATE_ALWAYS (API 31), so the system may also make a mode change that is not
      // seamless for it. ANativeWindow_setFrameRate's default is ONLY_IF_SEAMLESS (SurfaceFlinger's "OnlySeamless"). After a return from Home the panel could stay
-@@ -945,6 +1068,13 @@ static int present_one(const pq_item *it) {
+@@ -945,6 +1072,13 @@ static int present_one(const pq_item *it) {
      { static int rw = -1; int w = rot_wanted(); if (rw >= 0 && w != rw) { VLOG("DM_VK_PRETRANSFORM=%d: new swapchain", w); g_recreate = 1; } rw = w; }
      if (!g_swap || g_recreate) { if (g_swap && !swap_destroy(0)) return 0; if (!swap_create()) return 0; }
      vka_img *im = it->src ? vka_tex_ref(it->src) : vka_tex_acquire(it->t.serial);
@@ -88853,7 +88889,7 @@ index 950ae9bb02e201fa40b8d0097be32618a470eeb9..8a4e008452d2e4979fd0198108bfb382
      g_present_ll = it->origin_ll;
      g_pfmt = present_fmt(it, im); int ownfmt = im && g_pfmt != raw_unorm_twin(im->f.vk);   // a view in the window texture's format: sampled, never blitted (a blit reads the image's format)
      unsigned k = g_fi++ % NFRAME;
-@@ -978,7 +1108,7 @@ static int present_one(const pq_item *it) {
+@@ -978,7 +1112,7 @@ static int present_one(const pq_item *it) {
          return 0;
      }
      if (vka_hung()) { VRED_ONCE("GPU hang: nothing more is presented"); vka_tex_drop(im); return 0; }
@@ -88862,7 +88898,7 @@ index 950ae9bb02e201fa40b8d0097be32618a470eeb9..8a4e008452d2e4979fd0198108bfb382
      g_fr[k].submitted = 0;
      if (g_fr[k].held) { vka_tex_drop(g_fr[k].held); g_fr[k].held = NULL; }
      if (g_fsr.mid[k] && !fsr_wanted()) fsr_free(k);   // FSR switched off live: frame k's fence is signalled, so its intermediate image is no longer read
-@@ -1007,6 +1137,69 @@ static int present_one(const pq_item *it) {
+@@ -1007,6 +1141,69 @@ static int present_one(const pq_item *it) {
      vka_fgt_pr_begin(cb, k, it->src != NULL);   // DM_VK_FG_GPUTIME, a full barrier and a timestamp
      int cx = 0, cy = 0, cw = im ? (int)im->w : 1, ch = im ? (int)im->h : 1;
      if (it->has_crop && it->crop[2] > 0 && it->crop[3] > 0) { cx = it->crop[0]; cy = it->crop[1]; cw = it->crop[2]; ch = it->crop[3]; }
@@ -88932,7 +88968,7 @@ index 950ae9bb02e201fa40b8d0097be32618a470eeb9..8a4e008452d2e4979fd0198108bfb382
      int ew = (int)(rot_quarter(g_pre) ? g_ext.height : g_ext.width), eh = (int)(rot_quarter(g_pre) ? g_ext.width : g_ext.height);   // the display, as the user sees it
      // Fit (keep aspect) or stretch to the whole display (DM_VK_STRETCH), at DM_VK_PICTURE_SIZE % of that, placed by nxhost_picture_place; all live (the in-game panel
      // sends the switches through DM_CTL and gives the launcher's touch mapping the same rectangle, PictureFit.rect)
-@@ -1038,7 +1231,8 @@ static int present_one(const pq_item *it) {
+@@ -1038,7 +1235,8 @@ static int present_one(const pq_item *it) {
      // attachment views yet: blitted once, and the next swapchain has them. A view that failed on a swapchain made for FSR is not asked for again: each present would make a
      // new swapchain (a queue idle) and fail the same way
      int one = one_pass_wanted(), scaler = fsr_wanted() || one >= 0;
@@ -88942,7 +88978,7 @@ index 950ae9bb02e201fa40b8d0097be32618a470eeb9..8a4e008452d2e4979fd0198108bfb382
                && (fp.optimalTilingFeatures & VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT);
      if (!fsr && scaler && im) { static int told; if (!told++) VLOG("%s wanted but not used: blit %d, picture %dx%d -> %dx%d, usage %#x, linear filter %d", one >= 0 ? g_ps_names[one] : "FSR", blit, cw, ch, dw, dh,
                                                             (unsigned)im->usage, (fp.optimalTilingFeatures & VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT) != 0); }
-@@ -1072,18 +1266,46 @@ static int present_one(const pq_item *it) {
+@@ -1072,18 +1270,50 @@ static int present_one(const pq_item *it) {
                            (fp.optimalTilingFeatures & VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT) && !nearest_wanted() ? VK_FILTER_LINEAR : VK_FILTER_NEAREST);
      } else if (im && !blit) VRED_ONCE("window texture serial %llu (format %#x) cannot be blitted to the swapchain: presented black", (unsigned long long)im->serial, im->d.format);
      if (blit >= 0) vka_img_barrier(cb, g_simg[idx], VK_IMAGE_ASPECT_COLOR_BIT, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_PRESENT_SRC_KHR);
@@ -88950,7 +88986,9 @@ index 950ae9bb02e201fa40b8d0097be32618a470eeb9..8a4e008452d2e4979fd0198108bfb382
 +    if (((vsh && !d2) || (vsh && d2black) || second) && !pip) { int dm_fs_corner(void) __attribute__((weak)); if (dm_fs_corner && dm_fs_corner()) { wpip = 1; px_ = wox; py_ = cy; pw_ = wow; ph_ = ch; } }
 +    if ((pip || wpip) && g_sview[idx] && blit < 0 && im->inited && (im->usage & VK_IMAGE_USAGE_SAMPLED_BIT)) {   // (blit < 0: drawn by a pass, so the image has its attachment view; always so with FSR on or a turned display)
 +        int oh = (int)(dh * 0.33 + 0.5), ow = (int)(oh * 16.0 / 9.0 + 0.5), m = (int)(dh * 0.015 + 0.5);
++        if (wpip && !sh_pre_same(it->frame, im->w, im->h, &g_clean.view, &g_clean.img)) memset(&g_clean, 0, sizeof g_clean);
 +        vka_barrier(cb); rot_copy_(cb, k, idx, im, 1, px_, py_, pw_, ph_, (wpip ? wox < cx : it->pip == 2) ? dx + m : dx + dw - ow - m, dy + dh - oh - m, ow, oh, 1, 1);
++        memset(&g_clean, 0, sizeof g_clean);
 +    }
      vka_crumb_present(cb, CRP_STAGE, pstage);   // the picture (the scaler, the rotated copy or the blit, and the bars) is in the swapchain image
      ovl_draw(cb, k, idx);   // the launcher's overlay over the picture (generated frames too)
@@ -88960,7 +88998,9 @@ index 950ae9bb02e201fa40b8d0097be32618a470eeb9..8a4e008452d2e4979fd0198108bfb382
 +    if (d2 && d2black) dual_black(cb, idx2);
 +    else if (d2) {   // the other player's half into the second screen's image (needs a blittable window texture, as the main blit)
 +        if (im->inited && im->aspect == VK_IMAGE_ASPECT_COLOR_BIT && im->f.kind == 0 && im->samples == 1 && (fp.optimalTilingFeatures & VK_FORMAT_FEATURE_BLIT_SRC_BIT)) {
++            if (second && !sh_pre_same(it->frame, im->w, im->h, &g_clean.view, &g_clean.img)) memset(&g_clean, 0, sizeof g_clean);
 +            vka_barrier(cb); dual_record(cb, k, im, idx2, rx, ry, rw, rh, (fp.optimalTilingFeatures & VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT) && !nearest_wanted());
++            memset(&g_clean, 0, sizeof g_clean);
 +        } else { VRED_ONCE("second screen: window texture serial %llu (format %#x) cannot be blitted: the second screen stays as it is", (unsigned long long)im->serial, im->d.format);
 +                 vka_img_barrier(cb, g_simg2[idx2], VK_IMAGE_ASPECT_COLOR_BIT, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_PRESENT_SRC_KHR); }
 +    }
@@ -88994,7 +89034,7 @@ index 950ae9bb02e201fa40b8d0097be32618a470eeb9..8a4e008452d2e4979fd0198108bfb382
      frame_rate(it->period); refresh_poll();
      // The frame done on the GPU before the queue lock is taken: a submission that waits for a timeline value still pending can block inside vkQueueSubmit until it is
      // signalled (Turnip on KGSL emulates timeline semaphores: 25-35 ms a frame with the lock held, so every replay submission behind it waited; Ocarina of Time's note).
-@@ -1120,7 +1342,9 @@ static int present_one(const pq_item *it) {
+@@ -1120,7 +1350,9 @@ static int present_one(const pq_item *it) {
            VRED("DM_VK_TEST_HANG=%d: present ticket %llu waits for fence %llu (%llu handed to the queue)", mode, (unsigned long long)it->ticket, (unsigned long long)wv[1], (unsigned long long)V.tl_queued); } }
      void vka_qhold_add(int k, uint64_t ns); uint64_t th0 = now_ns();
      r = vka_hung() ? VK_ERROR_DEVICE_LOST : vk.vkQueueSubmit(V.q, 1, &si, g_fr[k].fence);
@@ -89005,7 +89045,7 @@ index 950ae9bb02e201fa40b8d0097be32618a470eeb9..8a4e008452d2e4979fd0198108bfb382
      VkResult pr = r;
      if (!r) {
          // The image's desired present time, chosen here, after the waits above (the frame's timeline value, a gate, the queue lock) and the submission: chosen before them
-@@ -1144,10 +1368,15 @@ static int present_one(const pq_item *it) {
+@@ -1144,10 +1376,15 @@ static int present_one(const pq_item *it) {
                               g_fg_on ? VKA_ENV("DM_VK_FG_GRID", 1) : 0);
              want -= g_refresh_ns / 2;
          } else g_last_desired = 0;
@@ -89025,7 +89065,7 @@ index 950ae9bb02e201fa40b8d0097be32618a470eeb9..8a4e008452d2e4979fd0198108bfb382
      }
      vka_qhold_add(0, th1 - th0); vka_qhold_add(1, now_ns() - th1);
      pthread_mutex_unlock(&V.qmu);
-@@ -1248,6 +1477,18 @@ uint64_t vka_present_fill(uint64_t tk, const tex_t *t, double period_s, const in
+@@ -1248,6 +1485,18 @@ uint64_t vka_present_fill(uint64_t tk, const tex_t *t, double period_s, const in
      it->cr_ticket = tk; it->cr_fence = fence; it->frame = frame;
      it->ticket = tk; it->fence = fence; it->src = NULL; it->hold = 0; it->fit_w = it->fit_h = 0; it->own = 0;
      g_filled[tk % PRING].n = tk; g_filled[tk % PRING].ns = now_ns();
@@ -89044,7 +89084,7 @@ index 950ae9bb02e201fa40b8d0097be32618a470eeb9..8a4e008452d2e4979fd0198108bfb382
      uint64_t res = vka_fence_last();
      if (res > it->fence && !vka_worker_on()) { static _Atomic uint64_t n; uint64_t k = atomic_fetch_add(&n, 1) + 1;
          if (k <= 3 || !(k & (k - 1))) VLOG("present ticket %llu came while fence %llu was still being recorded (%llu queued): the present waits for %llu (%llu such presents)",
-@@ -1267,7 +1508,7 @@ uint64_t vka_present_guest(vka_img *im, double period_s, const int crop[4], uint
+@@ -1267,7 +1516,7 @@ uint64_t vka_present_guest(vka_img *im, double period_s, const int crop[4], uint
      pthread_mutex_lock(&g_pmu);
      if (!g_thread_up || tk <= g_pq_fill) { pthread_mutex_unlock(&g_pmu); return tk; }
      pq_item *it = &g_pq[(tk - 1) % PQ];
@@ -89055,7 +89095,7 @@ index 950ae9bb02e201fa40b8d0097be32618a470eeb9..8a4e008452d2e4979fd0198108bfb382
      g_pq_fill = tk;
 diff --git a/dm/gfx/vk_android/vka_present_dual.h b/dm/gfx/vk_android/vka_present_dual.h
 new file mode 100644
-index 0000000000000000000000000000000000000000..38e06a6691ee9fcaf9ddb9c6b464a1a1df6530de
+index 0000000000000000000000000000000000000000..e1dcd2314f7e4bd8aeb85cbea3688c0f7a7e8a50
 --- /dev/null
 +++ b/dm/gfx/vk_android/vka_present_dual.h
 @@ -0,0 +1,184 @@
@@ -89240,7 +89280,7 @@ index 0000000000000000000000000000000000000000..38e06a6691ee9fcaf9ddb9c6b464a1a1
 +    vka_barrier(cb);
 +    int y0 = cy, y1 = cy + ch; if (vka_origin_ll()) { y0 = cy + ch; y1 = cy; }
 +    VkImageBlit b = {{VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1}, {{rx, y0, 0}, {rx + rw, y1, 1}}, {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1}, {{dx, dy, 0}, {dx + dw, dy + dh, 1}}};
-+    vk.vkCmdBlitImage(cb, im->img, VK_IMAGE_LAYOUT_GENERAL, dst, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &b, linear ? VK_FILTER_LINEAR : VK_FILTER_NEAREST);
++    vk.vkCmdBlitImage(cb, g_clean.img ? g_clean.img : im->img, VK_IMAGE_LAYOUT_GENERAL, dst, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &b, linear ? VK_FILTER_LINEAR : VK_FILTER_NEAREST);
 +    vka_img_barrier(cb, dst, VK_IMAGE_ASPECT_COLOR_BIT, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_PRESENT_SRC_KHR);
 +}
 diff --git a/dm/gfx/vk_android/vka_present_hud.h b/dm/gfx/vk_android/vka_present_hud.h
@@ -89508,12 +89548,12 @@ index 775324e6863744eb41548a72e8a8066ab1333e88..d0aa2a7784688962bf58c4e6547cb640
  }
 diff --git a/dm/gfx/vk_android/vka_share.h b/dm/gfx/vk_android/vka_share.h
 new file mode 100644
-index 0000000000000000000000000000000000000000..62c55200cca626c120c1e9e989f9fcda3d3eba39
+index 0000000000000000000000000000000000000000..33c5370e4adca370b869225a134a9bf23617ce95
 --- /dev/null
 +++ b/dm/gfx/vk_android/vka_share.h
-@@ -0,0 +1,359 @@
+@@ -0,0 +1,366 @@
 +// Included by vka_present.c. Orbitals Share (dm/host/android/share_android.c, local 2026-11-27): the picture for the share's video encoder. The present blits the picture
-+int dm_share_link_viewer(void) __attribute__((weak));   // share_android.c: the online partner watches this device's view → the HUD-free scene picture by default (30 Nov: goal text off the other screen)
++int dm_share_link_small(void) __attribute__((weak));   // share_android.c: the online partner watches this device's view and has it small: the picture before the interface (sh_pre)
 +// the main display shows (its crop) into an image of the share's size (R8G8B8A8, as the main swapchain's format 37) and copies that into one of two host-visible buffers,
 +// in the present's own command buffer; right after the present's submission an empty submission signals the slot's fence. The share's GL thread (vka_share_take) waits
 +// for it, uploads the rows to a GL texture and draws them into the encoder's EGL surface (the encoder converts to YUV in hardware).
@@ -89533,7 +89573,7 @@ index 0000000000000000000000000000000000000000..62c55200cca626c120c1e9e989f9fcda
 +// submission of its own after each present
 +static PFN_vkCmdSetEvent sh_set; static PFN_vkGetEventStatus sh_stat; static PFN_vkResetEvent sh_reset; static PFN_vkCreateEvent sh_mkev;
 +static pthread_mutex_t sh_mu = PTHREAD_MUTEX_INITIALIZER; static pthread_cond_t sh_cv = PTHREAD_COND_INITIALIZER;
-+int dm_share_hud1(void) __attribute__((weak));   // a client has stream 1 as its large picture: with the game's texts
++int dm_share_hud(int sid) __attribute__((weak));   // a client shows this stream large: with the game's texts (BUG-072)
 +int dm_share_wants(int *w, int *h) __attribute__((weak)); int dm_share_wants_s(int sid, int *w, int *h) __attribute__((weak));
 +void dm_share_poll(void) __attribute__((weak));   // share_android.c: starts the share at the first present (DM_SHARE=1)   // share_android.c: 1 and the size while frames are wanted (a client is connected, or DM_SHARE_ALWAYS=1)
 +
@@ -89601,8 +89641,8 @@ index 0000000000000000000000000000000000000000..62c55200cca626c120c1e9e989f9fcda
 +// the newest one of a frame that is already submitted. Only while a receiver asks for stream 1 (vka_draw.c calls it at each pass's end, recording thread)
 +static struct { VkImage img; VkImageView view; VkDeviceMemory m; uint32_t w, h; VkFormat f; _Atomic uint64_t tag; } sh_pre[4]; static uint64_t sh_pre_last = ~0ull;
 +void vka_share_pre_pass(VkCommandBuffer cb, const vka_img *im) {
-+    int w, h; int dm_fs_two_streams(void) __attribute__((weak)); int dm_fs_tv_split(void) __attribute__((weak)); if (!im || !dm_share_wants_s) return;
-+    if (!(dm_fs_tv_split && dm_fs_tv_split()) && (!dm_share_wants_s(1, &w, &h) || (dm_fs_two_streams && !dm_fs_two_streams()))) return;   // (dm_fs_tv_split: this screen's trimmed split takes its text from the difference)
++    int w, h; int dm_fs_two_streams(void) __attribute__((weak)); int dm_fs_tv_split(void) __attribute__((weak)), dm_fs_clean_here(void) __attribute__((weak)); if (!im || !dm_share_wants_s) return;
++    if (!(dm_fs_tv_split && dm_fs_tv_split()) && !(dm_fs_clean_here && dm_fs_clean_here()) && !(dm_share_link_small && dm_share_link_small()) && (!dm_share_wants_s(1, &w, &h) || (dm_fs_two_streams && !dm_fs_two_streams()))) return;   // (dm_fs_tv_split: this screen's trimmed split takes its text from the difference)
 +    uint64_t f = vka_frame(); if (sh_pre_last == f) return;
 +    pthread_mutex_lock(&sh_scmu); int is = im == vka_share_scene; pthread_mutex_unlock(&sh_scmu);
 +    if (!is || im->aspect != VK_IMAGE_ASPECT_COLOR_BIT || im->samples != 1 || !im->img) return;
@@ -89627,6 +89667,13 @@ index 0000000000000000000000000000000000000000..62c55200cca626c120c1e9e989f9fcda
 +    VkImageCopy c = {{VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1}, {0, 0, 0}, {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1}, {0, 0, 0}, {im->w, im->h, 1}};
 +    vk.vkCmdCopyImage(cb, im->img, VK_IMAGE_LAYOUT_GENERAL, sh_pre[k].img, VK_IMAGE_LAYOUT_GENERAL, 1, &c); vka_barrier(cb);
 +    sh_pre_last = f; atomic_store(&sh_pre[k].tag, f + 1);
++}
++// The same for this device's own inset and second display (vka_present.c): as large as the window texture, so the crops are the same; 0 none
++static int sh_pre_same(uint64_t frame, uint32_t w, uint32_t h, VkImageView *v, VkImage *i) {
++    int b = -1; for (int k = 0; k < 4; k++) { uint64_t t = sh_pre[k].img && sh_pre[k].view && sh_pre[k].w == w && sh_pre[k].h == h ? atomic_load(&sh_pre[k].tag) : 0; if (t == frame + 1) { b = k; break; } if (t && (t == frame || t == frame + 2)) b = k; }
++    static uint32_t n, miss; if (b < 0) miss++; if (++n >= 480) { if (miss) VLOG("this device's small or second picture: %u of %u frames kept the interface (no picture before it)", miss, n); n = miss = 0; }
++    if (b < 0) return 0;
++    *v = sh_pre[b].view; *i = sh_pre[b].img; return 1;
 +}
 +// The picture before the UI of this frame (the present's number for it), else a neighbour frame's, or none
 +static VkImageView sh_pre_view(uint64_t frame) {
@@ -89684,7 +89731,7 @@ index 0000000000000000000000000000000000000000..62c55200cca626c120c1e9e989f9fcda
 +    // DM_SHARE_SRC=1 (live): the scene picture (no HUD, render size) instead of the shown frame, its centre cropped to the share's shape (the receiver's bottom screen,
 +    // 1.15:1 for a 1240x1080 screen: DM_SHARE_W / DM_SHARE_H set that shape); the receiver upscales (FSR 1). Option B, 2026-11-28: performance first, then sharpness
 +    const vka_img *sc = NULL;
-+    if (!sid && VKA_ENV("DM_SHARE_SRC", dm_share_link_viewer && dm_share_link_viewer())) { pthread_mutex_lock(&sh_scmu); if (vka_share_scene && vka_share_scene_frame + 2 >= vka_frame()) sc = vka_share_scene; pthread_mutex_unlock(&sh_scmu); }
++    if (!sid && VKA_ENV("DM_SHARE_SRC", 0)) { pthread_mutex_lock(&sh_scmu); if (vka_share_scene && vka_share_scene_frame + 2 >= vka_frame()) sc = vka_share_scene; pthread_mutex_unlock(&sh_scmu); }
 +    if (sc) {   // (held by the share: not freed while it is the current scene, nor for 8 frames after)
 +        int sw = (int)sc->d.width, shh = (int)sc->d.height;
 +        double sx = VKA_ENVF("DM_SHARE_SRC_W", 1.0), sy = VKA_ENVF("DM_SHARE_SRC_H", 1.0); sw = (int)(sw * sx); shh = (int)(shh * sy);   // (the used part of a larger texture: dynamic resolution)
@@ -89705,13 +89752,13 @@ index 0000000000000000000000000000000000000000..62c55200cca626c120c1e9e989f9fcda
 +                        cy = (int)lround(pan[1] * shh - nch / 2.0); if (cy < 0) cy = 0; if (cy > shh - nch) cy = shh - nch; } }
 +    }
 +    VkImage from = im->img;
-+    if (sid && VKA_ENV("DM_SHARE_NOHUD", 1) && !(dm_share_hud1 && dm_share_hud1())) {   // stream 1: the same part of the picture before the UI
++    if (!sc && VKA_ENV("DM_SHARE_NOHUD", 1) && !(dm_share_hud ? dm_share_hud(sid) : !sid)) {   // nobody shows it large: the same part of the picture before the UI
 +        uint64_t f = vka_frame(), best = 0; int b = -1; for (int i = 0; i < 4; i++) { uint64_t g = atomic_load(&sh_pre[i].tag); if (g && g <= f && g + 3 > f && g > best) { best = g; b = i; } }
 +        if (b >= 0 && im->w && im->h) { double fx = (double)sh_pre[b].w / im->w, fy = (double)sh_pre[b].h / im->h; from = sh_pre[b].img; linear = 1;
 +            cx = (int)(cx * fx + 0.5); cy = (int)(cy * fy + 0.5); cw = (int)(cw * fx + 0.5); ch = (int)(ch * fy + 0.5); }
 +        // None yet (a mode just changed): no picture for the second screen, it keeps its last one; cropped HUD text was seen there for half a second (24 Dec, joint2). Three seconds
 +        // without one (90 pictures): with its HUD, rather than nothing
-+        static int none; if (b >= 0) none = 0; else if (++none < 90) return -1;
++        static int none[2]; if (b >= 0) none[sid] = 0; else if (++none[sid] < 90) return -1;
 +        else { static int nl; if (nl++ < 3) VLOG("share: no picture before the UI for 90 frames: the other view keeps its HUD"); }
 +    }
 +    if (!sc && w > 0 && h > 0) {   // the shape the receiver asked for: the centre of the view, never stretched (share_apple.m; a 16:9 view on a 1.15:1 screen loses its sides)
@@ -91168,10 +91215,10 @@ index 94f9225fc6f96b814327a7161d23a4be5601bbf6..d8e726ce6a8590ba7cfe32b27c254b8b
          } else if (j.kind == J_PRESENT) {
 diff --git a/dm/host/android/fullsplit_android.c b/dm/host/android/fullsplit_android.c
 new file mode 100644
-index 0000000000000000000000000000000000000000..9c8c53d93fec8eb3ff7c270361c5e28f2dd81f37
+index 0000000000000000000000000000000000000000..53bf6d029ee1d71f5d385c0fc3953f078afc4f12
 --- /dev/null
 +++ b/dm/host/android/fullsplit_android.c
-@@ -0,0 +1,721 @@
+@@ -0,0 +1,738 @@
 +// One view and the field of view for Orbitals (main D6EFCC0A51C1C792, Orbitals Deluxe v327680) on Android: the Mac's "full screen each" one-controller path
 +// (nxnative dm/host/fullsplit_mac.c, the "lone" / single mode: no frame alternation, no stream) carried over, plus the per-player field of view for dual screen.
 +//
@@ -91194,6 +91241,7 @@ index 0000000000000000000000000000000000000000..9c8c53d93fec8eb3ff7c270361c5e28f
 +//
 +// Nothing logs inside the probe callbacks (a probe that logged in the signal handler stalled the game, 2026-11-26): they store state, the monitor thread logs it and reads
 +// the switches (vka_env_str), so no callback calls getenv. Only the main build the addresses are from: every site's instruction is checked before a probe is placed.
++#include "smooth_auto.h"
 +#include "../hle.h"
 +#include <math.h>
 +#include <pthread.h>
@@ -91599,7 +91647,7 @@ index 0000000000000000000000000000000000000000..9c8c53d93fec8eb3ff7c270361c5e28f
 +    int b = dm_builtin_player ? dm_builtin_player() : -1, sh = env_i("DM_ONE_VIEW_PLAYER", 0);   // DM_ONE_VIEW_PLAYER=1/2 forces the shown player
 +    atomic_store(&s_shown, (sh == 1 || sh == 2 ? sh - 1 : b == 1 ? 1 : 0) ^ atomic_load(&s_swap));
 +}
-+static void split_fps_tick(void);
++static void split_fps_tick(void); static int smooth_tick(void); static int g_fps_afresh;
 +static void receiver_tick(void), online_tick(void);
 +static void *monitor(void *arg) {
 +    (void)arg;
@@ -91607,7 +91655,7 @@ index 0000000000000000000000000000000000000000..9c8c53d93fec8eb3ff7c270361c5e28f
 +    uint64_t t_log = now_ns();
 +    for (;;) {
 +        usleep(200000);
-+        read_switches(); pause_poll(); atomic_store(&g_settled, play_settled()); receiver_tick(); online_tick(); split_fps_tick(); wide_poll();
++        read_switches(); pause_poll(); atomic_store(&g_settled, play_settled()); receiver_tick(); online_tick(); if (smooth_tick()) g_fps_afresh = 1; split_fps_tick(); wide_poll();
 +        int one = atomic_load(&s_one), d169 = atomic_load(&s_169), act = atomic_load(&g_active), fov = atomic_load(&g_fovon), geom = atomic_load(&g_geom), sub = atomic_load(&g_subfound), shown = atomic_load(&s_shown);
 +        if (one != last_one || d169 != last_169) { last_one = one; last_169 = d169; LOG("one view: DM_ONE_VIEW %d, DM_DUAL_169 %d", one, d169); }
 +        { static int last_pip = -1; int pp = atomic_load(&g_pip); if (pp != last_pip) { last_pip = pp; LOG("views: overlay %s", pp ? pp == 2 ? "on, the main view on the right of the frame" : "on, the main view on the left of the frame" : "off"); } }
@@ -91674,9 +91722,11 @@ index 0000000000000000000000000000000000000000..9c8c53d93fec8eb3ff7c270361c5e28f
 +    return two_drawn() && (!dm_net_lan() || atomic_load_explicit(&s_split_online, memory_order_relaxed)) ? atomic_load_explicit(&s_split_fps, memory_order_relaxed) : 0;
 +}
 +void nxhost_fps_limit_set(int fps);
++static int g_fps_afresh;   // smoothing was just dropped: 24 is tried at once
 +static int auto_fps(int on) {   // every 200 ms; on: two views are drawn now
 +    static int rate = 24, bad, low, wait_s = 30, was_on; static uint64_t t0, n0, since, until, away; uint64_t t = now_ns(), n = atomic_load_explicit(&g_layouts, memory_order_relaxed);
 +    if (!on) { if (was_on) away = t; was_on = 0; bad = 0; if (t - away > 3000000000ull) { rate = 24; wait_s = 30; } return rate; }   // (3 s in a menu, a load or one view: starts afresh)
++    if (g_fps_afresh) { g_fps_afresh = 0; rate = 24; wait_s = 30; was_on = 0; }
 +    if (!was_on) { was_on = 1; bad = low = 0; t0 = t + 8000000000ull; n0 = 0; since = t; }   // the first 8 s after a menu, a load or a switch of views do not count
 +    if (rate == 20) { if (t >= until) { rate = 24; since = t; bad = low = 0; t0 = t + 1500000000ull; n0 = 0; LOG("views: automatic frame rate: 24 tried again"); } return rate; }
 +    if (t < t0) return rate;
@@ -91688,6 +91738,18 @@ index 0000000000000000000000000000000000000000..9c8c53d93fec8eb3ff7c270361c5e28f
 +    if (t - since > 60000000000ull) wait_s = 30;
 +    if (bad >= 3 || low >= 2) { rate = 20; until = t + (uint64_t)wait_s * 1000000000ull; LOG("views: automatic frame rate: 24 not held (%.1f fps): 20 for %d s", f, wait_s); if (t - since < 60000000000ull && wait_s < 240) wait_s *= 2; bad = 0; }
 +    return rate;
++}
++// Smoothing steps aside when the frame rate stays under 20 with both views (smooth_auto.h; the user's rule, 25 Dec 2026: a dip is not enough). DM_SMOOTH_AUTO=0: never. Off in the launcher stays off
++static _Atomic int s_smooth_drop;
++int dm_ue_smooth_drop(void) { return atomic_load_explicit(&s_smooth_drop, memory_order_relaxed); }   // hle_uecvar.c ue_set_on
++static int smooth_tick(void) {   // every 200 ms; 1: dropped just now
++    static smooth_auto s; static int last; int on = env_i("DM_SMOOTH_AUTO", 1) == 1 && env_i("DM_UE_TAAU", 0) == 1;
++    if (!on) s = (smooth_auto){0};
++    int d = on && smooth_auto_step(&s, two_drawn(), atomic_load_explicit(&g_layouts, memory_order_relaxed), now_ns());
++    if (d == last) return 0;
++    last = d; atomic_store_explicit(&s_smooth_drop, d, memory_order_relaxed);
++    if (d) LOG("views: smoothing dropped: under 20 fps for long with both views (%.1f fps now)", s.fps); else LOG("views: smoothing is back");
++    return d;
 +}
 +static void split_fps_tick(void) {   // the monitor's thread: the frame limiter follows the view; out of it the limit is the start's again
 +    static int last; char b[16]; int have = vka_env_str("DM_SPLIT_FPS", b, sizeof b) && b[0], f = have ? atoi(b) : 0, aut = !have || !strcmp(b, "auto");
@@ -91758,6 +91820,7 @@ index 0000000000000000000000000000000000000000..9c8c53d93fec8eb3ff7c270361c5e28f
 +int dm_fs_two_streams(void) { return dm_fs_in_play() && atomic_load(&g_settled); }
 +// The second screen shows its player now (vka_present.c); else it is black: menus, movies, loading, the pause menu
 +int dm_fs_second_now(void) { return second_here() && atomic_load_explicit(&s_client, memory_order_relaxed) && dm_fs_wide_now() && dm_fs_in_play() && !atomic_load_explicit(&g_paused, memory_order_relaxed); }
++int dm_fs_clean_here(void) { return dm_fs_corner() || dm_fs_second_now(); }   // this device shows the other view small or on its second display: without the interface (BUG-072; share_android.c, vka_share.h, vka_present.c)
 +int dm_fs_here_swapped(void) { return atomic_load_explicit(&s_client, memory_order_relaxed) && atomic_load_explicit(&s_here, memory_order_relaxed); }   // vka_present.c
 +int dm_fs_online_client(void) { return atomic_load_explicit(&s_client, memory_order_relaxed) && online_one(); }   // vka_present.c: the receiver plays this device's own player
 +static int client_on(void) { return atomic_load(&s_client); }
@@ -91800,6 +91863,7 @@ index 0000000000000000000000000000000000000000..9c8c53d93fec8eb3ff7c270361c5e28f
 +    else if (now_ns() - atomic_load(&s_rem_t) > 8000000000ull) { rem_note(atomic_load(&s_rem_seen) ? "It has stopped coming" : "No picture came from their device"); rem_set(0); return 0; }
 +    return !fresh || !dm_fs_in_play() || atomic_load(&s_rem_me) ? 3 : atomic_load(&s_rem_small) ? 2 : 1;
 +}
++int dm_fs_remote_large(void) { return atomic_load(&s_rem) && !atomic_load(&s_rem_small) && !atomic_load(&s_rem_me); }   // share_android.c r_send_large: their picture over the whole screen, or about to be
 +static int rem_on(int small) { rem_set(1); if (atomic_load(&s_rem)) atomic_store(&s_rem_small, small); return 1; }
 +// "Each device draws one player" (DM_NET_EFFICIENCY=1; 25 Dec): from the start of play the partner's picture comes from their device, small in the corner. A partner who does not share, or
 +// whose picture does not come (twice): this device draws both, the other one small. Anything the player chooses goes before it. And while the partner watches, only the own view is drawn here
@@ -92262,10 +92326,10 @@ index 0000000000000000000000000000000000000000..f60be9c97a869740000bac1a28166386
 +}
 diff --git a/dm/host/android/share_android.c b/dm/host/android/share_android.c
 new file mode 100644
-index 0000000000000000000000000000000000000000..f8a19f22a03e28d8e624580fc4090d4aaf0e787c
+index 0000000000000000000000000000000000000000..247045f619c15b688fcf1d5a5845db37f723db5b
 --- /dev/null
 +++ b/dm/host/android/share_android.c
-@@ -0,0 +1,802 @@
+@@ -0,0 +1,820 @@
 +// Orbitals Share on Android (local, 2026-11-26 night): the Thor streams what it presents to one light client on the local network, in the Mac's Orbitals Share
 +// protocol (share/PROTOCOL.md in the Orbitals repo: TCP port 47800, HELLO / VIDEO (H.264 Annex B) / PONG; the client's PAD is player 2). Written for this port, not
 +// taken from the Mac's share_apple.m (same protocol, own code).
@@ -92352,6 +92416,8 @@ index 0000000000000000000000000000000000000000..f8a19f22a03e28d8e624580fc4090d4a
 +    _Atomic int kind, player, show;   // player: whose controller it is, -1 only watches; show: whose view is its large picture
 +    _Atomic int s1, wk[2];   // it asked for the other view too; it waits for a key frame
 +    _Atomic int vw[2], vh[2];   // the picture sizes it asked for (after the halving), 0 none
++    _Atomic int large;   // an online partner shows this device's picture large (its SETTINGS "large"); 0 small, hidden or never said (0.0.23 and older)
++    _Atomic uint32_t area[2];   // the areas it shows them in, as it said (VIEW); 0 not said
 +    _Atomic int kbps; _Atomic int64_t heard; uint32_t ip; char who[48];
 +    pthread_mutex_t mu;   // one writer at a time on its socket; its fd is closed under it
 +    pthread_mutex_t qm; pthread_cond_t qc; qnode *qh, *qt; size_t qb;   // pictures waiting for its writer thread
@@ -92367,10 +92433,15 @@ index 0000000000000000000000000000000000000000..f8a19f22a03e28d8e624580fc4090d4a
 +static int e0_player(void) { return dm_fs_online_client && dm_fs_online_client() ? 0 : 1; }   // whose view encoder 0 has while both are drawn (vka_present.c recv_right)
 +static int enc_of(client *c, int cs) { return atomic_load(&g_two) && atomic_load(&c->show) != e0_player() ? !cs : cs; }
 +static int takes(client *c, int cs) { return !cs || atomic_load(&c->s1); }
++// The stream a receiver shows large (BUG-072, 25 Dec; as the Mac host, share_apple.m dm_share_big_stream): after its L3 it asks for stream 1 in the larger size. The same size, or one stream alone: stream 0
++static int big_cs(client *c) { uint32_t a = atomic_load(&c->area[0]); return a && atomic_load(&c->s1) && atomic_load(&c->area[1]) > a; }
 +static client *client_of(int player) { EACH(c) if (atomic_load(&c->player) == player) return c; return NULL; }
 +void dm_share_two(int on) { if (atomic_load_explicit(&g_two, memory_order_relaxed) != on) { atomic_store(&g_two, on); atomic_store(&g_dirty, 1); } }   // vka_present.c, each present
-+// Encoder 1's picture with the game's own texts and prompts: somebody has that view as the large one (vka_share.h); without them as before when it is only the small one
-+int dm_share_hud1(void) { if (!atomic_load_explicit(&g_two, memory_order_relaxed)) return 0; EACH(c) if (enc_of(c, 0) == 1) return 1; return 0; }
++// The online partner alone watches, and has the picture small: the picture before the interface (vka_share.h). Large: the finished one (BUG-072)
++int dm_fs_in_play(void) __attribute__((weak));
++int dm_share_link_small(void) { if (!dm_share_link_viewer() || (dm_fs_in_play && !dm_fs_in_play())) return 0; EACH(c) if (atomic_load(&c->large)) return 0; return 1; }
++// An encoder's picture with the game's own texts and prompts: somebody shows that view large (vka_share.h); without them when everybody has it small or on a second screen
++int dm_share_hud(int sid) { if (!atomic_load_explicit(&g_two, memory_order_relaxed)) return !sid && !dm_share_link_small(); int any = 0; EACH(c) { any = 1; if (atomic_load(&c->kind) == CK_VIEWER && !atomic_load(&c->large) && atomic_load(&g_need1)) continue; if (enc_of(c, big_cs(c)) == sid) return 1; } return !any && !sid; }
 +static void ask_key(int sid) {
 +    AMediaFormat *p = AMediaFormat_new(); AMediaFormat_setInt32(p, "request-sync", 0);
 +    pthread_mutex_lock(&g_emu); if (g_enc) AMediaCodec_setParameters(g_enc, p); pthread_mutex_unlock(&g_emu);
@@ -92393,7 +92464,7 @@ index 0000000000000000000000000000000000000000..f8a19f22a03e28d8e624580fc4090d4a
 +        EACH(c) for (int cs = 0; cs < 2; cs++) if (takes(c, cs) && enc_of(c, cs) == sid) {
 +            if (sid) need1 = 1;
 +            int w = atomic_load(&c->vw[cs]), h = atomic_load(&c->vh[cs]); if (is_link(c)) link = atomic_load(&c->kbps); else local = 1;
-+            if (w && ((!cs && !big) || ((!cs) == big && w * h > bw * bh))) { bw = w; bh = h; big = !cs; } }
++            const int lg = cs == big_cs(c); if (w && ((lg && !big) || (lg == big && w * h > bw * bh))) { bw = w; bh = h; big = lg; } }
 +        if (bw && (two || !sid)) { int a = atomic_exchange(&g_pw, bw), b = atomic_exchange(&g_ph, bh); if (a != bw || b != bh) LOG("share: view %d is sent at %dx%d", sid, bw, bh); }
 +        rate_set(sid, local || !link ? home : link);
 +    }
@@ -92561,10 +92632,11 @@ index 0000000000000000000000000000000000000000..f8a19f22a03e28d8e624580fc4090d4a
 +// INFO: the client's own view as it is drawn now, for its field of view control (the Mac / iPhone host's share_apple.m): after its SETTINGS and with a PING, once a second
 +int dm_fs_fov_info(int p, double *k, double *across, double *high, double *game) __attribute__((weak));
 +void dm_gfx_ctl_env(const char *key, const char *val);
++int dm_save_finished(void) __attribute__((weak));   // ldn_link.c: this save has reached the credits ("done": the ExoLink app may then choose the bonus episode)
 +static int send_info(client *c, int fd) {
 +    double k, ac, hi, gm; if (!dm_fs_fov_info) return 0; int p = atomic_load(&c->show);
 +    int on = dm_fs_fov_info(p, &k, &ac, &hi, &gm); char j[304]; extern int dm_view_side[4]; int side = dm_view_side[p];   // "side": this client's half in the game's own split, 0 left, 1 right (dm_view_side: 0 the right view, 1 the left, below 0 not known yet: no field)   (no "views": the app changes its own screen itself; 24 Dec 14:30)
-+    int n = snprintf(j, sizeof j, "{\"fs\":%d,\"fov\":%.2f,\"fov_default\":0.10,\"fov_min\":-0.60,\"fov_max\":3.00,\"across\":%.1f,\"high\":%.1f,\"game_across\":%.1f%s}", on, k, ac, hi, gm, side == 0 ? ",\"side\":1" : side == 1 ? ",\"side\":0" : "");
++    int n = snprintf(j, sizeof j, "{\"fs\":%d,\"fov\":%.2f,\"fov_default\":0.10,\"fov_min\":-0.60,\"fov_max\":3.00,\"across\":%.1f,\"high\":%.1f,\"game_across\":%.1f%s%s}", on, k, ac, hi, gm, side == 0 ? ",\"side\":1" : side == 1 ? ",\"side\":0" : "", dm_save_finished && dm_save_finished() ? ",\"done\":1" : "");
 +    return c_send(c, fd, MSG_INFO, j, (size_t)n, NULL, 0, NULL, 0);
 +}
 +static void *reader(void *arg) {
@@ -92583,8 +92655,9 @@ index 0000000000000000000000000000000000000000..f8a19f22a03e28d8e624580fc4090d4a
 +        else if (type == MSG_VIEW && n >= 4) {   // u16 w, u16 h: the area the receiver shows the video in. The picture: its shape, at 1/DM_SHARE_VIEW_DIV (2) of
 +            // its size (the receiver upscales), at most DM_SHARE_MAX_W x DM_SHARE_MAX_H (1280x720), even sizes; the present crops the scene to that shape
 +            uint16_t vw, vh; memcpy(&vw, p, 2); memcpy(&vh, p + 2, 2); const int cs = n >= 5 && p[4] == 1;   // u8 stream: 1 = the other player's view; 0 x 0 stops it
-+            if (cs && (!vw || !vh)) { if (atomic_exchange(&c->s1, 0)) { atomic_store(&g_dirty, 1); LOG("share: %s: the other view stopped", c->who); } continue; }
++            if (cs && (!vw || !vh)) { atomic_store(&c->area[1], 0); if (atomic_exchange(&c->s1, 0)) { atomic_store(&g_dirty, 1); LOG("share: %s: the other view stopped", c->who); } continue; }
 +            if (vw >= 64 && vh >= 64) {
++                atomic_store(&c->area[cs], (uint32_t)vw * vh);
 +                int dv = env_int("DM_SHARE_VIEW_DIV", 2); if (dv < 1) dv = 1;
 +                double pw = (double)vw / dv, ph = (double)vh / dv, mw = env_int("DM_SHARE_MAX_W", 1280), mh = env_int("DM_SHARE_MAX_H", 720), k_ = 1;
 +                if (pw > mw) k_ = mw / pw; if (ph * k_ > mh) k_ = mh / ph;
@@ -92602,6 +92675,8 @@ index 0000000000000000000000000000000000000000..f8a19f22a03e28d8e624580fc4090d4a
 +                const char *fk = atomic_load(&c->player) ? "DM_FS_FOV2" : "DM_FS_FOV1";
 +                if (!strncmp(fv, "null", 4)) dm_gfx_ctl_env(fk, "");   // back to this device's own setting
 +                else if (fe != fv && k_ >= -0.6 && k_ <= 3) { char v[16]; snprintf(v, sizeof v, "%.2f", k_); dm_gfx_ctl_env(fk, v); LOG("share: the receiver's field of view %s", v); } }
++            const char *lg = strstr(j, "\"large\"");   // {"large": 0|1}: the other full game shows this device's picture large, or small / not at all
++            if (lg && atomic_load(&c->kind) == CK_VIEWER && (lg = strchr(lg, ':'))) { int v = atoi(lg + 1) > 0; if (atomic_exchange(&c->large, v) != v) LOG("share: the partner shows this picture %s: %s the interface", v ? "large" : "small or not at all", v ? "with" : "without"); }
 +            const char *kb = strstr(j, "\"kbps\"");   // (G1 over the online link: hle_sharelink.c asks for a rate from the receiver's reports)
 +            if (kb && is_link(c) && (kb = strchr(kb, ':'))) { int k_ = atoi(kb + 1); if (k_ >= 300 && k_ <= 100000 && atomic_exchange(&c->kbps, k_) != k_) atomic_store(&g_dirty, 1); } }
 +        else if (type == MSG_C_HELLO) { char nm[128]; size_t m = n < sizeof nm - 1 ? n : sizeof nm - 1; memcpy(nm, p, m); nm[m] = 0; LOG("share: client %s says %s", c->who, nm); }
@@ -92704,7 +92779,7 @@ index 0000000000000000000000000000000000000000..f8a19f22a03e28d8e624580fc4090d4a
 +        pthread_mutex_unlock(&g_atmu); shutdown(fd, SHUT_RDWR); close(fd); return NULL; }
 +    int player = kind == CK_LITE ? 1 : kind == CK_VIEWER ? -1 : lan ? client_of(0) ? -1 : 0 : !client_of(1) ? 1 : !client_of(0) ? 0 : -1;
 +    atomic_store(&c->kind, kind); atomic_store(&c->player, player); atomic_store(&c->show, player == 1); atomic_store(&c->s1, 0); atomic_store(&c->wk[0], 1); atomic_store(&c->wk[1], 1);
-+    atomic_store(&c->vw[0], env_int("DM_SHARE_W", 1280) & ~1); atomic_store(&c->vh[0], env_int("DM_SHARE_H", 720) & ~1); atomic_store(&c->vw[1], 0); atomic_store(&c->vh[1], 0);   // its VIEW (if it sends one) changes this
++    atomic_store(&c->vw[0], env_int("DM_SHARE_W", 1280) & ~1); atomic_store(&c->vh[0], env_int("DM_SHARE_H", 720) & ~1); atomic_store(&c->vw[1], 0); atomic_store(&c->vh[1], 0); atomic_store(&c->area[0], 0); atomic_store(&c->area[1], 0); atomic_store(&c->large, 0);   // its VIEW (if it sends one) changes this
 +    atomic_store(&c->kbps, 3000);   // over the online link: an internet-sized start; the link adapts it
 +    atomic_store(&c->heard, now); c->ip = ip; snprintf(c->who, sizeof c->who, "%s", who); c->layout = -1; c->map0 = -1; c->bud = 0; c->bud_t = c->since = now; c->over = 0; c->wq = 0; c->drops = 0;
 +    uint32_t tok = 0; if (kind == CK_LOCAL && g_us >= 0) { if (!c->uh) c->uh = malloc(UHIST * sizeof *c->uh); pthread_mutex_lock(&c->uhm); if (c->uh) memset(c->uh, 0, UHIST * sizeof *c->uh); pthread_mutex_unlock(&c->uhm); if (c->uh) do tok = arc4random(); while (!tok); }
@@ -92740,7 +92815,7 @@ index 0000000000000000000000000000000000000000..f8a19f22a03e28d8e624580fc4090d4a
 +}
 +int dm_share_wants(int *w, int *h) { return dm_share_wants_s(0, w, h); }
 +// vka_draw.c: the picture before the UI is needed. Asked for before both views are drawn too, else the first pictures of play would have none
-+int dm_share_want1(void) { if (atomic_load_explicit(&g_need1, memory_order_relaxed)) return any_client(); EACH(c) if (atomic_load(&c->s1)) return 1; return 0; }
++int dm_share_want1(void) { int dm_fs_clean_here(void) __attribute__((weak)); if ((dm_fs_clean_here && dm_fs_clean_here()) || dm_share_link_small()) return 1; if (atomic_load_explicit(&g_need1, memory_order_relaxed)) return any_client(); EACH(c) if (atomic_load(&c->s1)) return 1; return 0; }
 +
 +// The H.264 encoder at ew x eh with its input surface (*win), started; NULL on failure
 +static AMediaCodec *enc_make(int ew, int eh, int kbps, ANativeWindow **win) {
@@ -93004,10 +93079,17 @@ index 0000000000000000000000000000000000000000..f8a19f22a03e28d8e624580fc4090d4a
 +    char j[32]; int n = snprintf(j, sizeof j, "{\"pan\":%d}", v); r_send(fd, MSG_SETTINGS, j, (size_t)n);
 +    LOG("share recv: asked the sender for %s", v ? "pan and scan (follow the player)" : "the centre crop");
 +}
++// The partner's picture is the large one here or not (fullsplit_android.c): told to their device, which then sends it with the interface or without (BUG-072). Again each second: the link does not resend
++static void r_send_large(int fd, int force) {
++    int dm_fs_remote_large(void) __attribute__((weak)); static int last = -1, last_fd = -1; if (strcmp(r_host, "link")) return;
++    int v = atomic_load(&r_main) && dm_fs_remote_large && dm_fs_remote_large(), was = last_fd == fd ? last : -1; if (!force && v == was) return;
++    last = v; last_fd = fd; char j[32]; int n = snprintf(j, sizeof j, "{\"large\":%d}", v); r_send(fd, MSG_SETTINGS, j, (size_t)n);
++    if (v != was) LOG("share recv: the partner's picture is %s here: told to their device", v ? "large" : "small or hidden");
++}
 +static void *r_pinger(void *arg) {
 +    int fd = (int)(intptr_t)arg; uint64_t f0 = r_frames, b0 = r_bytes, o0 = r_out; int64_t t0 = mono_us(); int k = 0;
 +    for (;;) {
-+        sleep(1);
++        r_send_large(fd, 1); for (int i = 0; i < 10; i++) { usleep(100000); if (atomic_load(&r_fd) != fd) return NULL; r_send_large(fd, 0); }
 +        const char *pz = getenv("DM_SHARE_RECV_PAUSE"); if (pz && !access(pz, F_OK)) { LOG("share recv: paused (%s exists): disconnecting", pz); shutdown(fd, SHUT_RDWR); return NULL; }
 +        uint64_t t = (uint64_t)mono_us(); if (r_send(fd, MSG_PING, &t, 8)) return NULL;
 +        r_send_pan(fd, 0);
@@ -93067,6 +93149,36 @@ index 0000000000000000000000000000000000000000..f8a19f22a03e28d8e624580fc4090d4a
 +        shutdown(fd, SHUT_RDWR); close(fd); r_dec_close(); r_nsps = r_npps = 0; sleep(2);
 +    }
 +    return NULL;
++}
+diff --git a/dm/host/android/smooth_auto.h b/dm/host/android/smooth_auto.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..13b4475ccb35d1518ae7d8fd87c0c93d9a9636aa
+--- /dev/null
++++ b/dm/host/android/smooth_auto.h
+@@ -0,0 +1,24 @@
++// Smoothing that steps aside (fullsplit_android.c smooth_tick), free of the host so that the unit test (dm/host/tests/t_android_smoothauto.c) can check it. While both players' views
++// are drawn, smoothing (DM_UE_TAAU) is dropped once the frame rate has stayed under 20 for about half a minute: windows of 5 s, one below SA_LOW counts 1 up, one that holds counts 2 down, off at
++// SA_OFF. A dip therefore does nothing. It comes back only after SA_AWAY without both views (a menu, a load, a movie, one full picture), never in the middle of play: no flipping to and fro
++#pragma once
++#include <stdint.h>
++#define SA_LOW 19.5                  // fps; a limit of 20 that is held reads 19.8-20.2
++#define SA_WIN 5000000000ull
++#define SA_START 8000000000ull       // after a load or a switch of views: does not count
++#define SA_AWAY 3000000000ull
++enum { SA_OFF = 6 };
++typedef struct { int was, bad, drop; uint64_t t0, n0, away; double fps; } smooth_auto;
++// two: both views are drawn now; n: pictures laid out so far; t: ns. Returns 1 while smoothing is to be dropped
++static inline int smooth_auto_step(smooth_auto *s, int two, uint64_t n, uint64_t t) {
++    if (!two) { if (s->was) s->away = t; s->was = 0; if (s->drop || s->bad) { if (t - s->away > SA_AWAY) s->drop = s->bad = 0; } return s->drop; }
++    if (!s->was) { s->was = 1; s->t0 = t + SA_START; s->n0 = 0; return s->drop; }
++    if (s->drop || t < s->t0) return s->drop;
++    if (!s->n0) { s->t0 = t; s->n0 = n; return 0; }
++    if (t - s->t0 < SA_WIN) return 0;
++    s->fps = (double)(n - s->n0) * 1e9 / (double)(t - s->t0); s->t0 = t; s->n0 = n;
++    if (s->fps < 1) return 0;   // (paused)
++    if (s->fps < SA_LOW) s->bad++; else s->bad = s->bad > 2 ? s->bad - 2 : 0;
++    if (s->bad >= SA_OFF) { s->bad = 0; s->drop = 1; }
++    return s->drop;
 +}
 diff --git a/dm/host/android/texpin_android.c b/dm/host/android/texpin_android.c
 new file mode 100644
@@ -93674,10 +93786,10 @@ index dff53f93849971600339705182cf67f4329e799b..c0873481646fe9a4bfa2ec6ebc6ef76a
  // controller last used (g_pad_used), player 1's own while none has been. Sent to all of them, a handheld's built-in pad, whose motor is the device's own, made the
 diff --git a/dm/host/hle_ldnnet.c b/dm/host/hle_ldnnet.c
 new file mode 100644
-index 0000000000000000000000000000000000000000..038e3f73d52c3884444e51cb3cf93711681bf14b
+index 0000000000000000000000000000000000000000..00254e6974ed22e0723e00aab0378c7516eacd57
 --- /dev/null
 +++ b/dm/host/hle_ldnnet.c
-@@ -0,0 +1,348 @@
+@@ -0,0 +1,394 @@
 +// nn::ldn (local wireless). Offline (the default) every call fails and the state stays "none", so games take their offline branch.
 +// DM_NET_LAN=1 (local, Orbitals online play): a virtual local-wireless network between this app and one other player's app. The game sees an ordinary ldn
 +// network: an access point (the host) at 169.254.1.1 and a station (the guest) at 169.254.1.2, mask 255.255.0.0; its UDP traffic to those addresses goes through
@@ -93778,6 +93890,43 @@ index 0000000000000000000000000000000000000000..038e3f73d52c3884444e51cb3cf93711
 +    g_inv_n = (size_t)n; g_inv_pending = 1; g_auto_inv_done = 1; g_auto_inv_t = time(NULL);
 +    LOG("[net] the host's network seen: an invitation handed to this game (automatic, %d bytes)", n);
 +}
++static int sane_ni(uint8_t *ni);
++// (25 Dec, user) Both players press Play Online: both host and wait for each other. The app that is not the host (room code / friend: the chosen role; Quick Match: ldn_link.c
++// host_me, the same answer on both sides) is handed the invitation in its own lobby, as if it waited in the main menu. Tried again after 20 s; then, and when the game does not
++// take it, its player is told to go back to the main menu. An app of 0.0.23 or older never gives way: the host does so itself when nobody has joined for BOTH_YIELD_S
++#define BOTH_YIELD_S 15
++int dm_link_state(char *peer, size_t n, int *role) __attribute__((weak)); void dm_front_notice(const char *, const char *) __attribute__((weak));
++static time_t g_both_since; static int g_both_tries, g_both_told;
++// (26 Dec) The guest leaves its lobby only when the host's has been announced without a gap for this long (every 0.5 s): an app of 0.0.23 or older that is just leaving for ours shows its own for a moment
++#define BOTH_STEADY_MS 1400
++#define BOTH_GAP_MS 1500
++static uint64_t g_both_first_ms, g_both_last_ms;
++static uint64_t both_ms(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (uint64_t)t.tv_sec * 1000 + (uint64_t)t.tv_nsec / 1000000; }
++int dm_ldn_hosting(void) { return g_state == ST_AP_CREATED; }
++static int ldn_guest(void) {   // 1: this app joins, 0: it hosts, -1: not known yet
++    const char *r = getenv("DM_NET_ROLE"); if (r && !strcmp(r, "host")) return 0;
++    if (r && !strcmp(r, "join")) return 1;
++    char p[96]; int role = 0; if (!dm_link_state || dm_link_state(p, sizeof p, &role) != 2 || !role) return -1;
++    return role == 2;
++}
++static const char *both_host(const uint8_t *adv) {   // caller holds g_m; the other app's advert while this one hosts. Returns what the player is told (after g_m is let go), or NULL
++    time_t now = time(NULL); const char *off = getenv("DM_NET_AUTOINVITE");
++    if (!g_both_host || now - g_both_host > 3) { g_both_since = now; g_both_tries = g_both_told = 0; LOG("[net] the other player is hosting too"); }
++    { uint64_t ms = both_ms(); if (!g_both_first_ms || ms - g_both_last_ms > BOTH_GAP_MS) g_both_first_ms = ms; g_both_last_ms = ms; }
++    g_both_host = now;
++    if (g_ni[NODECOUNT_AT] > 1) return NULL;   // somebody has joined this game: it stays
++    uint8_t ni[NI_SIZE]; memcpy(ni, adv, NI_SIZE); if (!sane_ni(ni)) return NULL;
++    int guest = ldn_guest(); if (guest < 0) return NULL;
++    if (!guest && now - g_both_since < BOTH_YIELD_S) return NULL;
++    if (g_both_last_ms - g_both_first_ms < BOTH_STEADY_MS) return NULL;
++    if (!(off && atoi(off) <= 0) && !g_inv_pending && g_both_tries < 2 && !dropped_session(ni) && (!g_both_tries || now - g_auto_inv_t > 20)) {
++        memcpy(g_peer_ni, ni, NI_SIZE); g_have_peer_ni = 1; g_auto_inv_done = 0; make_invite(ni);
++        if (g_auto_inv_done) { g_both_tries++; LOG("[net] both players pressed Play Online: this game %s (try %d)", guest ? "is the guest and joins the other" : "gives way, nobody joined it", g_both_tries); }
++        return NULL;
++    }
++    if (guest && !g_both_told && now - g_both_since > 25) { g_both_told = 1; return "The other player is hosting. Go back to the main menu, and you will be invited automatically."; }
++    return NULL;
++}
 +// What the other app sends reaches the game's own parsers (its local-wireless scan results, its invitation handler): made well-formed here first, so a modified
 +// app cannot hand the game sizes or strings its console never would. NetworkInfo: advertise size at most 0x180, node counts at most 8 (and the count not above the
 +// maximum), SSID length at most 32, every name NUL-terminated within its 0x20 bytes. An invitation must be exactly Orbitals' JSON with a 32-hex-digit session id.
@@ -93801,9 +93950,10 @@ index 0000000000000000000000000000000000000000..038e3f73d52c3884444e51cb3cf93711
 +    if (n < 1) return;
 +    uint8_t t = buf[0]; const uint8_t *b = buf + 1; size_t bn = n - 1;
 +    pthread_mutex_lock(&g_m);
-+    if (t == 'A' && bn == NI_SIZE && g_state == ST_AP_CREATED) {   // both apps host (both pressed Play Online): one of them must go back to the main menu
-+        if (!g_both_host) LOG("[net] the other player is hosting too: one of you goes back to the main menu");
-+        g_both_host = time(NULL);
++    if (t == 'A' && bn == NI_SIZE && g_state == ST_AP_CREATED) {   // both apps host (both pressed Play Online)
++        const char *say = both_host(b); pthread_mutex_unlock(&g_m);
++        if (say && dm_front_notice) dm_front_notice("Both of you opened Play Online", say);
++        return;
 +    } else if (t == 'A' && bn == NI_SIZE && g_state != ST_AP_CREATED) {
 +        uint8_t ni[NI_SIZE]; memcpy(ni, b, NI_SIZE); if (!sane_ni(ni)) { pthread_mutex_unlock(&g_m); LOG("[RED] link: a malformed network advert dropped"); return; }
 +        b = ni;
@@ -93845,9 +93995,14 @@ index 0000000000000000000000000000000000000000..038e3f73d52c3884444e51cb3cf93711
 +    g_have_peer_ni = 0; g_auto_inv_done = 0;
 +    pthread_mutex_unlock(&g_m);
 +}
++// (26 Dec, found with the RP6) The one who presses a moment later is still opening its lobby when it sees the other's: the main menu's rule hands it the invitation, its own lobby opens for 0.2 s
++// all the same, and the other side, seeing that, left its own to join it: both gone, "Session ended". So: who has just been invited does not advertise its lobby (nobody in it yet) for 8 s;
++// the other side never sees it and stays. If the game does not take the invitation, it advertises after that
++#define INVITED_QUIET_S 8
++static int advertise_now(void) { return g_state == ST_AP_CREATED && !(g_ni[NODECOUNT_AT] <= 1 && g_auto_inv_done && time(NULL) - g_auto_inv_t < INVITED_QUIET_S); }   // caller holds g_m
 +static void *adv_thread(void *arg) {
 +    (void)arg;
-+    for (;;) { usleep(500000); pthread_mutex_lock(&g_m); if (g_state == ST_AP_CREATED) link_send('A', g_ni, NI_SIZE, NULL, 0); pthread_mutex_unlock(&g_m); }
++    for (;;) { usleep(500000); pthread_mutex_lock(&g_m); if (advertise_now()) link_send('A', g_ni, NI_SIZE, NULL, 0); pthread_mutex_unlock(&g_m); }
 +    return NULL;
 +}
 +static void link_open(void) {   // once, at the first Initialize (or invitation call)
@@ -93986,7 +94141,10 @@ index 0000000000000000000000000000000000000000..038e3f73d52c3884444e51cb3cf93711
 +    uint8_t j[0x24]; memcpy(j, g_user, 0x20); memcpy(j + 0x20, &ver, 4);
 +    link_send('J', j, sizeof j, NULL, 0);
 +    pthread_mutex_unlock(&g_m);
-+    for (int i = 0; i < 60 && g_state != ST_STA_CONNECTED; i++) usleep(50000);   // up to 3 s for WELCOME
++    for (int i = 1; i <= 60 && g_state != ST_STA_CONNECTED; i++) {   // up to 3 s for WELCOME; asked again every 0.5 s: the link does not resend, and one lost packet ended the joining
++        usleep(50000); if (i % 10 || i == 60) continue;
++        pthread_mutex_lock(&g_m); if (g_state == ST_STA) link_send('J', j, sizeof j, NULL, 0); pthread_mutex_unlock(&g_m);
++    }
 +    LOG("[net] ldn Connect: %s", g_state == ST_STA_CONNECTED ? "connected" : "[RED] no answer from the access point");
 +    return g_state == ST_STA_CONNECTED ? RES_OK : RES_FAIL;
 +}
@@ -95258,7 +95416,7 @@ index 8f2b212ebb05984b5957b2ae8873719ea4cb94c7..ed0fa302329e6984df400090b7021dd7
          // The order matters: first set the condition key = 1, then release the mutex. The SDK's InternalConditionVariable::Signal first reads the condition key in user mode, and does not issue svc 0x1D if it is 0;
          // grabbing the mutex in user mode does not go through G either. It used to do lock_handoff first and set the key after: after the release and before the key was set, another thread could grab the lock in user mode, change the condition, read key 0 and not wake anyone,
 diff --git a/dm/host/hle_uecvar.c b/dm/host/hle_uecvar.c
-index 0d1ec7f9ff4524c07dba067b84be25b5b53f864a..51240df3bbfb6a171ae4cd132046e99cf5078a6c 100644
+index 0d1ec7f9ff4524c07dba067b84be25b5b53f864a..9810375a8da45a1d95f15e5f474ef9519126300a 100644
 --- a/dm/host/hle_uecvar.c
 +++ b/dm/host/hle_uecvar.c
 @@ -2,14 +2,31 @@
@@ -95516,16 +95674,17 @@ index 0d1ec7f9ff4524c07dba067b84be25b5b53f864a..51240df3bbfb6a171ae4cd132046e99c
          dm_guest_write_prepare(p, sizeof *p); __atomic_store_n(p, target, __ATOMIC_RELAXED);
          if (nlog < 8) { nlog++; LOG("main: Unreal r.Streaming.PoolSize (%s thread) %d → %d MB (%s)", c ? "render" : "game", cur, target, src); }
      }
-@@ -104,7 +315,7 @@ void dm_ue_lod_tick(void) {
+@@ -104,7 +315,8 @@ void dm_ue_lod_tick(void) {
  // start gave back the engine's start value, far under the game's 83.3, when turned off). The engine reads these variables every frame
  typedef struct { const char *name, *value, *env; int ref; } ue_set_row;
  typedef struct { int state, nlog, saved, ngame; const ue_set_row *held; uint32_t bits, orig[2], wrote[2]; uint64_t off; } ue_set_st;   // state: 0 not looked up yet, 1 found, -1 not found; wrote: what the hold last left in each copy
 -static int ue_set_on(const ue_set_row *r) { const char *e = *r->env ? getenv(r->env) : "1"; return e && !strcmp(e, "1"); }
-+static int ue_set_on(const ue_set_row *r) { char b[64]; const char *e = *r->env ? live_env(r->env, b, sizeof b) : "1"; return e && !strcmp(e, "1"); }
++__attribute__((weak)) int dm_ue_smooth_drop(void) { return 0; }   // android/fullsplit_android.c: smoothing steps aside while both views stay under 20 fps
++static int ue_set_on(const ue_set_row *r) { char b[64]; const char *e = *r->env ? live_env(r->env, b, sizeof b) : "1"; return e && !strcmp(e, "1") && !(!strcmp(r->env, "DM_UE_TAAU") && dm_ue_smooth_drop()); }
  // One variable: `on` is its row to hold (the last row on), NULL to give the game's value back
  static void ue_set_apply(const ue_set_row *r0, const ue_set_row *on, ue_set_st *s) {
      if (s->state < 0 || (!on && !s->saved)) return;
-@@ -144,27 +355,46 @@ static void ue_set_apply(const ue_set_row *r0, const ue_set_row *on, ue_set_st *
+@@ -144,27 +356,46 @@ static void ue_set_apply(const ue_set_row *r0, const ue_set_row *on, ue_set_st *
      }
      if (!on) { s->saved = 0; float f; memcpy(&f, &s->orig[0], 4); LOG("main: Unreal %s back to the game's value %g / %d (%s off)", r0->name, f, (int32_t)s->orig[0], src); }
  }
@@ -95580,10 +95739,10 @@ index 0d1ec7f9ff4524c07dba067b84be25b5b53f864a..51240df3bbfb6a171ae4cd132046e99c
  #endif
 diff --git a/dm/host/ldn_link.c b/dm/host/ldn_link.c
 new file mode 100644
-index 0000000000000000000000000000000000000000..20878e940fe4bb1d049f544b97459cecb00827f8
+index 0000000000000000000000000000000000000000..83ec853a9f756d8b48773c4151f286f89361ed5f
 --- /dev/null
 +++ b/dm/host/ldn_link.c
-@@ -0,0 +1,623 @@
+@@ -0,0 +1,643 @@
 +// The link between this app and the other player's app for online play (DM_NET_LAN, local): what the virtual local-wireless network (hle_ldnnet.c) sends to and
 +// receives from the other app. One UDP socket (IPv6 with IPv4 mapped), a password-authenticated key exchange, then every packet encrypted and authenticated.
 +//
@@ -95729,6 +95888,22 @@ index 0000000000000000000000000000000000000000..20878e940fe4bb1d049f544b97459cec
 +    }
 +    c->got = 1;
 +}
++// (25 Dec, user) This save has seen the credits: its HighestCheckpointName names the bonus episode. Read from the save itself, at most every 15 s, so it is noticed while playing too
++// (share_android.c send_info tells an ExoLink app, which may then choose the bonus episode in Quick Match). Not checked against a finished save yet
++int dm_save_finished(void) {
++    static _Atomic int done; static _Atomic long at; if (atomic_load(&done)) return 1;
++    struct timespec ts; clock_gettime(CLOCK_MONOTONIC, &ts); long was = atomic_load(&at); if (was && ts.tv_sec - was < 15) return 0;
++    atomic_store(&at, (long)ts.tv_sec + 1); const char *r = getenv("DM_SAVE"); if (!r || !*r) return 0;
++    static const char *const sub[] = {"save/ProfileSave", "ProfileSave"};
++    for (int i = 0; i < 2; i++) {
++        char p[1100]; snprintf(p, sizeof p, "%s/%s", r, sub[i]); FILE *f = fopen(p, "rb"); if (!f) continue;
++        static const char key[] = "HighestCheckpointName"; size_t cap = 4u << 20; char *b = malloc(cap); size_t n = b ? fread(b, 1, cap, f) : 0; fclose(f);
++        char *k = n ? memmem(b, n, key, sizeof key - 1) : NULL; size_t left = k ? (size_t)(b + n - k) : 0; if (left > 260) left = 260;
++        int hit = k && (memmem(k, left, "HangOut", 7) || memmem(k, left, "Hangout", 7) || memmem(k, left, "Credits", 7)); free(b);
++        if (hit) { atomic_store(&done, 1); LOG("[net] saves: this save has reached the credits"); return 1; }
++    }
++    return 0;
++}
 +static void caps_mine(void) {
 +    const char *e; g_me.full = !((e = getenv("DM_LITE")) && atoi(e) > 0);
 +    g_me.share = (e = getenv("DM_NET_ALLOW_SHARE")) && atoi(e) > 0; g_me.eff = 0; if ((e = getenv("DM_NET_EFFICIENCY")) && atoi(e) > 0) g_me.share = 1;   // ("Each device draws one player": the picture is asked for when play begins, dm_link_ask_video)
@@ -95761,7 +95936,7 @@ index 0000000000000000000000000000000000000000..20878e940fe4bb1d049f544b97459cec
 +    return 1;
 +}
 +static const char *k_chapters[] = {"SettlementInterior", "FirstArrival", "MusicHulk", "ColourHulk", "GravityHulk", "PumpHulk", "CargoShip", "ShipGraveyard",
-+                                    "FactoryTrench", "SecretGardens", "TogenBossFight"};   // (the launcher's Chapters.list order)
++                                    "FactoryTrench", "SecretGardens", "TogenBossFight", "HangOut"};   // HangOut: the bonus episode after the credits (the launcher's Chapters.list order)
 +static int chapter_index(const char *ch) { for (size_t i = 0; i < sizeof k_chapters / sizeof *k_chapters; i++) if (!strcmp(ch, k_chapters[i])) return (int)i; return -1; }
 +static int banned(const struct sockaddr_in6 *a, double t) { for (int i = 0; i < g_nban; i++) if (g_ban[i].until > t && same_addr(&g_ban[i].a, a) && g_ban[i].a.sin6_port == a->sin6_port) return 1; return 0; }
 +// (views plan 4) Saves at different points: the player further behind (fewer chapters reached) is warned now and asked at the end of play (the launcher, Launcher.swift
@@ -96126,7 +96301,11 @@ index 0000000000000000000000000000000000000000..20878e940fe4bb1d049f544b97459cec
 +                        LOG("[net] link: the other player uses the lite app: it plays player 2 through the game's local GameShare");
 +                        if (dm_front_notice) dm_front_notice("An ExoLink player has joined you", "Choose Play Local in the game. They play as player 2 and see their own view."); }
 +                    else if (ok && !warned && g_them.full && g_me.full) { void dm_front_notice(const char *, const char *) __attribute__((weak));   // which menu to open was not said anywhere
-+                        if (dm_front_notice) dm_front_notice("Another player with the game has been found", "One of you opens Play Online in the game. The other waits in the main menu and is invited automatically."); }
++                        int dm_ldn_hosting(void) __attribute__((weak));
++                        // (25 Dec, user) each player their own part; both may press Play Online (hle_ldnnet.c both_host)
++                        const char *re = getenv("DM_NET_ROLE"); int host = re && !strcmp(re, "host") ? 1 : re && !strcmp(re, "join") ? 0 : host_me(), in = dm_ldn_hosting && dm_ldn_hosting();
++                        if (dm_front_notice) dm_front_notice("Another player has been found", host ? in ? "They will join you automatically." : "Open Play Online in the game now. The other player will join you automatically."
++                                                             : in ? "You will join their game automatically." : "Stay in the main menu. You will be invited automatically."); }
 +                    LOG("[net] link: %s hosts", host_me() ? "this app" : "the other app");
 +                }
 +                pthread_mutex_unlock(&g_lm); continue;
@@ -97022,7 +97201,7 @@ index 672b6ab4b01c3199c6f3d166856406e952fdce62..81bf1b0f50ec2452b6ea0c1b5a66ac59
      if (g_slots && !g_slots_sealed) { mprotect(g_slots, 0x4000, PROT_READ | PROT_EXEC); plat_icache_invalidate(g_slots, 0x4000); g_slots_sealed = 1; }
      watch_install();
 diff --git a/dm/host/tests/Makefile b/dm/host/tests/Makefile
-index 4e1d5a6a1cfdfd3a079f9501336385006f909e80..e39979ec12a9cdd419fa077d8ed07dd81d2f462f 100644
+index 4e1d5a6a1cfdfd3a079f9501336385006f909e80..ed7cfcff820ae405f17f40a2ffb187636c07a7df 100644
 --- a/dm/host/tests/Makefile
 +++ b/dm/host/tests/Makefile
 @@ -1,4 +1,5 @@
@@ -97031,6 +97210,15 @@ index 4e1d5a6a1cfdfd3a079f9501336385006f909e80..e39979ec12a9cdd419fa077d8ed07dd8
  B = build
  PYTHON ?= python3
  # SAN: extra compiler flags for a sanitizer or coverage build (make asan, make tsan-threads and make coverage below set it, with B = a build folder of their own); empty otherwise
+@@ -18,7 +19,7 @@ WEAK_HOST = -Wl,-U,_vka_swap_rb
+ BIGSTACK = ../hle_bigstack.c t_bigstack_stub.c
+ $(addprefix $(B)/,t_server_environment t_mii t_swkbd t_font_work t_shared_font t_nfc t_language t_account t_hid t_hid_tsan): $(BIGSTACK)
+ 
+-run: $(B)/t_err_code
++run: $(B)/t_android_smoothauto $(B)/t_err_code
+ run: $(B)/t_language $(B)/t_motion $(B)/t_heap_size $(B)/t_touch $(B)/t_touch_panel $(B)/t_gesture $(B)/t_oe $(B)/t_fs $(B)/t_fs_commit_list $(B)/t_thread_leak $(B)/t_fs_case $(B)/t_audio $(B)/t_output_stream $(B)/t_opus_hw $(B)/t_audio_spsc $(B)/t_swkbd $(B)/t_altstack $(B)/t_condvar $(B)/t_condvar_old $(B)/t_pollwait $(B)/t_pause $(B)/t_pctl $(B)/t_sf $(B)/t_time $(B)/t_shared_font $(B)/t_vorbis $(B)/t_vorbis_divides $(B)/t_hid $(B)/t_haptics $(B)/t_haptics_apple $(B)/t_cheats $(B)/t_pad_hid
+ 	$(B)/t_err_code
+ 	$(B)/t_language
 @@ -109,6 +110,7 @@ run: $(B)/t_language $(B)/t_motion $(B)/t_heap_size $(B)/t_touch $(B)/t_touch_pa
  	$(B)/t_gates
  	$(B)/t_android_av
@@ -97039,7 +97227,15 @@ index 4e1d5a6a1cfdfd3a079f9501336385006f909e80..e39979ec12a9cdd419fa077d8ed07dd8
  	$(B)/t_android_dsu
  	$(B)/t_android_shlib
  	$(B)/t_android_spvpatch
-@@ -203,7 +205,7 @@ gates: $(B)/t_gates
+@@ -119,6 +121,7 @@ run: $(B)/t_language $(B)/t_motion $(B)/t_heap_size $(B)/t_touch $(B)/t_touch_pa
+ 	$(B)/t_android_prunebatch
+ 	$(B)/t_android_tstick
+ 	$(B)/t_android_subslot
++	$(B)/t_android_smoothauto
+ 	$(B)/t_android_dsplanes
+ 	$(B)/t_android_cubeview
+ 	$(B)/t_android_oq_first
+@@ -203,7 +206,7 @@ gates: $(B)/t_gates
  	$(B)/t_gates
  run: $(B)/t_server_environment
  $(B)/t_server_environment: t_server_environment.c ../hle_offline.c ../hle_net.c ../hle.h ../dm.h $(GAME_H) | $(B)
@@ -97048,7 +97244,7 @@ index 4e1d5a6a1cfdfd3a079f9501336385006f909e80..e39979ec12a9cdd419fa077d8ed07dd8
  .PHONY: server-environment
  server-environment: $(B)/t_server_environment
  	$(B)/t_server_environment
-@@ -236,7 +238,7 @@ $(B)/t_audren_layout: t_audren_layout.c ../hle_audren.c ../hle.h ../dm.h $(GAME_
+@@ -236,7 +239,7 @@ $(B)/t_audren_layout: t_audren_layout.c ../hle_audren.c ../hle.h ../dm.h $(GAME_
  audren-layout: $(B)/t_audren_layout
  	$(B)/t_audren_layout
  $(B)/t_system_event: t_system_event.c ../hle_thread.c ../hle_sdk16.c ../hle_misc.c ../hle_bigstack.c ../hle.h ../dm.h $(GAME_H) | $(B)
@@ -97057,7 +97253,7 @@ index 4e1d5a6a1cfdfd3a079f9501336385006f909e80..e39979ec12a9cdd419fa077d8ed07dd8
  .PHONY: system-event
  system-event: $(B)/t_system_event
  	$(B)/t_system_event
-@@ -338,7 +340,7 @@ $(B)/t_ue_heap_span: t_ue_heap_span.c ../hle_uemalloc.c ../hle.h ../dm.h $(GAME_
+@@ -338,7 +341,7 @@ $(B)/t_ue_heap_span: t_ue_heap_span.c ../hle_uemalloc.c ../hle.h ../dm.h $(GAME_
  	$(CLANG) -O1 -g -Wall -Werror -Wno-unused-function $(GINC) -o $@ t_ue_heap_span.c
  run: $(B)/t_uecvar
  $(B)/t_uecvar: t_uecvar.c ../hle_uecvar.c ../hle.h ../dm.h $(GAME_H) | $(B)
@@ -97066,7 +97262,7 @@ index 4e1d5a6a1cfdfd3a079f9501336385006f909e80..e39979ec12a9cdd419fa077d8ed07dd8
  run: $(B)/t_ue_freed_ring
  $(B)/t_ue_freed_ring: t_ue_freed_ring.c ../hle_uemalloc.c ../hle.h ../dm.h $(GAME_H) | $(B)
  	$(CLANG) -O1 -g -Wno-unused-function -I.. $(GINC) -o $@ t_ue_freed_ring.c
-@@ -368,9 +370,9 @@ $(B)/t_fontll: t_fontll.c ../hle_fontll.c ../hle.h ../dm.h $(GAME_H) | $(B)
+@@ -368,9 +371,9 @@ $(B)/t_fontll: t_fontll.c ../hle_fontll.c ../hle.h ../dm.h $(GAME_H) | $(B)
  $(B)/t_audren_svc: t_audren_svc.c ../hle_audren_svc.c ../hle_sf.c ../hle.h ../dm.h $(GAME_H) | $(B)
  	$(CLANG) -O1 -g -Wall -Werror -Wno-unused-function -I.. $(GINC) -o $@ t_audren_svc.c -lm
  $(B)/t_font_work: t_font_work.c ../hle_sdk16.c ../hle.h ../dm.h $(GAME_H) | $(B)
@@ -97078,7 +97274,7 @@ index 4e1d5a6a1cfdfd3a079f9501336385006f909e80..e39979ec12a9cdd419fa077d8ed07dd8
  # nn::vi::ListFrameHistory: the SDK's FrameInfo, newest first, from the present queue's progress, each frame's own ticket and the pacer's vsync grid
  run: $(B)/t_vi_history
  $(B)/t_vi_history: t_vi_history.c ../../gfx/hle_vi.c ../hle.h ../dm.h $(GAME_H) | $(B)
-@@ -388,7 +390,7 @@ $(B)/t_stack_alloc: t_stack_alloc.c ../hle_stack_alloc.c ../hle_bigstack.c ../hl
+@@ -388,7 +391,7 @@ $(B)/t_stack_alloc: t_stack_alloc.c ../hle_stack_alloc.c ../hle_bigstack.c ../hl
  # nn::nfc answered without nfc:user (NFC disabled), beside the nfp no-tag answers
  run: $(B)/t_nfc
  $(B)/t_nfc: t_nfc.c ../hle_sdk16.c ../hle.h ../dm.h $(GAME_H) | $(B)
@@ -97087,7 +97283,7 @@ index 4e1d5a6a1cfdfd3a079f9501336385006f909e80..e39979ec12a9cdd419fa077d8ed07dd8
  .PHONY: nfc
  nfc: $(B)/t_nfc
  	TMPDIR="$(abspath $(B))" $(B)/t_nfc
-@@ -396,7 +398,7 @@ $(B)/t_opus_hw: t_opus_hw.c ../hle_codec.c ../hle.h ../dm.h $(GAME_H) | $(B)
+@@ -396,7 +399,7 @@ $(B)/t_opus_hw: t_opus_hw.c ../hle_codec.c ../hle.h ../dm.h $(GAME_H) | $(B)
  	$(CLANG) -O1 -g -Wall -Werror -Wno-unused-function -fsanitize=address,undefined -I.. $(GINC) -o $@ t_opus_hw.c
  
  $(B)/t_language: t_language.c ../hle_sdk16.c ../hle.h ../dm.h $(GAME_H) | $(B)
@@ -97096,7 +97292,7 @@ index 4e1d5a6a1cfdfd3a079f9501336385006f909e80..e39979ec12a9cdd419fa077d8ed07dd8
  $(B)/t_motion: t_motion.c ../motion_fusion.h | $(B)
  	$(CLANG) -O1 -Wall -Werror -Wno-unused-function -o $@ t_motion.c -lm
  run: $(B)/t_pad_motion
-@@ -411,7 +413,7 @@ $(B)/t_pad_apple: t_pad_apple.m ../pad_apple.h ../dm_input.h | $(B)
+@@ -411,7 +414,7 @@ $(B)/t_pad_apple: t_pad_apple.m ../pad_apple.h ../dm_input.h | $(B)
  run: $(B)/t_motion_pro $(B)/t_motion_pro_mac
  run: $(B)/t_account
  $(B)/t_account: t_account.c ../hle_account.c ../hle.h ../dm.h $(GAME_H) | $(B)
@@ -97105,7 +97301,7 @@ index 4e1d5a6a1cfdfd3a079f9501336385006f909e80..e39979ec12a9cdd419fa077d8ed07dd8
  run: $(B)/t_motion_dsu
  $(B)/t_motion_dsu: t_motion_dsu.c ../motion_dsu.h | $(B)
  	$(CLANG) -O1 -g -Wall -Werror -fsanitize=address,undefined -o $@ t_motion_dsu.c
-@@ -420,7 +422,7 @@ $(B)/t_motion_pro: t_motion_pro.c ../motion_pro.h | $(B)
+@@ -420,7 +423,7 @@ $(B)/t_motion_pro: t_motion_pro.c ../motion_pro.h | $(B)
  $(B)/t_motion_pro_mac: t_motion_pro_mac.m ../motion_pro_mac.h ../motion_pro.h ../dm_input.h | $(B)
  	$(CLANG) -O1 -g -fobjc-arc -Wall -Werror -Wno-unused-function -fsanitize=address,undefined -I.. -o $@ t_motion_pro_mac.m -framework Foundation -framework GameController -framework IOKit
  $(B)/t_hid: t_hid.c ../hle_hid.c ../hle_nmouse.h ../motion_fusion.h ../hle_haptics.c ../hle_haptics.h ../pad_slots.h ../pad_join.h ../dm_input.h ../hle.h ../dm.h $(GAME_H) | $(B)
@@ -97114,7 +97310,7 @@ index 4e1d5a6a1cfdfd3a079f9501336385006f909e80..e39979ec12a9cdd419fa077d8ed07dd8
  $(B)/t_hid_tsan: t_hid.c ../hle_hid.c ../hle_nmouse.h ../motion_fusion.h ../hle_haptics.c ../hle_haptics.h ../pad_slots.h ../pad_join.h ../dm_input.h ../hle.h ../dm.h $(GAME_H) | $(B)
  	$(CLANG) -O1 -g -fsanitize=thread -Wall -Werror -Wno-unused-function -I.. $(GINC) -o $@ t_hid.c ../hle_haptics.c $(BIGSTACK)
  $(B)/t_haptics: t_haptics.c ../hle_haptics.c ../hle_haptics.h ../dm_input.h | $(B)
-@@ -428,12 +430,12 @@ $(B)/t_haptics: t_haptics.c ../hle_haptics.c ../hle_haptics.h ../dm_input.h | $(
+@@ -428,12 +431,12 @@ $(B)/t_haptics: t_haptics.c ../hle_haptics.c ../hle_haptics.h ../dm_input.h | $(
  $(B)/t_haptics_apple: t_haptics_apple.m ../haptics_apple.m ../haptics_apple.h ../hle_haptics.c ../hle_haptics.h | $(B)
  	$(CLANG) -O1 -g -fobjc-arc -Wall -Werror -I.. -o $@ t_haptics_apple.m ../hle_haptics.c -framework Cocoa -framework GameController -framework CoreHaptics -framework IOKit
  $(B)/t_time: t_time.c ../hle_time.c ../hle_net.c ../hle_table.c ../hle.h ../dm.h $(GAME_H) | $(B)
@@ -97129,7 +97325,7 @@ index 4e1d5a6a1cfdfd3a079f9501336385006f909e80..e39979ec12a9cdd419fa077d8ed07dd8
  $(B)/t_condvar: t_condvar.c t_condvar_stub.c ../hle_thread.c ../dm.h $(GAME_H) | $(B)
  	$(CLANG) -O1 -Wno-unused-function -DDM_TEST_HOOKS -I.. $(GINC) -o $@ t_condvar.c t_condvar_stub.c ../hle_thread.c
  $(B)/t_condvar_old: t_condvar.c t_condvar_stub.c ../hle_thread.c ../dm.h $(GAME_H) | $(B)
-@@ -591,12 +593,14 @@ coverage:
+@@ -591,12 +594,14 @@ coverage:
  	LLVM_PROFILE_FILE="$(call cov_profile,$(B)/cov)" $(MAKE) -i B=$(B)/cov SAN="$(COV_FLAGS)" run
  	@$(call cov_export,$(B)/cov)
  # The Android host's pure parts (dm/host/android): resampler, channel map, SPS size, MediaCodec picture layouts; gamepad / touch / sensor mapping
@@ -97145,7 +97341,16 @@ index 4e1d5a6a1cfdfd3a079f9501336385006f909e80..e39979ec12a9cdd419fa077d8ed07dd8
  $(B)/t_android_input: t_android_input.c ../android/input_map.c ../android/input_map.h ../../gfx/vk_android/vka_present_fit.h ../motion_fusion.h ../dm_input.h | $(B)
  	$(CLANG) -O1 -g -Wall -Werror -Wno-unused-function -fsanitize=address,undefined -I.. -o $@ t_android_input.c
  # The Android Vulkan replay's shader library reader and binding walker (dm/gfx/vk_android/vka_shlib.c, vka_bind.c) with the vendored zstd decoder, the older ABIs it plays (vka_abi_compat.h) and the write log's formats (vka_gml.h); DM_VK_SHLIB=<dmsh_vk.lib> adds the real library
-@@ -911,12 +915,36 @@ COOP_DIR ?= ../../third_party/pokopia-coop
+@@ -623,6 +628,8 @@ $(B)/t_android_prunebatch: t_android_prunebatch.c $(VKA)/vka_prunebatch.h | $(B)
+ $(B)/t_android_tstick: t_android_tstick.c $(VKA)/vka_tstick.h | $(B)
+ 	$(CLANG) -O1 -g -Wall -Werror -Wno-unused-function -fsanitize=address,undefined -I.. -o $@ t_android_tstick.c
+ # The submission slots in use: growth on a frame's own waits, lowest free slot, idle retirement (vka_subslot.h; vka_exec.c mtl_sub_begin)
++$(B)/t_android_smoothauto: t_android_smoothauto.c ../android/smooth_auto.h | $(B)
++	$(CLANG) -O1 -g -Wall -Werror -Wno-unused-function -fsanitize=address,undefined -I.. -o $@ t_android_smoothauto.c
+ $(B)/t_android_subslot: t_android_subslot.c $(VKA)/vka_subslot.h | $(B)
+ 	$(CLANG) -O1 -g -Wall -Werror -Wno-unused-function -fsanitize=address,undefined -I.. -o $@ t_android_subslot.c
+ # Depth and stencil planes in the render pass feedback rule (vka_dsplanes.h; vka_draw.c)
+@@ -911,12 +918,41 @@ COOP_DIR ?= ../../third_party/pokopia-coop
  COOP_TEST_SRC = $(addprefix $(COOP_DIR)/coop_,ldn.c vnet.c mpnet.c plat.c auth.c disc.c)
  COOP_TEST_LIBS = $(if $(filter Darwin,$(shell uname -s)),-ldns_sd,)
  $(B)/t_net_eventfd: t_net_eventfd.c ../hle_net.c ../hle_coop.h ../hle.h ../dm.h $(GAME_H) | $(B)
@@ -97161,6 +97366,11 @@ index 4e1d5a6a1cfdfd3a079f9501336385006f909e80..e39979ec12a9cdd419fa077d8ed07dd8
 +ldn-rejoin: $(B)/t_ldn_rejoin
 +	$(B)/t_ldn_rejoin
 +.PHONY: ldn-rejoin
++$(B)/t_ldn_both: t_ldn_both.c ../hle_ldnnet.c ../hle.h ../dm.h $(GAME_H) | $(B)
++	$(CLANG) -O1 -g -Wall -Wno-unused-function -fsanitize=address,undefined -I.. $(GINC) -o $@ t_ldn_both.c
++ldn-both: $(B)/t_ldn_both
++	$(B)/t_ldn_both
++.PHONY: ldn-both
 +$(B)/t_netlan_unasked: t_netlan_unasked.c ../hle_netlan.c ../hle.h ../dm.h $(GAME_H) | $(B)
 +	$(CLANG) -O1 -g -w -I.. $(GINC) -o $@ t_netlan_unasked.c
 +netlan-unasked: $(B)/t_netlan_unasked
@@ -97357,6 +97567,32 @@ index dc14aa97fde371cbefa2c9fd6fb3d7c279495e15..c5f3de326f3520403a4b4a3522af6e73
      // An array of handles in a uniform buffer (BindlessToArray, Fire Emblem Fortune's Weave's c[14][8 i + 0x340] cube maps): element k is the handle at the base + 8k, its sampler from the same word
      {
          uint32_t hs[3] = {21 | 31u << 20, 22 | 32u << 20, 23 | 33u << 20};
+diff --git a/dm/host/tests/t_android_smoothauto.c b/dm/host/tests/t_android_smoothauto.c
+new file mode 100644
+index 0000000000000000000000000000000000000000..641bdcf14f19443410a005ef1a26e4a5fcf04110
+--- /dev/null
++++ b/dm/host/tests/t_android_smoothauto.c
+@@ -0,0 +1,20 @@
++// Smoothing that steps aside (dm/host/android/smooth_auto.h): dropped after about half a minute under 20 fps with both views, not by dips or a held 20, back only after 3 s without both views
++#include <stdio.h>
++#include "../android/smooth_auto.h"
++static int fails;
++#define CHECK(c, ...) do { if (!(c)) { fails++; printf("FAIL %s:%d: ", __FILE__, __LINE__); printf(__VA_ARGS__); printf("\n"); } } while (0)
++#define S 1000000000ull
++static smooth_auto s; static uint64_t t; static double n; static double off_at;
++static int run(int two, double fps, double secs) { int r = 0; off_at = -1; for (uint64_t e = t + (uint64_t)(secs * S), b = t; t < e;) { t += S / 5; n += fps / 5; int q = smooth_auto_step(&s, two, (uint64_t)n, t); if (q && off_at < 0) off_at = (double)(t - b) / S; r = q; } return r; }
++static void start(void) { s = (smooth_auto){0}; t = 100 * S; n = 1000; }
++int main(void) {
++    start(); CHECK(run(1, 18.6, 30) == 0, "too early"); CHECK(run(1, 18.6, 20) == 1, "not dropped after 50 s at 18.6");
++    CHECK(run(1, 24, 300) == 1, "came back in the middle of play");
++    CHECK(run(0, 30, 2) == 1, "2 s without both views is not enough"); CHECK(run(1, 24, 5) == 1, "kept"); CHECK(run(0, 30, 4) == 0, "back after 4 s of a menu"); CHECK(run(1, 18.6, 25) == 0, "starts afresh");
++    start(); CHECK(run(1, 20, 1800) == 0, "a held 20 dropped it"); CHECK(run(1, 19.8, 1800) == 0, "19.8 dropped it");
++    start(); for (int i = 0; i < 60; i++) { CHECK(run(1, 16, 8) == 0, "dip %d", i); CHECK(run(1, 21, 25) == 0, "after dip %d", i); }
++    start(); run(1, 20, 60); CHECK(run(1, 12, 20) == 0, "20 s of a hard dip"); CHECK(run(1, 20, 60) == 0, "after it");
++    start(); run(1, 20, 60); run(1, 18.5, 60); CHECK(off_at > 25 && off_at < 42, "dropped after %.1f s", off_at);
++    start(); CHECK(run(1, 0, 600) == 0, "paused"); CHECK(run(0, 18, 600) == 0, "one view");
++    printf(fails ? "%d FAILED\n" : "t_android_smoothauto OK\n", fails); return fails != 0;
++}
 diff --git a/dm/host/tests/t_android_spvpatch.c b/dm/host/tests/t_android_spvpatch.c
 index b4c841f0921a6c6f22d6f98da4133cd631237b63..d56a3641447c91f7219d6f9c61749032fc0521b8 100644
 --- a/dm/host/tests/t_android_spvpatch.c
@@ -97404,12 +97640,64 @@ index aebf8d4530960a0aefd0158bf0c457bd3a9d33b1..6e75924d7e2f645c6603313b04305af2
      // Each process starts the production one-time initialization with a fresh build and target.
      for (int i = 0; i < 38; i++) {
          pid_t p = fork(); assert(p >= 0);
+diff --git a/dm/host/tests/t_ldn_both.c b/dm/host/tests/t_ldn_both.c
+new file mode 100644
+index 0000000000000000000000000000000000000000..69d3ff88a1ef28f1831525f769493d64cf2bdd1d
+--- /dev/null
++++ b/dm/host/tests/t_ldn_both.c
+@@ -0,0 +1,46 @@
++// Both players press Play Online (hle_ldnnet.c both_host, 25 Dec): the guest is invited in its own lobby, tried twice, then told what to do; the host stays, and gives way only when
++// nobody joined it (an app of 0.0.23 or older hosts for ever)
++#include "../hle_ldnnet.c"
++static int g_play; int dm_fs_split_now(void) { return g_play; } int g_gone; void dm_net_partner_gone(void) { g_gone++; }
++int dm_link_start(void) { return 1; }
++int dm_net_lan(void) { return 1; }
++static int g_joins; void dm_link_send(const void *p, size_t n) { if (n && *(const uint8_t *)p == 'J') g_joins++; }
++static void *welcome_late(void *x) { (void)x; usleep(1200000); uint8_t m[5 + NI_SIZE] = {'W'}; uint32_t ip = STA_IP; memcpy(m + 1, &ip, 4); uint16_t n = 34; memcpy(m + 5 + ADVSIZE_AT, &n, 2); m[5 + NODECOUNTMAX_AT] = 8; m[5 + NODECOUNT_AT] = 2; dm_ldn_link_recv(m, sizeof m); return NULL; }
++void hle_signal_system_event(void *e) { (void)e; }
++void hle_bind_system_event(void *e, int a) { (void)e; (void)a; }
++void lan_sk_inject(uint32_t s, uint16_t sp, uint32_t d, uint16_t dp, const void *b, size_t n) { (void)s; (void)sp; (void)d; (void)dp; (void)b; (void)n; }
++static int g_role, g_link = 2; int dm_link_state(char *p, size_t n, int *role) { (void)p; (void)n; if (role) *role = g_role; return g_link; }
++static int g_said; static char g_say[200]; void dm_front_notice(const char *t, const char *n) { (void)t; g_said++; snprintf(g_say, sizeof g_say, "%s", n); }
++static int checks, fails;
++#define CHECK(c, m) do { checks++; if (!(c)) { fails++; printf("FAIL: %s\n", m); } } while (0)
++#define S1 "0123456789ABCDEF0123456789ABCDEF"
++#define S2 "FEDCBA9876543210FEDCBA9876543210"
++static void advert(const char *sid) { uint8_t m[1 + NI_SIZE] = {'A'}; uint8_t *ni = m + 1; uint16_t n = 34; memcpy(ni + ADVSIZE_AT, &n, 2); ni[NODECOUNTMAX_AT] = 8; ni[NODECOUNT_AT] = 1; ni[ADV_AT] = '"'; memcpy(ni + ADV_AT + 1, sid, 32); ni[ADV_AT + 33] = '"'; dm_ldn_link_recv(m, sizeof m); }
++static int taken(void) { int r = g_inv_pending; g_inv_pending = 0; return r; }
++static void lobby(int role) { g_role = role; g_link = 2; g_both_host = 0; g_both_first_ms = 0; g_both_tries = g_both_told = 0; g_auto_inv_done = 0; g_inv_pending = 0; g_said = 0; memset(g_ni, 0, sizeof g_ni); g_ni[NODECOUNTMAX_AT] = 2; g_ni[NODECOUNT_AT] = 1; set_state(ST_AP_CREATED); }
++static void steady(const char *sid) { advert(sid); if (g_both_first_ms) g_both_first_ms -= BOTH_STEADY_MS; advert(sid); }   // the other lobby has been announced for a while
++static void later(int s) { g_both_since -= s; g_auto_inv_t -= s; }
++int main(void) {
++    unsetenv("DM_NET_ROLE");
++    lobby(2); steady(S1); CHECK(taken(), "the guest is invited in its own lobby at once"); CHECK(g_have_peer_ni, "its search will find the host"); CHECK(g_state == ST_AP_CREATED, "the game itself leaves the lobby");
++    advert(S1); CHECK(!taken(), "not twice in a row"); later(21); steady(S1); CHECK(taken(), "a second try after 20 s"); later(21); advert(S1); CHECK(!taken(), "no third"); CHECK(g_said == 1 && strstr(g_say, "main menu"), "then the player is told"); advert(S1); CHECK(g_said == 1, "once");
++    set_state(ST_INIT); g_auto_inv_t -= 30; steady(S1); CHECK(taken(), "back in the main menu: invited as before");
++    lobby(1); advert(S1); CHECK(!taken(), "the host stays"); later(BOTH_YIELD_S + 1); steady(S1); CHECK(taken(), "nobody joined: the host gives way"); CHECK(!g_said, "the host is not told to go back");
++    lobby(1); advert(S1); g_ni[NODECOUNT_AT] = 2; later(60); advert(S1); CHECK(!taken(), "somebody joined the host: it stays");
++    lobby(2); g_ni[NODECOUNT_AT] = 2; advert(S1); CHECK(!taken(), "a guest whose own game has a player stays too");
++    lobby(0); g_link = 1; advert(S1); CHECK(!taken(), "the roles are not known yet: nothing"); g_link = 2; g_role = 2; steady(S1); CHECK(taken(), "known: invited");
++    setenv("DM_NET_ROLE", "join", 1); lobby(1); steady(S1); CHECK(taken(), "room code: who chose Join is the guest, whatever the keys say");
++    setenv("DM_NET_ROLE", "host", 1); lobby(2); advert(S1); CHECK(!taken(), "room code: who chose Host stays"); unsetenv("DM_NET_ROLE");
++    setenv("DM_NET_AUTOINVITE", "0", 1); lobby(2); advert(S1); CHECK(!taken(), "switched off"); later(30); steady(S1); CHECK(g_said == 1, "switched off: told"); unsetenv("DM_NET_AUTOINVITE");
++    lobby(2); { uint8_t m[1 + NI_SIZE] = {'A'}; uint16_t n = ADV_MAX + 1; memcpy(m + 1 + ADVSIZE_AT, &n, 2); dm_ldn_link_recv(m, sizeof m); } CHECK(!taken(), "a malformed advert is dropped");
++    // (26 Dec) pressed a moment later than the other: invited while the own lobby opens
++    lobby(1); set_state(ST_INIT); steady(S1); CHECK(taken(), "still opening its lobby: invited as in the main menu"); set_state(ST_AP_CREATED); CHECK(!advertise_now(), "invited: its own lobby is not announced");
++    g_auto_inv_t -= INVITED_QUIET_S + 1; CHECK(advertise_now(), "the game did not take the invitation: announced after all");
++    g_auto_inv_t = time(NULL); g_ni[NODECOUNT_AT] = 2; CHECK(advertise_now(), "somebody is in it: announced"); lobby(1); CHECK(advertise_now(), "never invited: announced"); lobby(2); steady(S1); CHECK(taken() && !advertise_now(), "the guest on its way out is quiet too");
++    lobby(2); advert(S1); CHECK(!taken(), "seen for a moment only: the guest stays"); advert(S1); CHECK(!taken(), "not steady yet"); g_both_first_ms -= BOTH_STEADY_MS; advert(S1); CHECK(taken(), "steady: the guest goes");
++    lobby(2); advert(S1); g_both_first_ms -= 5000; g_both_last_ms -= BOTH_GAP_MS + 100; advert(S1); CHECK(!taken(), "a gap: the count starts again");
++    lobby(2); memcpy(g_play_sid, S1, 33); steady(S1); CHECK(!taken(), "dropped from play: not back into that session from its own lobby either"); steady(S2); CHECK(taken(), "the host's new lobby: invited"); g_play_sid[0] = 0;
++    { uint8_t ni[NI_SIZE] = {0}, u[0x40] = {0}; pthread_t t; set_state(ST_STA); pthread_create(&t, NULL, welcome_late, NULL); int r = (int)lan_h_ldn_Connect(ni, u, u, 0, 0); pthread_join(t, NULL);
++      CHECK(r == (int)RES_OK, "the answer to a later request joins"); CHECK(g_joins == 3, "asked at once and after 0.5 and 1 s, not after the answer"); }
++    printf("t_ldn_both: %d checks, %d failed\n", checks, fails); return fails != 0;
++}
 diff --git a/dm/host/tests/t_ldn_rejoin.c b/dm/host/tests/t_ldn_rejoin.c
 new file mode 100644
-index 0000000000000000000000000000000000000000..ad8f537cdbdac6dd26cecda6cea4b264dea40c1b
+index 0000000000000000000000000000000000000000..8a401a2929deacdd1c7a80f429fe91cde8036fff
 --- /dev/null
 +++ b/dm/host/tests/t_ldn_rejoin.c
-@@ -0,0 +1,30 @@
+@@ -0,0 +1,33 @@
 +// The joining app's automatic invitation (hle_ldnnet.c): given for a new session, not for one that was played in and has ended (an endless "Loading...", 23 Dec), but a
 +// host's own INVITE is still taken
 +#include "../hle_ldnnet.c"
@@ -97419,6 +97707,9 @@ index 0000000000000000000000000000000000000000..ad8f537cdbdac6dd26cecda6cea4b264
 +void hle_signal_system_event(void *e) { (void)e; }
 +void hle_bind_system_event(void *e, int a) { (void)e; (void)a; }
 +void lan_sk_inject(uint32_t s, uint16_t sp, uint32_t d, uint16_t dp, const void *b, size_t n) { (void)s; (void)sp; (void)d; (void)dp; (void)b; (void)n; }
++int dm_link_state(char *p, size_t n, int *role) { (void)p; (void)n; (void)role; return 0; }
++void dm_front_notice(const char *t, const char *n) { (void)t; (void)n; }
++void dm_net_partner_gone(void) { }
 +static int in_play; int dm_fs_split_now(void) { return in_play; }
 +static int checks, fails;
 +#define CHECK(c, m) do { checks++; if (!(c)) { fails++; printf("FAIL: %s\n", m); } } while (0)
@@ -97442,13 +97733,14 @@ index 0000000000000000000000000000000000000000..ad8f537cdbdac6dd26cecda6cea4b264
 +}
 diff --git a/dm/host/tests/t_link_pause.c b/dm/host/tests/t_link_pause.c
 new file mode 100644
-index 0000000000000000000000000000000000000000..426f9f5ae4e1512e6369d003a149567b8222da79
+index 0000000000000000000000000000000000000000..65a01ad9f4fba0f2520d99b450281e92ebaa71ab
 --- /dev/null
 +++ b/dm/host/tests/t_link_pause.c
-@@ -0,0 +1,87 @@
+@@ -0,0 +1,88 @@
 +// Online partner pause (ldn_link.c 0xC3, ldn_pause.h; BUG-031): two processes with the real link over loopback UDP; the "phone" is suspended with SIGSTOP, as iOS does to an
 +// app in the background. Five cases at the same time (~22 s): back after 17 s (longer than the link's 15 s timeout), never back, "Stop waiting", switched off (control), app restarted
 +#include "../ldn_link.c"
++int dm_ldn_hosting(void) { return 0; }
 +#include <sys/mman.h>
 +#include <sys/wait.h>
 +#include <signal.h>
@@ -97535,12 +97827,13 @@ index 0000000000000000000000000000000000000000..426f9f5ae4e1512e6369d003a149567b
 +}
 diff --git a/dm/host/tests/t_net_step.c b/dm/host/tests/t_net_step.c
 new file mode 100644
-index 0000000000000000000000000000000000000000..b793ca56a0a23907806d60297e04c4e2f2aa2ea7
+index 0000000000000000000000000000000000000000..6a1dfaa21785db7243b36346a62d641360ff10e9
 --- /dev/null
 +++ b/dm/host/tests/t_net_step.c
-@@ -0,0 +1,39 @@
+@@ -0,0 +1,40 @@
 +// Message 0xC1 "step=" (ldn_link.c): two real links over loopback, one process each; which pairs may start the game's network. Four cases at the same time (~7 s)
 +#include "../ldn_link.c"
++int dm_ldn_hosting(void) { return 0; }
 +#include <sys/mman.h>
 +#include <sys/wait.h>
 +#include <signal.h>
@@ -110916,7 +111209,7 @@ index 5f05f9c483e896fce4320c5a34ccef9467f2ce74..4598eacb2b64131495feed890289f306
  
  def adrp_page(w, pc):
 diff --git a/dm/tools/ui_strings_allow.txt b/dm/tools/ui_strings_allow.txt
-index e2d125fa989fca547d30dd3836bf9099a8623287..43d87da97ad6d5b60cebe14fdaed852c1b25094b 100644
+index e2d125fa989fca547d30dd3836bf9099a8623287..0700d39d1998ae736617fa4acd5dfb480000d133 100644
 --- a/dm/tools/ui_strings_allow.txt
 +++ b/dm/tools/ui_strings_allow.txt
 @@ -291,6 +291,12 @@ main/java/dev/nxnative/android/MainActivity.java	Game:
@@ -111067,27 +111360,28 @@ index e2d125fa989fca547d30dd3836bf9099a8623287..43d87da97ad6d5b60cebe14fdaed852c
 +main/java/dev/nxnative/android/OrbitalsDriver.java	The game's code is ready, but its shaders have not been built yet. This takes about 30 minutes on a Retroid Pocket 6 and only needs to be done once, ideally while the device is charging. Without them, the game stutters in every new place.
 +main/java/dev/nxnative/android/OrbitalsOnline.java	ProfileSave
 +main/java/dev/nxnative/android/OrbitalsOnline.java	save/ProfileSave
-+main/java/dev/nxnative/android/OrbitalsOnlineConfig.java	Asteroid Fields: first arrival
++main/java/dev/nxnative/android/OrbitalsOnlineConfig.java	Chapter 1: The Settlement
++main/java/dev/nxnative/android/OrbitalsOnlineConfig.java	Chapter 2: Asteroid Fields
++main/java/dev/nxnative/android/OrbitalsOnlineConfig.java	Chapter 3: Deep Matter Caves, rhythm
++main/java/dev/nxnative/android/OrbitalsOnlineConfig.java	Chapter 4: Deep Matter Caves, lasers
++main/java/dev/nxnative/android/OrbitalsOnlineConfig.java	Chapter 5: Deep Matter Caves, core
++main/java/dev/nxnative/android/OrbitalsOnlineConfig.java	Chapter 6: Frozen Depths
++main/java/dev/nxnative/android/OrbitalsOnlineConfig.java	Chapter 7: The Drone Carrier
++main/java/dev/nxnative/android/OrbitalsOnlineConfig.java	Chapter 8: The Ship Graveyard
++main/java/dev/nxnative/android/OrbitalsOnlineConfig.java	Chapter 9: The Forge
++main/java/dev/nxnative/android/OrbitalsOnlineConfig.java	Chapter 10: Secret Gardens
++main/java/dev/nxnative/android/OrbitalsOnlineConfig.java	Chapter 11: One Mind Machine
++main/java/dev/nxnative/android/OrbitalsOnlineConfig.java	HangOut
 +main/java/dev/nxnative/android/OrbitalsOnlineConfig.java	CargoShip
 +main/java/dev/nxnative/android/OrbitalsOnlineConfig.java	ColourHulk
 +main/java/dev/nxnative/android/OrbitalsOnlineConfig.java	FactoryTrench
 +main/java/dev/nxnative/android/OrbitalsOnlineConfig.java	FirstArrival
-+main/java/dev/nxnative/android/OrbitalsOnlineConfig.java	Frozen Depths: the Pump Hulk
 +main/java/dev/nxnative/android/OrbitalsOnlineConfig.java	GravityHulk
 +main/java/dev/nxnative/android/OrbitalsOnlineConfig.java	MusicHulk
 +main/java/dev/nxnative/android/OrbitalsOnlineConfig.java	PumpHulk
 +main/java/dev/nxnative/android/OrbitalsOnlineConfig.java	SecretGardens
 +main/java/dev/nxnative/android/OrbitalsOnlineConfig.java	SettlementInterior
 +main/java/dev/nxnative/android/OrbitalsOnlineConfig.java	ShipGraveyard
-+main/java/dev/nxnative/android/OrbitalsOnlineConfig.java	The Cargo Ship
-+main/java/dev/nxnative/android/OrbitalsOnlineConfig.java	The Colour Hulk
-+main/java/dev/nxnative/android/OrbitalsOnlineConfig.java	The Factory
-+main/java/dev/nxnative/android/OrbitalsOnlineConfig.java	The Gravity Hulk
-+main/java/dev/nxnative/android/OrbitalsOnlineConfig.java	The Music Hulk
-+main/java/dev/nxnative/android/OrbitalsOnlineConfig.java	The Secret Gardens
-+main/java/dev/nxnative/android/OrbitalsOnlineConfig.java	The Settlement
-+main/java/dev/nxnative/android/OrbitalsOnlineConfig.java	The Ship Graveyard
-+main/java/dev/nxnative/android/OrbitalsOnlineConfig.java	Togen
 +main/java/dev/nxnative/android/OrbitalsOnlineConfig.java	TogenBossFight
 +main/java/dev/nxnative/android/OrbitalsOnlinePage.java	 has been added and selected
 +main/java/dev/nxnative/android/OrbitalsOnlinePage.java	1. Give these four words to the other player, who chooses Join and enters them.\n2. Press Play online here.\n3. In the game, open Play Online and wait. The other player is invited automatically.
@@ -111101,7 +111395,7 @@ index e2d125fa989fca547d30dd3836bf9099a8623287..43d87da97ad6d5b60cebe14fdaed852c
 +main/java/dev/nxnative/android/OrbitalsOnlinePage.java	To find each other, both devices use BitTorrent's public address network; no files are shared. The other player and that network can see your IP address. 
 +main/java/dev/nxnative/android/OrbitalsOnlinePage.java	You have not added any friends yet. Add one below using their friend code.
 +main/java/dev/nxnative/android/OrbitalsOnlinePage.java	Play online
-+main/java/dev/nxnative/android/OrbitalsOnlinePage.java	Matches you with anyone looking for a game at the same chapter. In the game, open Play Online and wait.
++main/java/dev/nxnative/android/OrbitalsOnlinePage.java	Matches you with anyone looking for a game at the same chapter. Press Play online here and wait in the game's main menu. When someone is found, the game tells you what to do.
 +main/java/dev/nxnative/android/OrbitalsOnlinePage.java	Remove
 +main/java/dev/nxnative/android/OrbitalsOnlinePage.java	Remove this friend?
 +main/java/dev/nxnative/android/OrbitalsOnlinePage.java	Exchange friend codes once, add your friend below, then choose them here. One of you hosts and the other joins. The host opens Play Online in the game while the other player waits in the main menu.
@@ -111125,7 +111419,6 @@ index e2d125fa989fca547d30dd3836bf9099a8623287..43d87da97ad6d5b60cebe14fdaed852c
 +main/java/dev/nxnative/android/SidePanel.java	Pause the game
 +main/java/dev/nxnative/android/SidePanel.java	Show / hide button
 +main/java/dev/nxnative/android/SidePanel.java	Shows the frame rate, temperature and memory use in a corner of the screen.
-+main/java/dev/nxnative/android/SidePanel.java	Smooths edges and fine lines. Without it, edges look jagged, but the game runs faster in busy places when both players are shown.
 +main/java/dev/nxnative/android/SidePanel.java	Stop the game
 +main/java/dev/nxnative/android/SidePanel.java	Touch buttons
 +main/java/dev/nxnative/android/SidePanel.java	Vibrate on a press
@@ -111662,7 +111955,7 @@ index 1e352ca9fce27fc6c7a4ce1e85c8f7171cb26ecf..315f612d98b08ac02bae375ce89d0052
  - `no resolved slot number`, the shader does not load; the translation has a 32-entry texture-pool array (`fp_t2d_cb0_40000000`, handle type Direct). → [Bindless handles through a loop phi](../reference/shaders.md#bindless-handles-through-a-loop-phi)
  - none in the log: texture reads come back 0. Particle meshes collapse to a point (their scale reads 0), so effects are missing or show as dark patches. The translator's own message (`Failed to find handle source for bindless access of type "textureBuffer"`) used to be dropped, because `dmsh_xlate`'s accessor had no `Log`; its messages now go into the shader's notes, marked `translator: `, and the build summary counts them apart from unanswered queries. → [Bindless reads whose handle phi also carries other values](../reference/shaders.md#bindless-reads-whose-handle-phi-also-carries-other-values)
 diff --git a/docs/env_switches.tsv b/docs/env_switches.tsv
-index a919e096690c1ef04f9935149404921beec299af..d0bfe00ca8f0a6e67f9cb4e5784ba5a4adb3a20d 100644
+index a919e096690c1ef04f9935149404921beec299af..cc2dbb6948343b466e1050917633a7b4f0739f87 100644
 --- a/docs/env_switches.tsv
 +++ b/docs/env_switches.tsv
 @@ -35,6 +35,7 @@ DM_AV1_DAV1D_FP	switch	`1` / `0` (Android, restart) overrides the profile's `av1
@@ -111682,15 +111975,18 @@ index a919e096690c1ef04f9935149404921beec299af..d0bfe00ca8f0a6e67f9cb4e5784ba5a4
  DM_NVN_PREDICT	switch	`0` turns off the parallel precompile look-ahead: a pipeline miss compiles only the pipeline it needs
  DM_NVN_PREFETCH	switch	`0` turns off loading a program's shader libraries in the background when the game makes it (`nvnProgramSetShaders`); they load at its first draw instead
  DM_NVN_PROF	diagnostic	`=1` wraps the implemented NVN functions in a timing wrapper and collects the time each takes during recording
-@@ -520,6 +521,7 @@ DM_SHADER_SAMPLE_SEED	diagnostic	`=<n>` (Android) the seed of the sampled keep's
+@@ -520,8 +521,10 @@ DM_SHADER_SAMPLE_SEED	diagnostic	`=<n>` (Android) the seed of the sampled keep's
  DM_SHAKE_G	switch	`=<G>`: on iOS, the acceleration beyond gravity above which a flick of the phone shakes the controller's six-axis sensor (default 1.5)
  DM_SHARED_FONT	path	Font file served for every shared-font type except the Nintendo extension, the Chinese and Korean ones included (default `$DM_FONT_DIR/standard.ttf`, then the system's own: macOS's Arial Unicode, Android's Roboto)
  DM_SHARED_FONT_EXT	path	Font file served for shared-font type 5, the Nintendo extension with the button icons (default `$DM_FONT_DIR/nintendo_ext.ttf`, made by `make_ext_font.py`)
 +DM_SHARE_SHARP	player	`=<0..1>` (Android host, live, 0.5) the shared picture sharpened before it is encoded (RCAS; the receiver only enlarges it); 0 = off
  DM_SHOW_FPS	player	`1` shows the frame-rate counter on the iPhone (frames put on screen per second, top left); at IPA build it sets `DMShowFPS` in `Info.plist`, which `Documents/env.txt` overrides
  DM_SLOWFRAME	diagnostic	`=1` writes the per-frame timing breakdown to the log only for dropped frames (kept in a ring of the last 16 frames, judged 8 frames late)
++DM_SMOOTH_AUTO	switch	`=0` (Android, live, default 1) Orbitals: smoothing (`DM_UE_TAAU`) is not dropped by itself. Default: with both players' views drawn it is dropped once the frame rate has stayed under 20 for about half a minute (a dip is not enough), and it is back after a menu, a load or one full picture (`smooth_auto.h`)
  DM_SPIN	switch	`0` makes the rewriter's spin gate return at once, so guest poll loops spin with no sleep; the gate stays (on by default)
-@@ -565,11 +567,13 @@ DM_THR	diagnostic	`=1` logs each SVC (except `SleepThread`) with its first four
+ DM_SPIN_LIST	diagnostic	`=1` makes `patch_nso.py` print every guest poll loop it found and sends through a spin gate
+ DM_SPIN_POLL	switch	`=<µs>`: how long a spin-gate wait polls before it sleeps with the yield back-off (default 2000; `0` yields on every pass)
+@@ -565,11 +568,13 @@ DM_THR	diagnostic	`=1` logs each SVC (except `SleepThread`) with its first four
  DM_THRCPU	diagnostic	`=<tsv path>[,<seconds>]` writes each thread's CPU time (100% = one core) and the total every interval (default 10 s); on iOS a relative path is under `Documents`
  DM_TIME	player	`=<YYYY-MM-DDTHH:MM[:SS]>` (Android, System › Time of day) the clock the next game start hands the game: the user clock starts there and advances with the run; `DM_FIXED_TIME` wins
  DM_TIME_OFFSET	player	`=<seconds>` (Android) the user clock runs that far off the host clock, for a game with a day/night cycle; `DM_TIME` and `DM_FIXED_TIME` win
@@ -111704,7 +112000,7 @@ index a919e096690c1ef04f9935149404921beec299af..d0bfe00ca8f0a6e67f9cb4e5784ba5a4
  DM_UE_COARSER_MESHES	player	`1` (read on every present; the launcher's option applies at the next start) holds Unreal's r.StaticMeshLODDistanceScale at 3 (coarser static mesh LODs nearer) where the profile has that `ue_set` row (Orbitals' Game options › Coarser distant objects; hle_uecvar.c dm_ue_set_tick)
  DM_UE_DYNRES_MIN	player	`=<percent>` (read once) the lowest screen percentage Unreal's dynamic resolution may pick (`r.DynamicRes.MinScreenPercentage`, found by name like the frame limit, `hle_uecvar.c`): lowered to it whenever the game sets a higher one, a lower one the game sets stays; it scales only in games that run dynamic resolution and read their GPU time (`gpu_timestamps segment`). Orbitals at 50: 12.0 → 13.8 fps in its split-screen gameplay on the AYN Thor
  DM_UE_FREE_CHECK	diagnostic	`=1` (restart) logs a block that is freed or moved by `realloc` while it holds the source of a live MapMemory (a thread stack moved into the stack region), to find the free that corrupts the stack (`hle_uemalloc.c`)
-@@ -582,10 +586,16 @@ DM_UE_SHADERS	path	Folder of the Unreal shader code archives decoded by `uepak.p
+@@ -582,10 +587,16 @@ DM_UE_SHADERS	path	Folder of the Unreal shader code archives decoded by `uepak.p
  DM_UE_SKEL_LOD	player	`1` (live: read on every present, the in-game panel sends it; `0` gives the game's own bias back) holds Unreal's r.SkeletalMeshLODBias at 1 (characters one LOD coarser; a global registered by reference: `ue_cvar.py` REFS) where the profile has that `ue_set` row (Orbitals' Game options › Simpler characters: about 1 fps in split screen)
  DM_UE_TAAU	player	`1` (live: read on every present, the in-game panel sends it; `0` gives the game's own method back) holds Unreal's r.AntiAliasingMethod at 2 (temporal anti-aliasing with its upsampling, instead of FXAA) where the profile has that `ue_set` row (Orbitals' Game options › Temporal upscaling: under the 50 % resolution floor about 0.3 ms a frame and a much sharper picture)
  DM_UE_TEXTURE_POOL	switch	Megabytes Unreal's texture streaming pool (`r.Streaming.PoolSize`) is raised to, overriding the profile's `ue_texture_pool`; `0` keeps the game's own pool. On iOS only this switch turns it on (`Documents/env.txt`)
@@ -111721,7 +112017,7 @@ index a919e096690c1ef04f9935149404921beec299af..d0bfe00ca8f0a6e67f9cb4e5784ba5a4
  DM_VK_ADDR_NOPLACE	switch	`0` / `1` (Android, read once) whether a memory pool placed by parts is left unplaced when the game asks for the pool's own address: `1` on any device, `0` never; unset, the profile's `low_ram_addr_noplace` where the low-RAM keys apply (MemTotal 12 GiB or less, `DM_VK_LOW_RAM`; `vka_lowram.h`). The pool's buffers, textures and the commands that name addresses in it still place the parts they touch; one `[nvn] memory pool … (placed by parts): not placed for the pool's address` line per pool ([memory.md](reference/memory.md))
  DM_VK_ADPF	switch	`0` (Android, restart, on) no ADPF performance hint session (`APerformanceHint`, `vka_perf.c`): the replay reports no work durations to the system
  DM_VK_ADPF_GPU	switch	`0` (Android, live, 1) ADPF work duration reports leave out the frame's GPU time (with `1` they carry it when the platform has `AWorkDuration`, and then the `DM_VK_ADPF_SPAN` span)
-@@ -596,6 +606,7 @@ DM_VK_AFF_ALL	diagnostic	`=<mask>` (Android, live, 0 = untouched) sets the CPU a
+@@ -596,6 +607,7 @@ DM_VK_AFF_ALL	diagnostic	`=<mask>` (Android, live, 0 = untouched) sets the CPU a
  DM_VK_AFF_REPLAY	diagnostic	`=<mask>` (Android, live, 0 = untouched) sets the replay worker thread's CPU affinity to that CPU bit mask when the value changes
  DM_VK_BANDS	switch	`0` (Android, live: the next re-upload, 1) a tracked block-linear 2D texture whose storage the CPU wrote is re-uploaded whole instead of only the bands (one row of block rows, a range of its storage) with a written page (`vka_tex.c` `upload_bands_tracked`)
  DM_VK_BAR_KEEP	diagnostic	`1` (Android, live, off): a game barrier inside an open draw pass is taken inside the pass when no draw of the pass wrote memory (later draws that write memory, read the texture pool or sample an attachment of the pass end it); `0` ends the pass at every barrier. Off until phone-checked
@@ -111729,7 +112025,7 @@ index a919e096690c1ef04f9935149404921beec299af..d0bfe00ca8f0a6e67f9cb4e5784ba5a4
  DM_VK_BAR_NARROW	switch	`0` (Android, live) records every game barrier outside a draw pass as a full barrier at once, as before 2026-11-10; default `1`: a game barrier with only dispatches since the last full barrier waits for the next command, and becomes a compute-to-compute barrier before a dispatch, or a compute-to-everything one before other work (docs/reference/rendering.md "A full barrier between the game's compute dispatches")
  DM_VK_BAR_SCOPED	switch	`0` (Android, live, default 1) uses full Vulkan memory barriers at pass ends, clears, uniform copies and dispatch settles; the game-barrier tracker uses full barriers to reset the tracked stages
  DM_VK_BC_RT	switch	`0` (Android, live, 1) a block-compressed texture drawn into through an uncompressed view of its blocks (a GPU block encoder) is not drawn into, as before, instead of through an uncompressed shadow copied into it after the pass
-@@ -607,6 +618,8 @@ DM_VK_CB_RELEASE	diagnostic	`=1` (Android, live: the next reset; default 0) an e
+@@ -607,6 +619,8 @@ DM_VK_CB_RELEASE	diagnostic	`=1` (Android, live: the next reset; default 0) an e
  DM_VK_CHUNK	switch	`=<n>` (Android, live: the next submission, default 600; `0` one part) a long submission goes to the queue in parts: after n draws of the part in progress it is ended and submitted at the next pass boundary, so the GPU starts while the rest is recorded
  DM_VK_CHUNK_PASS	switch	`=<n>` (Android, live, default 600; `0` off) a part is also ended and submitted inside an open pass after n draws, when the pass can be split there ([rendering.md](reference/rendering.md#gpu-end-held-back-by-recording-and-a-clocked-down-gpu-on-the-vulkan-replay))
  DM_VK_CLASSIC_RP	switch	`1` (Android, restart, off; Game settings › Classic render passes) the game's passes as VkRenderPasses begun with imageless framebuffers instead of dynamic rendering, pipelines and their graphics pipeline libraries made against them (less CPU a pass on Qualcomm's driver); needs imagelessFramebuffer
@@ -111738,7 +112034,7 @@ index a919e096690c1ef04f9935149404921beec299af..d0bfe00ca8f0a6e67f9cb4e5784ba5a4
  DM_VK_COALESCE_PCT	switch	`=<percent>` (live, default 40) the share of vm.max_map_count the process's memory maps must reach before the Vulkan replay joins contiguous placed segments at a submission's start (each join copies the segments' bytes with the queue idle); `0` joins them always; overrides the profile's `place_coalesce_pct`
  DM_VK_CRUMBS	diagnostic	`=<level>` (Android, restart, default `0` off) GPU breadcrumbs: the GPU writes a number into host memory at each part's start and end of a submission (1), and before each dispatch and after each render pass (2, two barriers each); after a lost device the last number written and the ones recorded after it are printed with what each stands for (`vka_exec.c` "GPU breadcrumbs"; the present has its own lane (1 and up): a crumb at the top and the bottom of each present's command buffer and between its stages (the generated frame, the scaler, rotated copy or blit, the overlay; frame generation's input and passes), so the report names the last of them observed in host memory after the loss and the next one recorded (which does not show where the GPU stopped); a part-start crumb carries the fence of the submission it starts, or `not yet known`)
  DM_VK_CS_ASYNC	switch	`1` (Android, live, default 0, requires `DM_VK_PSO_ASYNC` threads) lets a dispatch skip after waiting up to `DM_VK_CS_WAIT_MS` for its compute pipeline. A skipped dispatch leaves its outputs unchanged and is lost if the game only issued it once. By default a dispatch waits for its pipeline.
-@@ -673,6 +686,8 @@ DM_VK_FSR3_SHARP	player	`=<0-1>` (Android, live, 0.5) FSR 3.1's sharpening (RCAS
+@@ -673,6 +687,8 @@ DM_VK_FSR3_SHARP	player	`=<0-1>` (Android, live, 0.5) FSR 3.1's sharpening (RCAS
  DM_VK_FSR3_WAVE	diagnostic	`=0|1` (Android, at the first FSR 3.1 evaluation; default 1 on Turnip, 0 on other drivers) FSR 3.1's luma and shading pyramids reduce with quad shuffles (1, where compute reports them) or with the wave-free shader build (0); other drivers default to wave-free, since the quad-shuffle build was only tested on Turnip
  DM_VK_FSR_SHARP	player	`=<stops>` (Android, live, 0.25) `DM_VK_FSR`'s RCAS sharpening in stops: 0 is the strongest, each stop halves it (AMD's scale, `FsrRcasCon`)
  DM_VK_GATE_EVENT	switch	`0` (Android, restart, on) a gate (a GPU wait for an event the CPU sets, `DM_VK_EVENT_GATE`) has no host event: the gated work waits only for the gate semaphore, so the CPU's writes before its signal, made after that work went to the queue, are not made visible to the GPU (`vka_dev.c` "Gates"); for A/B runs
@@ -111747,7 +112043,7 @@ index a919e096690c1ef04f9935149404921beec299af..d0bfe00ca8f0a6e67f9cb4e5784ba5a4
  DM_VK_GFX_CACHE_MAX	switch	Graphics pipeline handle target (Android, live, 4096, or 1536 with RAM saver). Older Qualcomm drivers with the automatic target trim toward 64 below 3 GiB available. An explicit target uses ordinary periodic trimming. 0 disables trimming.
  DM_VK_GIVEBACK_ASYNC	switch	`=1` / `0` (at start) give a finalized pool's placed memory back on a worker thread instead of the game's thread (`vka_mem.c` `mtl_pool_del`); default the profile's `pool_giveback`
  DM_VK_GMEM_REACH	diagnostic	`=<MiB>` (Android, restart) with `DM_VK_SB_PEEK`, each 64-bit word among the first 32 of a peeked storage buffer that lies in a placed segment is taken as a pointer the shader loads (raw global memory) and it and that many MiB after it are classified as the pool table finds them (`gmem reach`: in no segment, by the 2 MiB hint, by a 6-step search of entries 0..63 as libraries built before e5c087f6 do, or only by the whole-table search)
-@@ -730,6 +745,7 @@ DM_VK_HOSTMEM	diagnostic	`=1` (Android, restart; default 0) the instance and the
+@@ -730,6 +746,7 @@ DM_VK_HOSTMEM	diagnostic	`=1` (Android, restart; default 0) the instance and the
  DM_VK_HOSTMEM_ARENA	switch	`0` / `1` (Android, restart; default 1 on Qualcomm's driver, driver ID 8, else 0) the device is made with an allocator of the replay's whose blocks of 64 KiB to 1 MiB come from one reserved range (`vka_hostmem.h` arena: one memory map) instead of malloc, which maps each such block apart with guard maps beside it; on Qualcomm's driver those blocks are its pipelines' (about 2.6 a pipeline), and a long Ocarina of Time session's 5,000+ pipelines took the process past vm.max_map_count ([memory.md](reference/memory.md#heap-blocks-and-driver-maps-that-grow-at-each-area-change-android)); blocks rounded up to a power of two, a freed block's pages given back (madvise); a `driver arena:` line after each `[vk] memory maps:` line; the range full: malloc as before
  DM_VK_HOSTMEM_ARENA_MB	switch	`=<MiB>` (Android, restart; default 8192, at least 256) the address space `DM_VK_HOSTMEM_ARENA` reserves (no memory until written)
  DM_VK_IMGMEM	switch	(Android, live: images made from then on, on) images under 4 MiB that the driver does not want dedicated share 64 MiB blocks of their memory type (vka_imgmem.c, exact 256-byte units, first fit; the ctl stats' `image memory:` line); `0` gives every image its own VkDeviceMemory as before (Mario Kart World ran out of allocations that way)
@@ -111755,7 +112051,7 @@ index a919e096690c1ef04f9935149404921beec299af..d0bfe00ca8f0a6e67f9cb4e5784ba5a4
  DM_VK_IMG_AGE	switch	`=<frames>` (Android, live; default 0 = off) at most every 60 frames the texture cache evicts the images unused for that many frames, whatever memory is left; only images that can be uploaded again (never a GPU-written, held or in-flight one) (`vka_tex.c` `img_age_out`)
  DM_VK_IMG_DEFICIT	switch	`0` (Android, live; default 1) the texture cache's limit no longer counts MemAvailable under the reserve: with 1 the shortfall comes off the cache's own bytes, so images outside the working set are given back; with 0 the limit stays at the cache's own size until the pressure term's shrink mark, as before (`vka_texlimit.h` `vktl_limit`)
  DM_VK_IMG_DIAG	diagnostic	`=<s>` (Android, live, default 0 = off) the `image cache pressure` line every s seconds: the cache's limit, its images and working set, MemAvailable and MemTotal with the reserve in force, PSI `some` / `full` avg10, whether the pressure policy is pressed, and the images made and evicted since the last line (`vka_tex.c` `img_diag`); the `ctl stats` line prints the same with the counters since start
-@@ -804,7 +820,7 @@ DM_VK_ONE_LANE	switch	`=1` (Android, restart) runs the profile's `subgroup_one_l
+@@ -804,7 +821,7 @@ DM_VK_ONE_LANE	switch	`=1` (Android, restart) runs the profile's `subgroup_one_l
  DM_VK_ONE_LANE_BASE	switch	`0` (Android, restart; default 1) a compute shader whose subgroup operations run as one-invocation subgroups takes its base module, not its `DMSH_VK_MOD_SHUFFLE_LDS` one (which addresses whole subgroups through `SubgroupId`), and a module that addresses whole subgroups is not rewritten as one-invocation subgroups; `0` both as before
  DM_VK_OQ_SPLIT_EVERY	diagnostic	`=<n>` (Android, live; default the game profile's `occlusion_split_every`, 1 when it has none) with the occlusion split on (`DM_VK_OQ_SPLIT_PASS`), closes the depth pass at only every n-th report that would split it (`vka_exec.c` oq_report); the count runs across passes. Ocarina of Time's profile sets 3 (README, cave geometry)
  DM_VK_OQ_SPLIT_PASS	diagnostic	0 or 1 to override closing a depth pass after an active occlusion query is reported. On Qualcomm when the game profile's `occlusion_split_pass` is on (Ocarina of Time's is off: it cost 2.3x the GPU time on an Adreno 840, so that game offers it as Game settings › Game › Keep cave walls (Qualcomm), also a live switch in the in-game panel's General tab). Live.
@@ -111764,7 +112060,7 @@ index a919e096690c1ef04f9935149404921beec299af..d0bfe00ca8f0a6e67f9cb4e5784ba5a4
  DM_VK_OVERLAY	switch	`0` (Android, live, 1) the launcher's overlay (build tag, frame rate and its items) is shown by Android views over the game instead of being drawn by the present into the game's images (`vka_present.c` `ovl_draw`; the views made the app's window draw and the compositor blend a second changing layer, issue #34)
  DM_VK_PACE_LOG	diagnostic	`=<ms>` (Android, live, 5000) a `[vk] pace` line every that many ms: intervals, fps, GPU busy and span p50/p90, the replay's recording and its CPU time, draws, GPU clock floor, ADPF mode, window rate and panel refresh, thermal status and headroom, CPU clocks; `0` off; and a `[vk] pace cost` line: the recording split into draws, texture prepare, submission start, commit and other records, the replay and encoder threads' time on a core, waiting for one and their switches, the encoder's time by kind of call, the draw path by phase (`DM_VK_PACE_PROF`)
  DM_VK_PACE_PROF	diagnostic	`=<n>` (Android, live: the next submission, 16) with `DM_VK_PACE_LOG`, one draw in n is timed by phase for the `[vk] pace cost` line (ten counter reads in such a draw); `0` none (the line then has no draw path part); `DM_VK_PROF=1` times every draw
-@@ -839,6 +855,7 @@ DM_VK_PREPARE_CLOCK	switch	`0` (Android, live, 1) lets the guest clock run while
+@@ -839,6 +856,7 @@ DM_VK_PREPARE_CLOCK	switch	`0` (Android, live, 1) lets the guest clock run while
  DM_VK_PREPARE_MAX_S	switch	`=<s>` (Android, restart, default 300 seconds without imported recipes or compute keys. With imports, 5 seconds on Turnip when its own history and a pipeline cache for the same shader library load, otherwise `0`, `0` means no limit) the longest the boot hold (`DM_VK_PREPARE`) keeps the game waiting; then the prewarm threads go on beside the game
  DM_VK_PREPARE_SHOW_MS	switch	`=<ms>` (Android, live, 1000) how long the boot hold must run before the host reports it to the launcher (`nxhost_pso_prepare_status`), so a start with a warm pipeline cache shows no compiling-shaders screen
  DM_VK_PREPARE_SLOTS	switch	`=<n>` (Android, live, 4) background compiles at once during the boot hold (`DM_VK_PREPARE`), when more than `DM_VK_PSO_SLOTS`'s own; on Turnip only when set (by default Turnip keeps its own cap of 1 in the hold too); the gate still runs fewer while MemAvailable or the memory maps' headroom are short, and RAM saver Strong keeps 1
@@ -111772,7 +112068,7 @@ index a919e096690c1ef04f9935149404921beec299af..d0bfe00ca8f0a6e67f9cb4e5784ba5a4
  DM_VK_PRESENT_GATE_WAIT	switch	`=<ms>` (Android, live; 30 on Turnip, 0 = off on other drivers) the longest a present waits until no gate is pending, so its copy is not held back in the driver's queue behind gated work while Android already shows the image (tearing and frames out of order on Turnip); `0` presents at once, as before, and the log's `present:` line counts the frames that went on with a gate pending
  DM_VK_PRESENT_NEAREST	player	`1` (Android, live, off) the picture is scaled to the window with nearest neighbor instead of smooth filtering; the launcher's Upscaler setting "Nearest neighbor" sets it; `DM_VK_PRESENT_SCALE`, when set, decides instead
  DM_VK_PRESENT_ORDER	diagnostic	`0` (Android, live, on) as before: the present's copy and frame generation's work wait for their frame's timeline value. On (the default), they wait for their frame by the queue's order alone (one queue, every submission of the frame already on it) and a barrier, not for its timeline value: with the wait the next frame's work reached the queue first and each frame was shown after it; the log's `present latency:` line gives the time from a frame's last submission to the screen
-@@ -862,8 +879,9 @@ DM_VK_PROF	diagnostic	`1` (Android, live: the next submission, off) times the dr
+@@ -862,8 +880,9 @@ DM_VK_PROF	diagnostic	`1` (Android, live: the next submission, off) times the dr
  DM_VK_PRUNE_BATCH	switch	`=0` (Android, live; default 1) a texture cache prune finds the texture IDs of the images it evicts, which are written again at the next submission, in one pass over the texture registry before its evictions instead of one pass per evicted image (hundreds of images a prune in Mario Kart World); 0: a pass per image, as before. Its `image cache pruned` line says which and how many ms the prune took (docs/reference/memory.md "A texture cache prune that holds one frame for a second"; mechanism from the D2N fork)
  DM_VK_PRUNE_BATCH_CHECK	switch	`=1` (Android, live; default 0; debugging, costs the per-image passes again) each prune made with `DM_VK_PRUNE_BATCH` also finds, at each of its evictions, the texture IDs the per-image way would write, and compares the two sets for the same evictions: `[RED] ... wrote other texture IDs than the per-image way` with the first IDs that differ, else a line saying they are the same (docs/reference/memory.md "A texture cache prune that holds one frame for a second")
  DM_VK_PRUNE_MS	switch	`=<ms>` (Android, live, default 0: all at once) the most replay-thread time one frame gives to texture cache evictions; a prune (from the limit down a sixteenth, about 900 images in Mario Kart World at a 2300 MiB limit) took 0.8-1.2 s in one frame on Turnip (Adreno 740), with a budget its evictions go on in the next frames until the target is reached (docs/reference/memory.md "A texture cache prune that holds one frame for a second")
@@ -111783,7 +112079,7 @@ index a919e096690c1ef04f9935149404921beec299af..d0bfe00ca8f0a6e67f9cb4e5784ba5a4
  DM_VK_PSO_FAIR_MS	switch	`=<ms>` (Android, restart, 2000; `0` never) with `DM_VK_PSO_ORDER` on: how long the oldest pipeline the asynchronous threads have queued waits before it takes turns with the cheapest, the turns sharing the compile time about equally (`vka_psogate.h` vkpg_take_oldest)
  DM_VK_PSO_ISA	path	`=<dir>` (Android, live, with `DM_VK_PSO_STATS`) each stage's internal representations as the driver gives them (Turnip: the initial and final NIR and the ir3 disassembly) to `<dir>/<vertex key>_<fragment key>_<stage>.txt`
  DM_VK_PSO_ORDER	switch	`0` (Android, restart, 1) the asynchronous threads (`DM_VK_PSO_ASYNC`) take queued pipelines in arrival order; `1` the one of least predicted cost first (its shaders' SPIR-V bytes, a shader in `.heavy` last), the oldest in turn after `DM_VK_PSO_FAIR_MS`; the asynchronous stats line says how many each way and their mean wait
-@@ -896,13 +914,16 @@ DM_VK_READTEXELS	switch	`0` (Android, live, 1) the game's CPU texel reads (`nvnT
+@@ -896,13 +915,16 @@ DM_VK_READTEXELS	switch	`0` (Android, live, 1) the game's CPU texel reads (`nvnT
  DM_VK_REMAP_SPV	test	`=<pixel module .spv>:<map, 16 hex digits>` (`dm/host/tests/t_android_spvpatch.c`) that module's inputs moved or made constant by `vka_spv_input_remap` (the profile's `mesh_prepass_cut` maps) and validated
  DM_VK_REPLAY_NICE	switch	`=<nice>` (Android, live: the next submission, -8; -20..19) the replay thread's priority, as the command encoder's and the completion thread's; `0` leaves it as the thread was made (as before: the priority of the game thread that started it, -4 for a guest thread)
  DM_VK_ROWS	switch	`0` (Android, live: the next re-upload, 1) a tracked linear 2D texture whose storage the CPU wrote is re-uploaded whole instead of only the rows between the written bytes
@@ -111801,7 +112097,7 @@ index a919e096690c1ef04f9935149404921beec299af..d0bfe00ca8f0a6e67f9cb4e5784ba5a4
  DM_VK_SAMP_SLOTS	diagnostic	`=<n>` (Android, read when the device is set up, default 16384) entries of the sampler descriptor table, still capped by the device's limit; `4096` is the table for one sampler pool, as before, for comparison (`vka_tex.c` bindless_init; Fire Emblem: Three Houses binds a scene and a UI sampler pool, whose IDs pass 4096)
  DM_VK_SB_PEEK	diagnostic	`=<hex key>[,…]` (Android, restart) logs the storage buffers those shaders bind (draws and dispatches): their address and first words as the CPU sees them when the draw or dispatch is recorded (`sb peek recorded`) and again when its submission has completed (`sb peek done`), to follow sums a shader leaves for the CPU
  DM_VK_SB_PEEK_AT	diagnostic	`=<word>[,<word>…]` (Android, live) with `DM_VK_SB_PEEK`, the first of the 8 words each line shows (default 0; the first 64 words of a buffer are read); a list (at most 8) logs one line per window, each counted in `DM_VK_SB_PEEK_LINES`
-@@ -938,15 +959,24 @@ DM_VK_SUB_SLOTS	switch	`=<n>` (Android, restart, default 64; 8 to 64) the most s
+@@ -938,15 +960,24 @@ DM_VK_SUB_SLOTS	switch	`=<n>` (Android, restart, default 64; 8 to 64) the most s
  DM_VK_SWAP_RB	diagnostic	`=<n>` the present's red/blue swap (`vka_present.c vka_swap_rb`; default the profile's `DM_GAME_SWAP_RB`, else 0)
  DM_VK_SYNCLOG	diagnostic	`=<n>` (Android, live, 0 = off) logs the game's next n waits together with each submission's recording and queueing times and timestamp reports (`sync …` lines, one clock in ms); each wait names the waiting thread
  DM_VK_TBUF	switch	`0` (Android, live: the next draw; the pool placement at texture creation at start only) binds no buffer texture (as before 2026-11-13: texel buffers and buffer textures read as images are null, and creating one places no pool); `2` binds them for reading only (storage texel buffers null); default `1` (vka_tbuf.c; docs/reference/rendering.md)
@@ -111826,7 +112122,7 @@ index a919e096690c1ef04f9935149404921beec299af..d0bfe00ca8f0a6e67f9cb4e5784ba5a4
  DM_VK_TEX_SOFT_LEVELS	switch	`=<n>` (Android, live: images made from then on, 1; 2 with `DM_VK_RAM_SAVER=2`) how many of the finest levels a soft texture (`DM_VK_TEX_SOFT`) leaves out, 1 to 3, at least two levels kept: 1 keeps a quarter of the texture, 2 a sixteenth (`vka_tex.c` `soft_levels`); for a game whose textures in use alone overrun memory
  DM_VK_TEX_SPV	test	`=<file>:<binding>[,…]` SPIR-V modules and the set 0 binding of a float texture (combined image and sampler, or sampled image) in each that `t_android_spvpatch` retypes as uint and as int (vka_spv_img_retype) and checks
  DM_VK_TEX_STATS	diagnostic	`=<fragment shader key>[,…]` (Android, live) the first draw of each frame with one of those fragment shaders has level 0 of each sampled texture (each layer up to 6, a 3D texture whole) scanned before it, and one `tex stats:` line per texture and layer logs, per channel, the share of texels with |c| > 1/1024 and the largest |c| (and the binding, texture ID, serial, format, size), after one `tex stats: fragment <key> input binding …` line describing each texture (once for each fragment shader, binding and texture ID, outside the line budget): to find which input of a lit material is zero; the encoder thread is off while it is set; a new value starts again; not for play
-@@ -1018,3 +1048,155 @@ DM_XV_FILE	path	File where the attachment validity ledger keeps the keys it disa
+@@ -1018,3 +1049,155 @@ DM_XV_FILE	path	File where the attachment validity ledger keeps the keys it disa
  DM_YAZ0_NATIVE	diagnostic	`0` runs the Python Yaz0 decoder for verification. The on-device packer uses the bundled C decoder by default.
  DM_YIELD_BACKOFF	switch	`0` turns off the yield back-off; `=<cap µs>[:<start µs>]` sets its sleep cap and the run of yields after which it starts (default 250:2000); invalid values use the full default
  DM_ZBIC_LIB	path	`=<library>` the ZBIC decoder libzbicdec (`dm/third_party/zstd-zbic`) that `dm/tools/nso.py` loads through ctypes for the segments of system 22.0.0+ modules, in place of `libzbicdec.so` on Android and of the zbic package elsewhere; one that does not load is an Error (the tests set it to a build of their own)
@@ -111916,7 +112212,7 @@ index a919e096690c1ef04f9935149404921beec299af..d0bfe00ca8f0a6e67f9cb4e5784ba5a4
 +DM_NET_LAN	switch	`=1` (local, Orbitals) online play over the local network: the game's LAN mode through the ldn emulation (virtual 169.254.1.x), sockets by the host (`hle_ldnnet.c`, `hle_netlan.c`)
 +DM_NET_INTERNET	switch	`=1` (local, Orbitals) online play may use the internet: public meeting points, name lookups, players at public addresses. Default 0: home network addresses only
 +DM_NET_BUILD	switch	`=<tag>[;<tag>]` (local, Orbitals) Quick Match: the names this player is met under, `play|any` or `play|<chapter>`
-+DM_NET_CHAPTER	switch	`=<chapter id>|any` (local, Orbitals) the starting chapter chosen in the launcher
++DM_NET_CHAPTER	switch	`=<chapter id>|any` (local, Orbitals) the starting chapter chosen in the launcher; counts in Quick Match, `any` for a friend or a room code
 +DM_NET_CHECKPOINT	switch	`=<name>` (local, Orbitals) the save's highest checkpoint, compared with the other player's
 +DM_NET_FPS	switch	`=1` (local, Orbitals, lab) online: the frame rate cap is taken as it is. Default 0: the host holds online play at 30 or slower, whatever the cap says, so that both games stay in step
 +DM_NET_FRIEND	switch	`=<friend code>` (local, Orbitals) friend mode: the other player's code, instead of a room code
@@ -111925,7 +112221,7 @@ index a919e096690c1ef04f9935149404921beec299af..d0bfe00ca8f0a6e67f9cb4e5784ba5a4
 +DM_NET_LATER	switch	`=1` (local, Orbitals) the chosen chapter lies beyond the save: this player joins as a guest
 +DM_NET_QUICK	switch	`=1` (local, Orbitals) Quick Match: the public meeting point instead of a code
 +DM_NET_GONE	switch	`=0` (local, Orbitals) online host: a partner whose link is lost stays in the game for its own limit (60 s) as before; default: 1 s from then on (`netlan_android.c`)
-+DM_NET_REACHED	switch	`=<n>` (local, Orbitals) how many chapters the save has reached
++DM_NET_REACHED	switch	`=<n>` (local, Orbitals) how many chapters the save has reached (12: the credits)
 +DM_FS_REMOTE	test	`=0|1|2|3` (Android, local, Orbitals, live) online play: the partner's picture from their device over this one's, as D-pad left does: off, large, small, on with the own view shown (`fullsplit_android.c` dm_fs_remote)
 +DM_NET_UNASKED	test	`=1` (local, Orbitals) online: datagrams for a socket that has not sent anything yet are delivered as before BUG-058's fix (they can crash a guest that restarted)
 +DM_NET_ROLE	switch	`=host|join|quick` (local, Orbitals) this player's part; `join` sends no invitation

@@ -5,7 +5,7 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 DEST="$HOME/Applications/IgnitionDread"
 mkdir -p "$DEST" "$HOME/.local/share/applications"
 
-BIN="IgnitionDread-ExoLink-Builder-v0.0.23-linux-x86_64"
+BIN="IgnitionDread-ExoLink-Builder-v0.0.24-linux-x86_64"
 [ -f "$HERE/$BIN" ] || { echo "Missing $BIN in $HERE" >&2; exit 1; }
 cp "$HERE/$BIN" "$DEST/$BIN"
 chmod +x "$DEST/$BIN"

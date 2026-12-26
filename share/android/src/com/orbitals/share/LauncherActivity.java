@@ -291,9 +291,9 @@ public final class LauncherActivity extends Activity {
         return a;
     }
     // Quick Match by chapter: matched with a host whose save has reached it (the Mac launcher's list, same ids; provisional order)
-    private static final String[][] CHAPTERS = {{"any", "Any chapter"}, {"SettlementInterior", "The Settlement"}, {"FirstArrival", "Asteroid Fields: first arrival"}, {"MusicHulk", "The Music Hulk"},
-            {"ColourHulk", "The Colour Hulk"}, {"GravityHulk", "The Gravity Hulk"}, {"PumpHulk", "Frozen Depths: the Pump Hulk"}, {"CargoShip", "The Cargo Ship"},
-            {"ShipGraveyard", "The Ship Graveyard"}, {"FactoryTrench", "The Factory"}, {"SecretGardens", "The Secret Gardens"}, {"TogenBossFight", "Togen"}};
+    private static final String[][] ALL_CHAPTERS = {{"any", "Any chapter"}, {"SettlementInterior", "Chapter 1: The Settlement"}, {"FirstArrival", "Chapter 2: Asteroid Fields"}, {"MusicHulk", "Chapter 3: Deep Matter Caves, rhythm"},
+            {"ColourHulk", "Chapter 4: Deep Matter Caves, lasers"}, {"GravityHulk", "Chapter 5: Deep Matter Caves, core"}, {"PumpHulk", "Chapter 6: Frozen Depths"}, {"CargoShip", "Chapter 7: The Drone Carrier"},
+            {"ShipGraveyard", "Chapter 8: The Ship Graveyard"}, {"FactoryTrench", "Chapter 9: The Forge"}, {"SecretGardens", "Chapter 10: Secret Gardens"}, {"TogenBossFight", "Chapter 11: One Mind Machine"}, {"HangOut", "???"}};   // the last: the bonus episode, only after the credits were reached with somebody (INFO "done")
     private void pageOnline() {
         String[][] about = {{"Room code", "The other player shares their game with you.\n\nIn their launcher, under Play online, they switch on \"Share my picture online\" and give you a code of four words."},
             {"Friends", "Add each other's friend codes once. After that, you no longer need a room code."}, {"Quick Match", "Finds someone who is sharing a game at this chapter."}};
@@ -320,7 +320,8 @@ public final class LauncherActivity extends Activity {
             final String my = mine; head(l, "Your friend code"); row(l, my, null, "Copy", v -> { android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE); if (cm != null) cm.setPrimaryClip(android.content.ClipData.newPlainText("friend code", my)); say("Copied", "Send this code to your friend."); });
             first(f != null ? f : ad); if (f == null) about(about[1]);
         } else {
-            head(l, "Chapter"); LinearLayout[] x = {l}; int[] n = {0}; for (int i = 0; i < CHAPTERS.length; i++) if (CHAPTERS[i][0].equals(prefs.getString("chapter", "any"))) n[0] = i;
+            final String[][] CHAPTERS = prefs.getBoolean("bonus", false) ? ALL_CHAPTERS : java.util.Arrays.copyOf(ALL_CHAPTERS, ALL_CHAPTERS.length - 1);
+            head(l, "Chapter"); LinearLayout[] x = {l}; int[] n = {0}; for (int i = 0; i < CHAPTERS.length; i++) if (CHAPTERS[i][0].equals(prefs.getString("chapter", "SettlementInterior"))) n[0] = i;
             option(x[0], "Play at", about[2][1], d -> { n[0] = (n[0] + d + CHAPTERS.length) % CHAPTERS.length; if (d != 0) prefs.edit().putString("chapter", CHAPTERS[n[0]][0]).apply(); return CHAPTERS[n[0]][1]; });
             first(big(l, "Quick Match", v -> startLink("quick:" + CHAPTERS[n[0]][0]))); about(about[2]);
         }

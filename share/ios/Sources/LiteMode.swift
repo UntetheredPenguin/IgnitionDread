@@ -102,10 +102,11 @@ final class LiteLauncherViewController: UIViewController, UITextFieldDelegate {
 
     // MARK: online (room code, friends, Quick Match; the native app only: LiteLinkNative.swift)
     private let friendStack = UIStackView(), roomField = UITextField(), nameField = UITextField(), codeField = UITextField()
-    private var chapter = UserDefaults.standard.string(forKey: "chapter") ?? "any"
-    private static let chapters = [("any", "Any chapter"), ("SettlementInterior", "The Settlement"), ("FirstArrival", "Asteroid Fields: first arrival"), ("MusicHulk", "The Music Hulk"),
-        ("ColourHulk", "The Colour Hulk"), ("GravityHulk", "The Gravity Hulk"), ("PumpHulk", "Frozen Depths: the Pump Hulk"), ("CargoShip", "The Cargo Ship"),
-        ("ShipGraveyard", "The Ship Graveyard"), ("FactoryTrench", "The Factory"), ("SecretGardens", "The Secret Gardens"), ("TogenBossFight", "Togen")]   // as the Android lite
+    private var chapter = UserDefaults.standard.string(forKey: "chapter") ?? "SettlementInterior"
+    private static var chapters: [(String, String)] { all + (UserDefaults.standard.bool(forKey: "bonus") ? [("HangOut", "???")] : []) }   // (25 Dec) once this player has seen the credits with somebody (INFO "done")
+    private static let all = [("any", "Any chapter"), ("SettlementInterior", "Chapter 1: The Settlement"), ("FirstArrival", "Chapter 2: Asteroid Fields"), ("MusicHulk", "Chapter 3: Deep Matter Caves, rhythm"),
+        ("ColourHulk", "Chapter 4: Deep Matter Caves, lasers"), ("GravityHulk", "Chapter 5: Deep Matter Caves, core"), ("PumpHulk", "Chapter 6: Frozen Depths"), ("CargoShip", "Chapter 7: The Drone Carrier"),
+        ("ShipGraveyard", "Chapter 8: The Ship Graveyard"), ("FactoryTrench", "Chapter 9: The Forge"), ("SecretGardens", "Chapter 10: Secret Gardens"), ("TogenBossFight", "Chapter 11: One Mind Machine")]   // as the Android lite
 
     private func addOnline(_ left: UIStackView) {
         left.setCustomSpacing(20, after: left.arrangedSubviews.last!)
@@ -517,7 +518,7 @@ final class LiteStreamViewController: UIViewController, ShareConnectionDelegate,
         let play = layoutSplit == true, mask = PadState.RS | PadState.LS | (play ? PadState.RIGHT : 0)
         guard down & mask != 0, layoutSplit != false else { return b & ~mask }   // one full picture (menus, films): the view cannot be changed
         if down & mask & (PadState.RS | PadState.RIGHT) != 0 { viewChosen = true; viewMode = (viewMode + 1) % 3; if viewMode == 0 { swapped = homeSwap } } else if viewMode != 2 { viewChosen = true; swapped.toggle() } else { return b & ~mask }
-        layoutVideo()
+        layoutVideo(); if hasHello { sendViews() }
         status.text = viewMode == 2 ? "Split screen" : (swapped ? "The other player's view" : "Your view") + (viewMode == 1 ? ", " + (swapped ? "yours" : "the other player") + " small" : "")
         fputs("lite: view \(viewMode)\(swapped ? ", the other player large" : "")\n", stderr)
         return b & ~mask
@@ -545,9 +546,11 @@ final class LiteStreamViewController: UIViewController, ShareConnectionDelegate,
     /// VIEW: this iPhone's picture size for each stream (stream 1 only for player 1, the gamepad: the Mac then sends the other player's view too)
     private func sendViews(force: Bool = false) {
         let s = view.window?.screen.scale ?? 3, w = Int(view.bounds.width * s), h = Int(view.bounds.height * s)
-        guard force || w != sentViewW || h != sentViewH else { return }
-        sentViewW = w; sentViewH = h
-        conn?.sendView(w, h, stream: 0)
+        // (25 Dec) the large picture asks for the larger size: the host puts the interface into that one (the other player's after L3). Menus and films: stream 0 alone, whole
+        let other = swapped && viewMode != 2 && have1 && layoutSplit != false
+        guard force || w != sentViewW || h != sentViewH || other != sentOther else { return }
+        sentViewW = w; sentViewH = h; sentOther = other
+        conn?.sendView(other ? w / 2 : w, other ? h / 2 : h, stream: 0)
         conn?.sendView(w, h, stream: 1); conn?.requestKeyFrame()   // player 1 or 2: the other player's view as the second picture (dual screen)
     }
 
@@ -569,7 +572,7 @@ final class LiteStreamViewController: UIViewController, ShareConnectionDelegate,
     private var disconnected = false, hasHello = false, returnedToMenu = false
     private var lastRxMono: Double = 0
     private var disconnectedAt: Double?
-    private var sentViewW = -1, sentViewH = -1, layoutSplit: Bool?
+    private var sentViewW = -1, sentViewH = -1, sentOther = false, layoutSplit: Bool?
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {   // auto: a touch brings the hidden controls back
         if Prefs.touchMode == "auto" && touch.isHidden { touch.isHidden = false }
@@ -723,9 +726,10 @@ final class LiteStreamViewController: UIViewController, ShareConnectionDelegate,
     }
     func shareInfo(_ o: [String: Any]) {
         func num(_ k: String, _ d: Double) -> Double { (o[k] as? NSNumber)?.doubleValue ?? d }
+        if num("done", 0) > 0 { UserDefaults.standard.set(true, forKey: "bonus") }
         let k = num("fov", 1), mn = num("fov_min", -0.6), mx = num("fov_max", 3), ac = num("across", 0), gm = num("game_across", 0), fs = num("fs", 0) != 0
         DispatchQueue.main.async {
-            self.lastRxMono = CACurrentMediaTime(); let hs = self.gamepad && ((o["pads"] as? NSNumber)?.intValue ?? 1) < 2; if hs != self.homeSwap { self.homeSwap = hs; if !self.viewChosen { self.swapped = hs; self.layoutVideo() } }   // two handhelds: the TV shows both, each starts with its own view
+            self.lastRxMono = CACurrentMediaTime(); let hs = self.gamepad && ((o["pads"] as? NSNumber)?.intValue ?? 1) < 2; if hs != self.homeSwap { self.homeSwap = hs; if !self.viewChosen { self.swapped = hs; self.layoutVideo(); if self.hasHello { self.sendViews() } } }   // two handhelds: the TV shows both, each starts with its own view
             let sd = (o["side"] as? NSNumber)?.intValue ?? self.mySide; if sd != self.mySide { self.mySide = sd; self.layoutVideo() }
             if let d = (o["fov_default"] as? NSNumber)?.doubleValue { self.fovDef = d } else if Prefs.fov == nil { self.fovDef = k }
             self.fovK = k; self.fovMin = mn; self.fovMax = mx; self.infoAcross = ac; self.infoGame = gm; self.infoFs = fs; self.showFov()
@@ -750,7 +754,7 @@ final class LiteStreamViewController: UIViewController, ShareConnectionDelegate,
             let r = self.videoLayer1.sampleBufferRenderer
             if r.status == .failed { r.flush(); self.gotKey1 = false; self.conn?.requestKeyFrame(); return }
             if key { self.gotKey1 = true }
-            if !self.have1 { self.have1 = true; self.layoutVideo(); self.testKeys() }
+            if !self.have1 { self.have1 = true; self.layoutVideo(); if self.hasHello { self.sendViews() }; self.testKeys() }
             r.enqueue(sb)
         }
     }

@@ -38,13 +38,26 @@ Two things we learned the hard way (25 Dec 2026):
 | Friend | `orbitals-friend-1\|<fp1 hex>\|<fp2 hex>\|<UTC day>` | fp = friend fingerprint (section 3.2), 10 bytes as 20 hex digits, the two sorted bytewise; UTC day = floor(unix time / 86400); keys for today and yesterday |
 | Quick Match | `orbitals-quick-1\|<tag>\|<quarter>` | quarter = floor(unix time / 900); keys for this quarter and the last; one pair per tag (below) |
 
-Quick Match tags: an app announces and searches every tag it offers; two apps meet when they share one. Online play uses `play|...`, online GameShare
-`gameshare|...`, so the two never meet.
-- A game-running app: `<kind>|any` plus `<kind>|<chapter id>` for every chapter its save has reached, or only `<kind>|<chapter id>` when its player picked one.
-- A viewer (no save): `gameshare|<chapter id>` for the chapter picked, or `gameshare|any`.
-- Chapter ids (the game's own chapter names; the order below is provisional): SettlementInterior, FirstArrival, MusicHulk, ColourHulk, GravityHulk, PumpHulk,
-  CargoShip, ShipGraveyard, FactoryTrench, SecretGardens, TogenBossFight. How far a save has reached: its ProfileSave's `HighestCheckpointName`.
-- Who hosts in Quick Match online play: the app whose HELLO key (Y, section 3) is bytewise lower.
+Quick Match tags: an app announces and searches every tag it offers; two apps meet when they share one. A tag is `<kind>|<chapter id>` or `<kind>|any`. An app that runs the game offers these kinds:
+
+| Its player's choice | Kinds, in this order |
+|---|---|
+| Shares its picture (the default since 0.0.23) | `play`, `eff`, `lite` |
+| Does not share its picture | `play` |
+| Each device draws one player | `eff`, `play`, `lite` |
+| Each device draws one player, only with people who share | `eff` |
+
+- For each kind: `<kind>|any` plus `<kind>|<chapter id>` for every chapter its save has reached, or only `<kind>|<chapter id>` when its player picked one. Default choice since 0.0.24: the latest chapter the save has reached (a new save: SettlementInterior).
+- A viewer (ExoLink, no save): `lite|<chapter id>` and `gameshare|<chapter id>` for the chapter picked, or the same with `any`. `gameshare` is the older name; a host need not offer it. Its default since 0.0.24: SettlementInterior.
+- Offer `play` whenever you can: an app that offers `eff` alone meets only people who share.
+- Chapter ids (the game's internal names, in the order of the game's chapters 1 to 11): SettlementInterior, FirstArrival, MusicHulk, ColourHulk, GravityHulk, PumpHulk,
+  CargoShip, ShipGraveyard, FactoryTrench, SecretGardens, TogenBossFight. How far a save has reached: its ProfileSave's `HighestCheckpointName`. Players see "Chapter 1: The Settlement" and so on; only the ids go over the wire.
+- **HangOut** (since 0.0.24): the bonus episode after the credits, shown to players as "???". Offer `<kind>|HangOut` only when the player chose it, which is possible only with a save that has reached it. It never belongs to `any`. Such an app says `reached=12`. An ExoLink app may offer it once a
+  host's INFO has carried `"done":1` (PROTOCOL.md). We have not been able to check the checkpoint name against a finished save.
+- **The chapter counts in Quick Match only.** With a friend or a room code say `ch=any` in 0xC1; otherwise two saves at different points are refused.
+- Who hosts in Quick Match online play: if exactly one of the two saves has reached the chosen chapter, that app; otherwise the app whose HELLO key (Y, section 3) is bytewise lower. With a room code or a friend, the role the player chose.
+- **Both players may open Play Online** (since 0.0.24). Each game then hosts and announces its network (`A`). The app that is not the host by the rule above hands its own game the invitation to the other's session, although that game is already in a lobby: the game leaves its lobby and joins. Tried
+  again after 20 s; then the player is told to go back to the main menu. The host never moves, with one exception: if nobody has joined it 15 s after it saw the other's announcement, the partner is an app that does not know this rule, and the host gives way in the same way.
 
 ## 3. The link
 
@@ -125,9 +138,31 @@ Rumble: RUMBLE (type 0x08, u8 strength 0..255, the client player's motors) goes 
 
 The first message after the link is up, once a second for 10 s: 0xC1 "v1 full=<0|1> share=<0|1> eff=<0|1> ch=<chapter|any> reached=<n> step=<n> max=<n> cp=<checkpoint>" (each app's
 choices; the fields may come in any order, unknown ones are ignored). The game's virtual network starts only when both apps' choices allow the pair (or after 3 s without a choices message: an older app). Quick Match pairs
-that are not allowed drop the link; room and friend codes keep it and show a note. `step` (since 24 Dec 2026) = game steps a second; one app above 45 and one at 45 or below never start the
+that are not allowed drop the link; room and friend codes keep it and show a note (the rules are in 5.0). `step` (since 24 Dec 2026) = game steps a second; one app above 45 and one at 45 or below never start the
 game's network, however they met; a missing `step` (older app) is accepted. `max` (since 24 Dec 2026) = the highest step the app offers: 60 only if its player allowed 60 fps online, otherwise the same as `step`.
-If both apps run the game and both say `max=60`, both change their game to 60 before the game's network starts; in every other case both stay at 30. A view is sent only to an app in efficiency mode (eff=1) or a lite app (full=0).
+If both apps run the game and both say `max=60`, both change their game to 60 before the game's network starts; in every other case both stay at 30. A view is sent to an app in efficiency mode (eff=1), to a lite app (full=0), and, while both games run at 60, to the partner; since 0.0.24 only if this app's player shares (`share=1`).
+
+### 5.0 Which pairs are allowed, and who controls what (since 0.0.23)
+| Pair | Allowed |
+|---|---|
+| Two apps with the game | always, whether they share or not, unless their steps clash (`step` above) |
+| An ExoLink app and an app with the game | when the app with the game says `share=1` |
+| Two ExoLink apps | no: nobody runs the game |
+| Chapters | Quick Match only: a chosen later chapter needs a partner who has reached it |
+
+**`eff=1` is a wish, never a condition.** Send `eff=0` at first. Say `eff=1` only after the partner's own 0xC1 has said `full=1 share=1`; the message is repeated once a second, so the partner learns it with the next one. If the partner does not share, draw both
+views yourself. Never refuse a partner because of `eff`, whichever side says it. The reason: 0.0.22 and older turn an app away that says `eff=1` to an ExoLink app or to a game that does not share, and Quick Match then found almost nobody.
+
+**An ExoLink partner is always player 2, and the host decides everything else.** From a client that came over the link the host accepts:
+- PAD, for player 2 only
+- VIEW, for stream 0 (player 2's view) and stream 1 (player 1's view)
+- KEYFRAME and PING
+- from SETTINGS only `fov` (its own view), `pan`, `info` and `kbps`
+
+It ignores `gamepad`, `padview` and every other wish that would change the host's player, menus, views or screen.
+
+**Frame rate with an ExoLink partner.** Only one game runs, so nothing can go out of step. A host that draws the two players in turns runs its game at 60 while the ExoLink app is linked (30 for each player) and goes back to 30 without it. A host that draws one wide
+picture for both stays at 30. A partner with the game always follows the `step` and `max` rules.
 
 ### 5.1 Staying together: loading, skipping, pausing
 An app that does not know these messages ignores them; skips are then not in step and a pause ends the session.
@@ -142,6 +177,8 @@ An app that does not know these messages ignores them; skips are then not in ste
 **Frame rate.** Both games must advance at the same nominal rate. 30 against 60 steps a second puts puzzles out of step from the start of a level. Online play uses 30 on both sides, or 60 on both if both offered it (`max=60` above; so far used between two Macs only); a device that
 only reaches 20-24 stayed in step with one at 30 in our tests.
 
+**At 60, each app draws only its own player's view** (since 0.0.24) and shows the other player's as the partner's video, on its own screen and on a handheld connected at home. If a handheld is connected and the partner says `share=0`, the app sends 0xC5: both games go to 30, and it draws both views itself.
+
 Control messages are not re-sent: a receiver repeats VIEW (and its other settings) every second.
 
 Sound:
@@ -150,10 +187,14 @@ Sound:
   (0x03, 1920 bytes of PCM) is local-network only: it does not fit one internet packet.
 
 Video in online play (both run the game): each app sends its own player's view as stream 0 and shows the other's (DM_SHARE_LINK, on by default in online
-play). The other player's view is captured without the screen HUD's objective text; in-world prompts and markers stay.
+play). The other player's view is captured without the game's interface and prompts, because it is normally the small picture.
+
+**Shown large, it needs the interface** (since 0.0.24): the receiving app sends SETTINGS `{"large":1}` while it shows the partner's video whole or as half of a split screen, also when it passes it on to a handheld at home that does, and `{"large":0}` otherwise: on every change and once a second, because the link does not resend. The sender then includes the interface, or leaves it out. A sender that never got `large` leaves it out; an older one ignores the field.
 
 ## 6. Version history
 - v1 (2026-11-30): this document.
 - 2026-12-24: 0xC2, 0xC3 and the frame rate rule described (already sent by the reference apps; no change on the wire).
 - 2026-12-25: advice on search rounds and keys (section 2; no change on the wire).
 - 2026-12-25: `max` in 0xC1 and message 0xC5 described (sent by the reference apps since 0.0.21; older apps ignore both).
+- 2026-12-25, reference apps 0.0.23: section 5.0 (allowed pairs, `eff` as a wish, player 2 only) and the Quick Match kinds. No message changed; the rules for answering them did.
+- 2026-12-25, reference apps 0.0.24: both players may open Play Online; the chapter counts in Quick Match only, new default chapter, HangOut; views at 60; who hosts described completely; the optional SETTINGS field `large` (section 5). Nothing else in the messages changed.

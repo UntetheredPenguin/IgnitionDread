@@ -130,6 +130,22 @@ static void caps_parse(const char *t, size_t n, caps_t *c) {
 }
 static int g_rate = 30;   // what rate_agree() set
 static int g_fast, g_down, g_down_tx; static double g_down_t;   // this link agreed on 60 (each side then draws its own view and sends it as video); it went down to 30 (rate_watch)
+// (25 Dec, user) This save has seen the credits: its HighestCheckpointName names the bonus episode. Read from the save itself, at most every 15 s, so it is noticed while playing too
+// (share_apple.m send_info tells an ExoLink app, which may then choose the bonus episode in Quick Match). Not checked against a finished save yet
+int dm_save_finished(void) {
+    static _Atomic int done; static _Atomic long at; if (atomic_load(&done)) return 1;
+    struct timespec ts; clock_gettime(CLOCK_MONOTONIC, &ts); long was = atomic_load(&at); if (was && ts.tv_sec - was < 15) return 0;
+    atomic_store(&at, (long)ts.tv_sec + 1); const char *r = getenv("DM_SAVE"); if (!r || !*r) return 0;
+    static const char *const sub[] = {"save/ProfileSave", "ProfileSave"};
+    for (int i = 0; i < 2; i++) {
+        char p[1100]; snprintf(p, sizeof p, "%s/%s", r, sub[i]); FILE *f = fopen(p, "rb"); if (!f) continue;
+        static const char key[] = "HighestCheckpointName"; size_t cap = 4u << 20; char *b = malloc(cap); size_t n = b ? fread(b, 1, cap, f) : 0; fclose(f);
+        char *k = n ? memmem(b, n, key, sizeof key - 1) : NULL; size_t left = k ? (size_t)(b + n - k) : 0; if (left > 260) left = 260;
+        int hit = k && (memmem(k, left, "HangOut", 7) || memmem(k, left, "Hangout", 7) || memmem(k, left, "Credits", 7)); free(b);
+        if (hit) { atomic_store(&done, 1); LOG("[net] saves: this save has reached the credits"); return 1; }
+    }
+    return 0;
+}
 static void caps_mine(void) {
     const char *e; g_me.full = !((e = getenv("DM_LITE")) && atoi(e) > 0);
     g_me.share = (e = getenv("DM_NET_ALLOW_SHARE")) && atoi(e) > 0; g_me.eff = (e = getenv("DM_NET_EFFICIENCY")) && atoi(e) > 0; if (g_me.eff) g_me.share = 1;
@@ -143,17 +159,19 @@ static void caps_mine(void) {
     strlcpy(g_me.cp, (e = getenv("DM_NET_CHECKPOINT")) && *e && !strchr(e, ' ') ? e : "-", sizeof g_me.cp);   // the save's HighestCheckpointName (launcher)
 }
 static void caps_send(void) {   // caller holds g_lm
-    char t[160]; int n = snprintf(t + 1, sizeof t - 1, "v1 full=%d share=%d eff=%d ch=%s reached=%d step=%d max=%d cp=%s", g_me.full, g_me.share, g_me.eff, g_me.ch, g_me.reached, g_me.step, g_me.max, g_me.cp);
+    // (25 Dec, user) "Each device draws one player" is a wish, never a condition: it is only told to a full game that shares, which then sends its picture. Everyone else sees an
+    // ordinary sharing game that draws both views (0.0.22 and older turn an app away that says eff=1 to them). Sent once a second, so the partner's own choices are known by the next one
+    int eff = g_me.eff && g_them.got && g_them.full && g_them.share;
+    char t[160]; int n = snprintf(t + 1, sizeof t - 1, "v1 full=%d share=%d eff=%d ch=%s reached=%d step=%d max=%d cp=%s", g_me.full, g_me.share, eff, g_me.ch, g_me.reached, g_me.step, g_me.max, g_me.cp);
     t[0] = (char)0xC1; seal_send_fwd(t, (size_t)n + 1);
 }
 // (24 Dec) Games at 30 and at 60 steps a second get out of step at once (puzzles, BUG-056): such a pair does not start at all, whatever the way they met. An app that does not say
 // its step (0: older) is taken as before; 20 and 24 go with 30
 static int step_clash(const caps_t *a, const caps_t *b) { return a->full && b->full && a->step > 0 && b->step > 0 && (a->step > 45) != (b->step > 45); }
-// Allowed? 1 yes; 0 no, with why. A lite app needs a sharing partner that draws (not efficiency); efficiency needs a sharing partner; a later chapter needs one who reached it
+// Allowed? 1 yes; 0 no, with why. A lite app needs a sharing partner; a later chapter needs one who reached it
 static int caps_judge(const caps_t *a, const caps_t *b, char *why, size_t wn) {
     for (int k = 0; k < 2; k++) { const caps_t *x = k ? b : a, *y = k ? a : b;
-        if (!x->full && !(y->full && y->share && !y->eff)) { snprintf(why, wn, "a lite app needs a partner who allows screen share (and draws both views)"); return 0; }
-        if (x->full && x->eff && y->full && !y->share) { snprintf(why, wn, "efficiency mode needs a partner who allows screen share"); return 0; }
+        if (!x->full && !(y->full && y->share)) { snprintf(why, wn, "a lite app needs a partner who allows screen share"); return 0; }
     }
     if (step_clash(a, b)) { snprintf(why, wn, "One game runs at %d frames a second, the other at %d. Choose 30 on both devices and start again.", a->step, b->step); return 0; }
     int ca = chapter_index(a->ch), cb = chapter_index(b->ch);
@@ -177,7 +195,10 @@ static void rate_down(const char *why) {
     g_down = 1; g_rate = dm_fps_target_live(30); LOG("[net] link: both games go down to 30: %s", why);
     void dm_front_notice(const char *, const char *) __attribute__((weak)); if (dm_front_notice) dm_front_notice("Now playing at 30 fps", why);
 }
+int dm_share_client_on(void) __attribute__((weak)); int dm_share_wide_set(void) __attribute__((weak));
 static void rate_watch(double t) {
+    // (25 Dec, user) a phone or handheld at home shows the other player's view: at 60 that is their video. Without it this device would draw two whole views at 60, so both games go to 30
+    if (g_rate == 60 && !g_down && g_them.got && !g_them.share && dm_share_client_on && dm_share_client_on()) rate_down("A phone or handheld is connected, and the other player does not share their picture.");
     static double t0; static unsigned n0; static int slow;
     if (g_down && g_down_tx < 10 && t - g_down_t >= 1) { char m[16]; int k = snprintf(m + 1, sizeof m - 1, "v1 rate=30"); m[0] = (char)0xC5; seal_send(m, (size_t)k + 1); g_down_t = t; g_down_tx++; }
     if (g_rate != 60 || g_down || !&dm_fps_ticks) { t0 = 0; slow = 0; return; }
@@ -190,20 +211,29 @@ static void rate_watch(double t) {
     if (slow) LOG("[net] link: %.1f frames a second at 60 (%d of 4)", f, slow);
     if (slow >= 4) rate_down("This device could not keep up at 60 fps.");
 }
+// (25 Dec) An ExoLink partner: one game runs, here, and draws both players in turns. At online play's 30 each player got 15; no second game has to keep step, so it runs at 60 (30 each) while
+// they are linked, and at 30 again without them (the next partner may have a game). One wide picture for both (DM_SHARE_WIDE) shows each player every frame: it stays at 30
+static int g_lite60;
+static void lite_rate(void) {   // caller holds g_lm
+    int on = g_up && g_me.full && g_them.got && !g_them.full && g_verdict == 1 && !(dm_share_wide_set && dm_share_wide_set());
+    if (on == g_lite60 || !dm_fps_target_live) return;
+    g_lite60 = on; int t = dm_fps_target_live(on ? 60 : 30); LOG("[net] link: %s: the game runs at %d", on ? "an ExoLink player plays along" : "without an ExoLink player", t);
+}
 static const char *k_chapters[] = {"SettlementInterior", "FirstArrival", "MusicHulk", "ColourHulk", "GravityHulk", "PumpHulk", "CargoShip", "ShipGraveyard",
-                                    "FactoryTrench", "SecretGardens", "TogenBossFight"};   // (the launcher's Chapters.list order)
+                                    "FactoryTrench", "SecretGardens", "TogenBossFight", "HangOut"};   // HangOut: the bonus episode after the credits   // (the launcher's Chapters.list order)
 static int chapter_index(const char *ch) { for (size_t i = 0; i < sizeof k_chapters / sizeof *k_chapters; i++) if (!strcmp(ch, k_chapters[i])) return (int)i; return -1; }
 static int banned(const struct sockaddr_in6 *a, double t) { for (int i = 0; i < g_nban; i++) if (g_ban[i].until > t && same_addr(&g_ban[i].a, a) && g_ban[i].a.sin6_port == a->sin6_port) return 1; return 0; }
 // (views plan 4) Saves at different points: the player further behind (fewer chapters reached) is warned now and asked at the end of play (the launcher, Launcher.swift
 // OnlineSave), through the marker file DM_NET_MISMATCH_FILE; only with "Update save at end of run" on (DM_NET_UPDATE_SAVE=1) and two full games
 void dm_front_save_mismatch(void) __attribute__((weak));   // front_mac.m: the warning with its 5 s countdown (B / Esc leaves multiplayer)
-static void save_check(void) {   // caller holds g_lm, after an allowed verdict
+static int save_check(void) {   // 1: the warning is shown   // caller holds g_lm, after an allowed verdict
     const char *u = getenv("DM_NET_UPDATE_SAVE"), *f = getenv("DM_NET_MISMATCH_FILE");
-    if (!g_them.full || !g_me.full || !u || atoi(u) <= 0) return;
-    if (g_me.reached >= g_them.reached) { if (strcmp(g_me.cp, g_them.cp)) LOG("[net] saves: this save at %s, the other at %s (this one not behind)", g_me.cp, g_them.cp); return; }
+    if (!g_them.full || !g_me.full || !u || atoi(u) <= 0) return 0;
+    if (g_me.reached >= g_them.reached) { if (strcmp(g_me.cp, g_them.cp)) LOG("[net] saves: this save at %s, the other at %s (this one not behind)", g_me.cp, g_them.cp); return 0; }
     LOG("[net] saves: this save (%s, %d chapters) is behind the other's (%s, %d): warned, asked at the end of play", g_me.cp, g_me.reached, g_them.cp, g_them.reached);
     if (f && *f) { FILE *fp = fopen(f, "w"); if (fp) { fprintf(fp, "%s %d %s %d\n", g_me.cp, g_me.reached, g_them.cp, g_them.reached); fclose(fp); } }
     if (dm_front_save_mismatch) dm_front_save_mismatch();
+    return 1;
 }
 // Leave multiplayer (the warning's B / Esc): the link drops and that app is not met again this run
 void dm_link_leave(void) {
@@ -214,8 +244,9 @@ void dm_link_leave(void) {
 }
 // (views plan 3b) Video at run time, from both apps' choices: this app sends its view when the other is in efficiency mode (or a lite app); it shows the other's
 // view when it is in efficiency mode itself and the other shares. An older app (no choices after 3 s): as before (both). Nothing before the link is judged
-int dm_link_video_send(void) { pthread_mutex_lock(&g_lm); int r = g_up && (g_them.got ? (!g_them.full || g_them.eff || g_fast) : g_ldn_told); pthread_mutex_unlock(&g_lm); return r; }
-int dm_link_video_recv(void) { pthread_mutex_lock(&g_lm); int r = !g_them.got || g_fast || (g_me.eff && g_them.full && g_them.share); pthread_mutex_unlock(&g_lm); return r; }
+int dm_link_video_send(void) { pthread_mutex_lock(&g_lm); int r = g_up && (g_them.got ? (!g_them.full || g_them.eff || (g_fast && g_me.share)) : g_ldn_told); pthread_mutex_unlock(&g_lm); return r; }
+int dm_link_video_recv(void) { pthread_mutex_lock(&g_lm); int r = !g_them.got || (g_fast && g_them.share) || (g_me.eff && g_them.full && g_them.share); pthread_mutex_unlock(&g_lm); return r; }
+int dm_link_fast(void) { return g_fast && !g_down; }   // both games run at 60: this device draws its own view only (fullsplit_apple.c wide_native_tick)
 int dm_link_partner_lite(void) { pthread_mutex_lock(&g_lm); int r = g_up && g_them.got && !g_them.full; pthread_mutex_unlock(&g_lm); return r; }   // (a lite app: it plays player 2 here)
 int dm_link_note(char *out, size_t n) { pthread_mutex_lock(&g_lm); int r = g_note[0] != 0; if (out && n) strlcpy(out, g_note, n); pthread_mutex_unlock(&g_lm); return r; }
 // Who hosts: the app whose save reached the chosen chapter when only one did; else the lower HELLO key. 1 this app, 0 the other, -1 not known
@@ -418,6 +449,7 @@ static void *link_thread(void *arg) {
         pthread_mutex_lock(&g_lm);
         if (!g_up && !g_gave_up && t - g_last_hello_sent > 0.25) send_hello();
         if (g_up && t - g_last_keepalive > 1.0) { uint8_t k = 'K'; seal_send(&k, 1); g_last_keepalive = t; }
+        lite_rate();
         if (g_up && t - g_up_t < 10 && t - g_caps_t >= 1.0) { g_caps_t = t; caps_send(); }
         {   // (24 Dec) a refused pair (games at 30 and 60): the reason again every 25 s, the first may come during the opening film
             static double said; void dm_front_notice(const char *, const char *) __attribute__((weak));
@@ -527,7 +559,7 @@ static void *link_thread(void *arg) {
                 else if (ch == PAUSE_BACK) { LOG("[net] pause: the partner is back after %.1f s: the game goes on", waited); pause_game(0, 0); }
                 continue;
             }
-            if (pn >= 2 && pt[0] == 0xC5) { rate_down("The other device could not keep up at 60 fps."); pthread_mutex_unlock(&g_lm); continue; }
+            if (pn >= 2 && pt[0] == 0xC5) { rate_down("The other device cannot play at 60 fps at the moment."); pthread_mutex_unlock(&g_lm); continue; }
             if (pn >= 2 && pt[0] == 0xC1) {   // the other app's choices
                 caps_parse((const char *)pt + 1, pn - 1, &g_them);
                 if (g_verdict < 0) {
@@ -540,15 +572,21 @@ static void *link_thread(void *arg) {
                         LOG("[net] link: Quick Match pair not allowed: dropped, looking for another player");
                         pthread_mutex_unlock(&g_lm); continue;
                     }
-                    if (!ok) { void dm_front_link_note(const char *) __attribute__((weak)); snprintf(g_note, sizeof g_note, "%s", why); if (dm_front_link_note && !step_clash(&g_me, &g_them)) dm_front_link_note(why);
-                               if (g_me.eff && g_them.full && !g_them.share) LOG("[net] link: efficiency mode without a sharing partner: this app draws both views (no video comes: dm_link_video_recv)"); }
+                    if (!ok) { void dm_front_link_note(const char *) __attribute__((weak)); snprintf(g_note, sizeof g_note, "%s", why); if (dm_front_link_note && !step_clash(&g_me, &g_them)) dm_front_link_note(why); }
+                    if (g_me.eff && g_them.full && !g_them.share) LOG("[net] link: the other app sends no picture: this app draws both views (dm_link_video_recv)");
                     g_verdict = step_clash(&g_me, &g_them) ? 0 : 1;   // 0: the game's network never starts (g_ldn_told)
                     if (!g_verdict) { LOG("[net] link: the games' steps differ (%d, %d): the game does not start", g_me.step, g_them.step); pthread_mutex_unlock(&g_lm);
                         void dm_front_notice(const char *, const char *) __attribute__((weak)); if (dm_front_notice) dm_front_notice("These two games cannot play together", why); continue; }
-                    save_check();
+                    int warned = save_check();
                     if (ok && !g_them.full && g_me.full) { void dm_front_notice(const char *, const char *) __attribute__((weak));   // a lite app: this Mac hosts it in the game's local GameShare
                         LOG("[net] link: the other player uses the lite app: it plays player 2 through the game's local GameShare");
-                        if (dm_front_notice) dm_front_notice("Your partner uses the Orbitals Share app", "Choose Play Local, GameShare in the game: they play player 2 and see their view from this Mac."); }
+                        if (dm_front_notice) dm_front_notice("An ExoLink player has joined you", "Choose Play Local in the game. They play as player 2 and see their own view."); }
+                    else if (ok && !warned && g_them.full && g_me.full) { void dm_front_notice(const char *, const char *) __attribute__((weak));   // (25 Dec) which menu to open was not said anywhere
+                        int dm_ldn_hosting(void) __attribute__((weak));
+                        // (25 Dec, user) each player their own part; both may press Play Online (hle_ldnnet.c both_host)
+                        const char *re = getenv("DM_NET_ROLE"); int host = re && !strcmp(re, "host") ? 1 : re && !strcmp(re, "join") ? 0 : host_me(), in = dm_ldn_hosting && dm_ldn_hosting();
+                        if (dm_front_notice) dm_front_notice("Another player has been found", host ? in ? "They will join you automatically." : "Open Play Online in the game now. The other player will join you automatically."
+                                                             : in ? "You will join their game automatically." : "Stay in the main menu. You will be invited automatically."); }
                     LOG("[net] link: %s hosts", host_me() ? "this app" : "the other app");
                 }
                 pthread_mutex_unlock(&g_lm); continue;

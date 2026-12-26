@@ -1,6 +1,6 @@
 # How online play works
 
-This page provides technical background. For instructions, see [Ways to play](ways-to-play.md#playing-online).
+This page provides technical background. For instructions, see [Ways to play](ways-to-play.md#3-online-both-have-the-game).
 
 ## The idea
 
@@ -24,6 +24,7 @@ On the Mac and iPhone, all of this is part of the nxnative host (`dm/host/hle_ld
 | Account | The online account checks succeed with a random account ID that changes every time the game starts. No real account is involved. |
 | Play Online | The game is instructed to create a **local wireless** session (`ShouldMakeLANSession`), and the online sign-in is reported as successful. The host then sees the game's normal online lobby: "PLAYER 1 Host, PLAYER 2 Invite player to continue". |
 | Invitation | As soon as the joining app detects the host's network, it passes an invitation to its own game. In Orbitals, an invitation is a short piece of JSON, `{"SessionId": "<32 hex digits>"}`, and the session ID is taken from the data advertised by the host. The host therefore never has to press INVITE; if they do, the joining app ignores the second invitation. |
+| Both open Play Online | Both games then host. The two apps agree on one host by the same rule, and the other app passes the invitation to its own game, which accepts it in its own lobby and joins. If the partner is an app of version 0.0.23 or older, which does not do this, the host itself gives way after 15 seconds. |
 | Joining | When the invited game asks for its friend's session, the app answers with the game's own local wireless search, which finds the host through our link. The game then joins as it would in the same room. |
 | Gameplay | The game's network driver, normally Nintendo's `NPLNNetDriver`, is replaced by Unreal's standard `IpNetDriver`, which runs over the virtual network (host 169.254.1.1, guest 169.254.1.2). |
 
@@ -52,6 +53,9 @@ All tests took place within one home network, using our own meeting point instea
 |---|---|
 | Mac and iPhone, by room code | Both players reached the level and could move; 30 fps on both sides |
 | Mac and iPhone, by friend code and Quick Match | The same result |
+| Both players open Play Online, Mac and Android | Joined within about 4 seconds, with the Mac as host and with the Android device as host; both reached the level |
+| Both players open Play Online, two copies on one Mac | Joined after about 4 seconds, whether at the same time or one after the other; about 19 seconds with version 0.0.23 as the partner |
+| Two copies on one Mac at 60 fps, a controller with two screens connected to one of them | Both games held 60 fps; each screen of the controller received 60 pictures a second. When the other player did not share their picture, both games changed to 30 fps together |
 | Two copies on one Mac at 60 fps | The first puzzles worked and stayed in step during about 20 minutes of play |
 | Mac and Android, by room code, friend code and Quick Match | The same result |
 | iPhone and Android, by room code | The same result |

@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
 Name=IgnitionDread ExoLink Builder
-Comment=Makes the ExoLink app from your own game file (v0.0.23)
+Comment=Makes the ExoLink app from your own game file (v0.0.24)
 Exec=@BIN_PATH@
 Icon=applications-games
 Terminal=false

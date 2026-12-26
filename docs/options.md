@@ -9,7 +9,7 @@ The first page contains the options most players need.
 | Option | Choices | Where | What it does |
 |---|---|---|---|
 | Graphics preset | High, Low, Performance, Custom | Mac, iPhone | High gives the sharp TV picture, Low the lighter handheld picture. Performance is the lightest and leaves out shadows. Changing any setting it controls switches the preset to Custom. |
-| Frame rate | 30 fps, 40 fps, 60 fps, 120 fps | Mac, iPhone | The game was made for 30 fps, which also runs coolest. 60 fps is smoother but needs a fast device. Online play runs at 30 fps, or at 60 fps between two Macs if both players switch this on. |
+| Frame rate | 30 fps, 40 fps, 60 fps | Mac, iPhone | 30 fps is the game's original speed and runs coolest. 60 fps is smoother but needs a fast device. When an inset, a second screen or another device shows the other player's view, 60 fps gives each player 30. Online play has its own rule: it runs at 30 fps unless two Macs both use 60 fps here and switch on 60 fps (experimental) on the Play online page. |
 | Render scale | 0.5 to 1.0 | Mac, iPhone | The resolution of the 3D picture. Lower values are faster but softer. |
 | 3D resolution | Game's own, 35 %, 40 %, 50 %, 60 %, 67 %, 75 %, 85 %, 100 %, 125 %, 133 %, 150 % | Mac, iPhone | The resolution of the 3D picture as a percentage of full size. Lower values are faster but softer; menus and text stay sharp. With dynamic resolution on, this is the upper limit. |
 | Console mode | Docked, Handheld | Mac, iPhone | Docked draws the sharper TV picture. Handheld is lighter, faster and cooler. |
@@ -38,8 +38,8 @@ Options for playing with a second device and for what each screen shows. See als
 
 | Option | Choices | Where | What it does |
 |---|---|---|---|
-| Second monitor | On / Off | Mac | Shows player 1 on the main screen and player 2 on a second one. Each player can change their own view with R3 and L3. |
-| Phone or handheld as your controller | On / Off | Mac, iPhone | Use a phone or handheld on the same Wi-Fi network as your controller. At first, this screen shows your view and the handheld shows the other player's. Requires the ExoLink app. |
+| Second monitor | On / Off | Mac | For a monitor or TV connected to this Mac. Shows player 1 on the main screen and player 2 on the second. Each player can change their own view with R3 and L3. Not needed for a phone or handheld. |
+| Phone or handheld as your controller | On / Off | Mac, iPhone | Use a phone or handheld on the same Wi-Fi network as your controller. It then controls player 1. At first, this screen shows your view and the handheld shows the other player's. Leave this off if someone else plays on the handheld. Requires the ExoLink app. |
 | Two gamepads | On / Off | Mac | Use two phones or handhelds, one for each player. Each shows its own player's view, while the TV starts in split screen. Player 1 can change the TV picture with D-pad up and down. |
 | TV split screen | Fill (centre of each view), Whole picture (bars), Off (black screen) | Mac | What the TV shows when two gamepads are in use: the centre of each player's view, the complete views with black bars, or a black screen to save graphics power. |
 | View buttons | On / Off | Mac, iPhone | During play, R3 or D-pad right switches between your view, your view with the other player's inset, and split screen. L3 swaps the two players. Online, D-pad left changes where the other player's picture comes from. When off, these buttons go to the game. |
@@ -93,11 +93,11 @@ Options for unusual screens and controllers, and for troubleshooting. Most playe
 | Gyro invert | None, Horizontal, Vertical, Both | Mac, iPhone | Reverses the direction of tilting if aiming feels the wrong way round. |
 | Press a button to join | On / Off | iPhone | The first person to press a button becomes player 1, the next becomes player 2. When off, the order in which the controllers were connected decides. |
 | Full screen each | On / Off | iPhone | When someone joins with a phone or handheld, each player gets a full-screen view instead of half of a split screen. |
-| Video in online play | On / Off | iPhone | Leave this on: *Share my picture online* and *Each device draws one player* on the *Play online* page need it. |
+| Video in online play | On / Off | iPhone | Leave this on: Share my picture online and Each device draws one player on the Play online page need it. |
 | Controllers in the background | On / Off | Mac | Controllers continue to work while another window is in front. The keyboard and mouse do not. |
 | Left stick dead zone | Default, Off, 5%, 10%, 15%, 20%, 25%, 30%, 40%, 50% | Mac, iPhone | How far the left stick must move before it has an effect. Raise this if your character moves by itself. |
 | Right stick dead zone | Default, Off, 5%, 10%, 15%, 20%, 25%, 30%, 40%, 50% | Mac, iPhone | How far the right stick must move before it has an effect. Raise this if the camera moves by itself. |
-| LAN play | On / Off | Mac, iPhone | The game's own multiplayer mode for devices on the same Wi-Fi network. You will be asked for access to your local network when you switch it on. |
+| LAN play | On / Off | Mac, iPhone | The game's own multiplayer mode for devices on the same Wi-Fi network that each have the full game. Not needed for ExoLink or for the Play online page. You will be asked for access to your local network when you switch it on. |
 | Picture timing | Low latency, Display link | Mac | Low latency makes the controls respond sooner. Display link is slightly smoother in a window. |
 | Show technical numbers | On / Off | Mac, iPhone | Displays frame times and memory use over the game. Only useful for troubleshooting. |
 
@@ -107,6 +107,7 @@ These features are not always reliable and are off by default. [Experimental fea
 | Option | Choices | Where | What it does |
 |---|---|---|---|
 | Frame generation | On / Off | Mac, iPhone | Displays 60 fps while the game itself runs at 30 fps. Smoother and cooler than true 60 fps, but the controls respond slightly more slowly and fast movement may smear. |
+| 120 fps | On / Off | Mac, iPhone | Only for local play, on a very fast device with a 120 Hz screen. Expect a low resolution, more heat, and drops below 120 in busy places. With a second device, each player gets 60 at best. Online play is not affected. |
 | Light streaming | On / Off | Mac | Draws both players' views in one wide picture and sends each screen its half, which is less work for the Mac. |
 | Play with a phone or handheld | On / Off | iPhone | Someone on the same Wi-Fi network can join as player 2 with the small ExoLink app and gets their own view. The iPhone then runs the game at 60 fps, 30 for each player, even while nobody is connected. It gets hot quickly, so this is best tried on a powerful iPhone with a cooler. |
 | Single tick, both players | On / Off | iPhone | Draws both players' views in one step and sends one of them to a second device. Expect 30 fps with one view, 24 fps with both and at times 20 fps in demanding scenes. The phone gets warm and the picture may stutter. |

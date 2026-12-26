@@ -520,7 +520,7 @@ struct LauncherRoot: View {
         case "online": OnlinePage(game: game) { page = "home" }
         case "tools": ToolsPage(game: game) { page = "home" }
         default:
-            TitleScreen(badge: "IgnitionDread · v0.0.23",
+            TitleScreen(badge: "IgnitionDread · v0.0.24",
                 tagline: game.app == nil ? "Put this launcher in the same folder as the game app, then open it again." : "A cooperative adventure in space, on your Mac",
                 chips: [("Game", game.gameStatus), ("Shaders", game.shaderStatus)], items: [
                 ("Play", "Start the game with these settings", { game.play(online: false) }),
@@ -528,7 +528,7 @@ struct LauncherRoot: View {
                 ("Settings", "Graphics, multiplayer, controls and more", { page = "settings" }),
                 ("Tools", "Saves, backups and bug reports", { page = "tools" }),
                 ("Quit", "", { NSApp.terminate(nil) })],
-                footer: "IgnitionDread v0.0.23 by UntetheredPenguin. Your own copy, recompiled on your Mac.")
+                footer: "IgnitionDread v0.0.24 by UntetheredPenguin. Your own copy, recompiled on your Mac.")
         }
     }
 }
@@ -1088,14 +1088,14 @@ struct BuilderRoot: View {
                 #endif
             }   // (tests)
         } else if page == "home" {
-            TitleScreen(badge: "IgnitionDread · v0.0.23", tagline: "Build the game for your Mac, iPhone and other devices from your own copy",
+            TitleScreen(badge: "IgnitionDread · v0.0.24", tagline: "Build the game for your Mac, iPhone and other devices from your own copy",
                 chips: [("Game file", nup.isEmpty ? "Not chosen" : (nupValid ? "Verified" : "Invalid")), ("Output", outFolder.isEmpty ? "Not chosen" : "Chosen")], items: [
                 ("Build", "Choose your game file and what to build", { page = "build" }),
                 ("Output", "Open the folder with the finished apps", {
                     if !outFolder.isEmpty { NSWorkspace.shared.open(URL(fileURLWithPath: outFolder)) }
                     else if let b = builderDir { NSWorkspace.shared.open(b.appendingPathComponent("out")) }
                 }),
-                ("Quit", "", { NSApp.terminate(nil) })], footer: "IgnitionDread v0.0.23 by UntetheredPenguin. Nothing is built until you press Start.", name: "Builder")
+                ("Quit", "", { NSApp.terminate(nil) })], footer: "IgnitionDread v0.0.24 by UntetheredPenguin. Nothing is built until you press Start.", name: "Builder")
         } else {
             Page(title: "Build", tabs: [], tab: $tab, back: { page = "home" }, detail: buildDetail, atTop: { buildIds.first == sel },
                  rowMove: { d in if let i = buildIds.firstIndex(of: sel), buildIds.indices.contains(i + d) { sel = buildIds[i + d] } },

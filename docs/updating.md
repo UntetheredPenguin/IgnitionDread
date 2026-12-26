@@ -1,8 +1,13 @@
 # Updating
 
-**Please move to version 0.0.23, whichever version you have now.** In earlier versions, some online settings stopped you from finding other players. From 0.0.23 onwards, updating is also much easier. Because the older apps have no update button, you need to install 0.0.23 by hand once.
+**Which version do you have now?**
 
-## Moving to 0.0.23
+- **0.0.23 or later:** use the **Check for updates** button; see [Updating with the button](#updating-with-the-button).
+- **0.0.22 or older:** these apps have no update button, so install the newest version by hand once, as described in the next section.
+
+If you play online, please update soon. In older versions, two players who both open *Play Online* wait for each other forever, and up to version 0.0.22 some online settings stopped you from finding other players at all.
+
+## Updating from 0.0.22 or older
 
 | You have | What to do | What is kept |
 |---|---|---|
@@ -13,9 +18,9 @@
 | **ExoLink on an iPhone or iPad** | Make it again with the ExoLink Builder, then sign and install it with the same Apple ID | Your settings and friends |
 | **ExoLink on Windows, Linux or Steam Deck** | Make it again with the ExoLink Builder and replace the old file | Your settings, friends and Steam entry |
 
-*Why does ExoLink on Android have to be uninstalled once?* Until now, each player's computer signed the app with a key of its own, and Android accepts an update only if the signature stays the same. From 0.0.23, everyone's ExoLink has the same signature.
+*Why does ExoLink on Android have to be uninstalled once?* Before 0.0.23, each player's computer signed the app with a key of its own, and Android accepts an update only if the signature stays the same. Since 0.0.23, everyone's ExoLink has the same signature.
 
-## After 0.0.23
+## Updating with the button
 
 Each app has a **Check for updates** button. It contacts GitHub only when you press it, and GitHub then sees your internet address, as with any website.
 
@@ -32,4 +37,4 @@ The first time you update on Android, you are asked to allow the app to install 
 
 **Is an update safe to install?** Every app checks that the update really comes from this project before it uses it. If the check fails, nothing is installed and your current version keeps working.
 
-**Do both players need the same version?** Version 0.0.22 can still connect to 0.0.23. However, some of the improvements to Quick Match only work for the player who has updated, so it is best if both of you do.
+**Do both players need the same version?** Versions 0.0.22 and 0.0.23 can still connect to 0.0.24. However, some improvements only work fully if both of you have updated.

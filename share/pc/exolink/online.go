@@ -110,7 +110,7 @@ type choices struct {
 	reached               int
 }
 
-var chapterIDs = []string{"SettlementInterior", "FirstArrival", "MusicHulk", "ColourHulk", "GravityHulk", "PumpHulk", "CargoShip", "ShipGraveyard", "FactoryTrench", "SecretGardens", "TogenBossFight"}
+var chapterIDs = []string{"SettlementInterior", "FirstArrival", "MusicHulk", "ColourHulk", "GravityHulk", "PumpHulk", "CargoShip", "ShipGraveyard", "FactoryTrench", "SecretGardens", "TogenBossFight", "HangOut"}
 
 func chapterIndex(s string) int {
 	for i, c := range chapterIDs {
