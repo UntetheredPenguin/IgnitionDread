@@ -1,5 +1,6 @@
 // Lite mode (the native app's second tab): the lite client from share/ios (App.swift) without loading the game: find a Mac running Orbitals, play player 1 (gamepad + second screen) or player 2.
 import UIKit
+import SwiftUI
 import Network
 import GameController
 import AVFoundation
@@ -10,172 +11,34 @@ import Security
 
 // MARK: - Launcher
 
-final class LiteLauncherViewController: UIViewController, UITextFieldDelegate {
+/// Finds the games on this network and starts them; the pages are ExoHome (ExoLauncher.swift)
+final class LiteLauncherViewController: UIViewController {
     private var browser: NWBrowser?
     private var found: [(name: String, endpoint: NWEndpoint, online: Bool)] = []   // online: TXT online=1, a game in an online session (green)
     private var udpFound: [String: (name: String, host: String, port: UInt16, online: Bool, seen: TimeInterval)] = [:]
     private var udpFd: Int32 = -1
     private var udpRunning = false
-    var inLauncher = false   // inside the native launcher's page, which draws the background and the title
-    static let blue = UIColor(red: 0.18, green: 0.53, blue: 1, alpha: 1)
-    /// The look of the launchers: square corners
-    private func square(_ v: UIView) {
-        if let b = v as? UIButton, var c = b.configuration { c.cornerStyle = .fixed; c.background.cornerRadius = 0; b.configuration = c }
-        v.subviews.forEach(square)
-    }
-    private let hostStack = UIStackView(), searching = UILabel(), address = UITextField()
-    private var squared = false
-    private let cols = UIStackView()   // two columns, or one under the other when narrow (the native launcher's Lite mode pane)
-
-    override func viewDidLayoutSubviews() {
-        super.viewDidLayoutSubviews()
-        if !squared { squared = true; square(view) }
-        let narrow = view.bounds.width < 700
-        if (cols.axis == .vertical) != narrow { cols.axis = narrow ? .vertical : .horizontal; cols.distribution = narrow ? .fill : .fillEqually; cols.alignment = narrow ? .fill : .top }
-    }
+    let model = ExoModel()
+    private var endpoints: [String: NWEndpoint] = [:]
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        title = Bundle.main.bundleIdentifier?.hasSuffix(".native") == true ? "Second screen" : "Orbitals ExoLink"
-        view.backgroundColor = inLauncher ? .clear : UIColor(red: 0.027, green: 0.043, blue: 0.11, alpha: 1); view.tintColor = Self.blue
-        let scroll = UIScrollView(); scroll.translatesAutoresizingMaskIntoConstraints = false; view.addSubview(scroll)
-        cols.axis = .horizontal; cols.spacing = 32; cols.alignment = .top; cols.distribution = .fillEqually
-        cols.translatesAutoresizingMaskIntoConstraints = false; scroll.addSubview(cols)
-        NSLayoutConstraint.activate([
-            scroll.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor, constant: 16), scroll.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -16),
-            scroll.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor), scroll.bottomAnchor.constraint(equalTo: view.bottomAnchor),
-            cols.leadingAnchor.constraint(equalTo: scroll.contentLayoutGuide.leadingAnchor), cols.trailingAnchor.constraint(equalTo: scroll.contentLayoutGuide.trailingAnchor),
-            cols.topAnchor.constraint(equalTo: scroll.contentLayoutGuide.topAnchor, constant: 8), cols.bottomAnchor.constraint(equalTo: scroll.contentLayoutGuide.bottomAnchor, constant: -16),
-            cols.widthAnchor.constraint(equalTo: scroll.frameLayoutGuide.widthAnchor),
-        ])
-        if let y = getenv("DM_LITE_SCROLL").flatMap({ Double(String(cString: $0)) }) { DispatchQueue.main.asyncAfter(deadline: .now() + 3) { scroll.setContentOffset(CGPoint(x: 0, y: y), animated: false) } }   // tests: photograph the lower part
-
-        let left = UIStackView(); left.axis = .vertical; left.spacing = 10
-        left.addArrangedSubview(text("Join a game running on another device in your home, using this device as a screen and controller. A green entry is an online game, in which you take control of that device's own player.", 15))
-        searching.text = "Looking for games on this Wi-Fi network…"; searching.textColor = .secondaryLabel; left.addArrangedSubview(searching)
-        hostStack.axis = .vertical; hostStack.spacing = 8; left.addArrangedSubview(hostStack)
-        left.addArrangedSubview(text("Not listed? Enter its address:", 15))
-        address.placeholder = "192.168.1.20"; address.text = Prefs.lastHost; address.borderStyle = .roundedRect
-        address.keyboardType = .URL; address.autocapitalizationType = .none; address.autocorrectionType = .no; address.returnKeyType = .go; address.delegate = self
-        let go = UIButton(configuration: .filled()); go.setTitle("Connect", for: .normal); go.addAction(UIAction { [weak self] _ in self?.connectTyped() }, for: .touchUpInside)
-        go.setContentHuggingPriority(.required, for: .horizontal); go.setContentCompressionResistancePriority(.required, for: .horizontal)   // the buttons keep their size; the fields take the rest
-        let row = UIStackView(arrangedSubviews: [address, go]); row.spacing = 8; left.addArrangedSubview(row)
-        if LiteLink.available { addOnline(left) }
-        cols.addArrangedSubview(left)
-
-        let right = UIStackView(); right.axis = .vertical; right.spacing = 10
-        right.addArrangedSubview(text("Controls", 20, bold: true))
-        right.addArrangedSubview(text("On-screen controls", 15))
-        let seg = UISegmentedControl(items: ["Auto", "On", "Off"])
-        seg.selectedSegmentIndex = ["auto", "on", "off"].firstIndex(of: Prefs.touchMode) ?? 0
-        seg.addAction(UIAction { _ in Prefs.touchMode = ["auto", "on", "off"][seg.selectedSegmentIndex] }, for: .valueChanged)
-        right.addArrangedSubview(seg)
-        right.addArrangedSubview(text("Auto hides them while you use a controller. Touch the screen to bring them back.", 12, secondary: true))
-        right.addArrangedSubview(text("Opacity", 15))
-        let op = UISlider(); op.minimumValue = 0.1; op.maximumValue = 1; op.value = Float(Prefs.opacity)
-        op.addAction(UIAction { _ in Prefs.opacity = Double(op.value) }, for: .valueChanged)
-        right.addArrangedSubview(op)
-        let nin = UISwitch(); nin.isOn = Prefs.nintendoLayout
-        nin.addAction(UIAction { _ in Prefs.nintendoLayout = nin.isOn }, for: .valueChanged)
-        let ninRow = UIStackView(arrangedSubviews: [text("Swap A/B and X/Y (Nintendo ↔ Xbox)", 15), nin]); ninRow.spacing = 8
-        right.addArrangedSubview(ninRow)
-        right.addArrangedSubview(text("When off, buttons are matched by position, as on an Xbox-style controller.", 12, secondary: true))
-        let fovVal = text("", 15)
-        func refreshFovLabel() { fovVal.text = Prefs.fov.map { String(format: "%.1f", $0) } ?? "Host's default" }
-        refreshFovLabel()
-        let fovDec = UIButton(configuration: .gray()); fovDec.setTitle("−", for: .normal)
-        let fovInc = UIButton(configuration: .gray()); fovInc.setTitle("+", for: .normal)
-        let fovDef = UIButton(configuration: .gray()); fovDef.setTitle("Default", for: .normal)
-        fovDec.addAction(UIAction { _ in let cur = Prefs.fov ?? 1.0; Prefs.fov = max(-0.6, (((cur - 0.1) * 10).rounded() / 10)); refreshFovLabel() }, for: .touchUpInside)
-        fovInc.addAction(UIAction { _ in let cur = Prefs.fov ?? 1.0; Prefs.fov = min(3.0, (((cur + 0.1) * 10).rounded() / 10)); refreshFovLabel() }, for: .touchUpInside)
-        fovDef.addAction(UIAction { _ in Prefs.fov = nil; refreshFovLabel() }, for: .touchUpInside)
-        let fovRow = UIStackView(arrangedSubviews: [fovVal, fovDec, fovInc, fovDef]); fovRow.spacing = 6; for b in [fovDec, fovInc, fovDef] { b.setContentCompressionResistancePriority(.required, for: .horizontal); b.setContentHuggingPriority(.required, for: .horizontal) }   // the label on its own line above: in one row everything was squashed
-        right.addArrangedSubview(text("Field of view (higher values show more)", 15))
-        right.addArrangedSubview(fovRow)
-        let hud = UISwitch(); hud.isOn = Prefs.hud
-        hud.addAction(UIAction { _ in Prefs.hud = hud.isOn }, for: .valueChanged)
-        let hudRow = UIStackView(arrangedSubviews: [text("Show frame rate, delay and player", 15), hud]); hudRow.spacing = 8
-        right.addArrangedSubview(hudRow)
-        right.addArrangedSubview(text("During play, tap the thin bar on the left or press Select + Start to open the menu, where you can also leave the game.", 12, secondary: true))
-        cols.addArrangedSubview(right)
-    }
-
-    // MARK: online (room code, friends, Quick Match; the native app only: LiteLinkNative.swift)
-    private let friendStack = UIStackView(), roomField = UITextField(), nameField = UITextField(), codeField = UITextField()
-    private var chapter = UserDefaults.standard.string(forKey: "chapter") ?? "SettlementInterior"
-    private static var chapters: [(String, String)] { all + (UserDefaults.standard.bool(forKey: "bonus") ? [("HangOut", "???")] : []) }   // (25 Dec) once this player has seen the credits with somebody (INFO "done")
-    private static let all = [("any", "Any chapter"), ("SettlementInterior", "Chapter 1: The Settlement"), ("FirstArrival", "Chapter 2: Asteroid Fields"), ("MusicHulk", "Chapter 3: Deep Matter Caves, rhythm"),
-        ("ColourHulk", "Chapter 4: Deep Matter Caves, lasers"), ("GravityHulk", "Chapter 5: Deep Matter Caves, core"), ("PumpHulk", "Chapter 6: Frozen Depths"), ("CargoShip", "Chapter 7: The Drone Carrier"),
-        ("ShipGraveyard", "Chapter 8: The Ship Graveyard"), ("FactoryTrench", "Chapter 9: The Forge"), ("SecretGardens", "Chapter 10: Secret Gardens"), ("TogenBossFight", "Chapter 11: One Mind Machine")]   // as the Android lite
-
-    private func addOnline(_ left: UIStackView) {
-        left.setCustomSpacing(20, after: left.arrangedSubviews.last!)
-        left.addArrangedSubview(text("Over the internet", 20, bold: true))
-        left.addArrangedSubview(text("The other player shares their game with you. In their launcher, under Play Online, they switch on \"Share my picture online\" and give you the four words of the room code.", 12, secondary: true))
-        func field(_ f: UITextField, _ hint: String) { f.placeholder = hint; f.borderStyle = .roundedRect; f.autocapitalizationType = .none; f.autocorrectionType = .no; f.delegate = self }
-        field(roomField, "room code: four words"); roomField.text = UserDefaults.standard.string(forKey: "room")
-        let join = UIButton(configuration: .filled()); join.setTitle("Join", for: .normal)
-        join.addAction(UIAction { [weak self] _ in self?.joinRoom() }, for: .touchUpInside)
-        join.setContentHuggingPriority(.required, for: .horizontal); join.setContentCompressionResistancePriority(.required, for: .horizontal)
-        let r1 = UIStackView(arrangedSubviews: [roomField, join]); r1.spacing = 8; left.addArrangedSubview(r1)
-        left.addArrangedSubview(text("Friends", 15, bold: true))
-        friendStack.axis = .vertical; friendStack.spacing = 6; left.addArrangedSubview(friendStack); renderFriends()
-        field(nameField, "name"); field(codeField, "friend code: XXXX-XXXX-XXXX-XXXX"); codeField.autocapitalizationType = .allCharacters
-        let add = UIButton(configuration: .tinted()); add.setTitle("Add friend", for: .normal)
-        add.addAction(UIAction { [weak self] _ in self?.addFriend() }, for: .touchUpInside)
-        add.setContentHuggingPriority(.required, for: .horizontal); add.setContentCompressionResistancePriority(.required, for: .horizontal)
-        let r2 = UIStackView(arrangedSubviews: [nameField, codeField, add]); r2.spacing = 8; nameField.widthAnchor.constraint(equalTo: codeField.widthAnchor, multiplier: 0.5).isActive = true
-        left.addArrangedSubview(r2)
-        let mine = LiteLink.friendCode?(LiteLink.identityKey()) ?? "(unavailable)"
-        let my = text("Your friend code: \(mine)  (add each other's codes)", 12, secondary: true); left.addArrangedSubview(my)
-        let ch = UIButton(configuration: .gray())
-        func chTitle() -> String { Self.chapters.first { $0.0 == chapter }?.1 ?? "Any chapter" }
-        ch.setTitle(chTitle(), for: .normal); ch.showsMenuAsPrimaryAction = true
-        ch.menu = UIMenu(children: Self.chapters.map { c in UIAction(title: c.1) { [weak self, weak ch] _ in self?.chapter = c.0; UserDefaults.standard.set(c.0, forKey: "chapter"); ch?.setTitle(c.1, for: .normal) } })
-        let quick = UIButton(configuration: .filled()); quick.setTitle("Quick Match", for: .normal)
-        quick.addAction(UIAction { [weak self] _ in guard let self else { return }; self.goLink("quick:\(self.chapter)", "Quick Match") }, for: .touchUpInside)
-        quick.setContentHuggingPriority(.required, for: .horizontal); quick.setContentCompressionResistancePriority(.required, for: .horizontal)
-        let r3 = UIStackView(arrangedSubviews: [ch, quick]); r3.spacing = 8; left.addArrangedSubview(r3)
-    }
-
-    private func renderFriends() {
-        friendStack.arrangedSubviews.forEach { $0.removeFromSuperview() }
-        let fs = Friends.load()
-        if fs.isEmpty { friendStack.addArrangedSubview(text("You have no friends yet. Add one using their friend code.", 12, secondary: true)) }
-        for (i, f) in fs.enumerated() {
-            let l = text("\(f.name)\n\(f.code)", 13)
-            let play = UIButton(configuration: .filled()); play.setTitle("Play", for: .normal)
-            play.addAction(UIAction { [weak self] _ in self?.goLink("friend:\(f.code)", f.name) }, for: .touchUpInside)
-            let rm = UIButton(configuration: .gray()); rm.setTitle("Remove", for: .normal)
-            rm.addAction(UIAction { [weak self] _ in var a = Friends.load(); if i < a.count { a.remove(at: i) }; Friends.save(a); self?.renderFriends() }, for: .touchUpInside)
-            let row = UIStackView(arrangedSubviews: [l, play, rm]); row.spacing = 8; row.alignment = .center
-            friendStack.addArrangedSubview(row)
-        }
-    }
-
-    private func addFriend() {
-        guard let c = Friends.normalise(codeField.text ?? "") else { codeField.text = ""; codeField.placeholder = "16 characters: XXXX-XXXX-XXXX-XXXX"; return }
-        let n = (nameField.text ?? "").trimmingCharacters(in: .whitespaces)
-        var a = Friends.load().filter { $0.code != c }; a.append((n.isEmpty ? c : n, c)); Friends.save(a)
-        nameField.text = ""; codeField.text = ""; view.endEditing(true); renderFriends()
-    }
-
-    private func joinRoom() {
-        let c = (roomField.text ?? "").trimmingCharacters(in: .whitespaces).lowercased().replacingOccurrences(of: " ", with: "-")
-        guard c.split(separator: "-").count >= 4 else { roomField.text = ""; roomField.placeholder = "four words, e.g. kato-mire-subo-lane"; return }
-        UserDefaults.standard.set(c, forKey: "room"); goLink(c, c)
+        view.backgroundColor = UIColor(red: 0.027, green: 0.043, blue: 0.11, alpha: 1)
+        model.join = { [weak self] d, p1, own in guard let self, let ep = self.endpoints[d.id] else { return }; self.go(ep, d.name, gamepad: p1, tvown: own) }
+        model.address = { [weak self] in self?.connectTyped($0) }
+        model.link = { [weak self] in self?.goLink($0, $1) }
+        // tests: DM_LITE_PAGE=address|online|options[/<tab>], DM_LITE_FAKE=<n> made-up devices (an iPhone takes no taps from a script)
+        if let p = getenv("DM_LITE_PAGE").map({ String(cString: $0).split(separator: "/").map(String.init) }), let f = p.first { model.open(f, p.count > 1 ? Int(p[1]) ?? 0 : 0) }
+        let h = UIHostingController(rootView: ExoHome(m: model)); h.view.backgroundColor = .clear; addChild(h); view.addSubview(h.view)
+        h.view.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([h.view.leadingAnchor.constraint(equalTo: view.leadingAnchor), h.view.trailingAnchor.constraint(equalTo: view.trailingAnchor), h.view.topAnchor.constraint(equalTo: view.topAnchor), h.view.bottomAnchor.constraint(equalTo: view.bottomAnchor)])
+        h.didMove(toParent: self); render()
     }
 
     private func goLink(_ code: String, _ name: String) {
         fputs("lite: online \(code)\n", stderr)
         let s = LiteStreamViewController(link: code, name: name); s.modalPresentationStyle = .fullScreen
         present(s, animated: true)
-    }
-
-    private func text(_ s: String, _ size: CGFloat, bold: Bool = false, secondary: Bool = false) -> UILabel {
-        let l = UILabel(); l.text = s; l.numberOfLines = 0
-        l.font = UIFont(name: bold ? "Barlow-ExtraBoldItalic" : "Barlow-Regular", size: size + 1) ?? (bold ? .boldSystemFont(ofSize: size) : .systemFont(ofSize: size)); l.textColor = secondary ? .secondaryLabel : .label
-        return l
     }
 
     override func viewWillAppear(_ animated: Bool) {
@@ -193,7 +56,7 @@ final class LiteLauncherViewController: UIViewController, UITextFieldDelegate {
             }
         }
         b.stateUpdateHandler = { [weak self] st in
-            if case .failed = st { DispatchQueue.main.async { self?.searching.text = "The network search failed. Allow Local Network access in Settings, or connect using an address." } }
+            if case .failed = st { DispatchQueue.main.async { self?.model.note = "The network search failed. Allow Local Network access in Settings, or type an address." } }
         }
         b.start(queue: .main); browser = b
         startUdpDiscovery()
@@ -320,44 +183,25 @@ final class LiteLauncherViewController: UIViewController, UITextFieldDelegate {
     }
 
     private func render() {
-        hostStack.arrangedSubviews.forEach { $0.removeFromSuperview() }
         var items = found
         let seenNames = Set(found.map { $0.name })
         for u in udpFound.values.sorted(by: { $0.name < $1.name }) where !seenNames.contains(u.name) {
-            if let host = NWEndpoint.Host(u.host) as NWEndpoint.Host?, let port = NWEndpoint.Port(rawValue: u.port) {
-                items.append((name: u.name, endpoint: .hostPort(host: host, port: port), online: u.online))
-            }
+            if let port = NWEndpoint.Port(rawValue: u.port) { items.append((name: u.name, endpoint: .hostPort(host: NWEndpoint.Host(u.host), port: port), online: u.online)) }
         }
-        searching.text = items.isEmpty ? "Looking for games on this Wi-Fi network…" : "Found:"
-        for f in items {
-            var c = UIButton.Configuration.filled(); c.title = f.name; c.subtitle = f.online ? "online: play as its main player" : "on this network"
-            c.image = UIImage(systemName: "desktopcomputer"); c.imagePadding = 8
-            c.baseBackgroundColor = f.online ? UIColor(red: 0.18, green: 0.49, blue: 0.20, alpha: 1) : UIColor(red: 0.106, green: 0.173, blue: 0.4, alpha: 1); c.cornerStyle = .fixed; c.background.cornerRadius = 0; c.background.strokeColor = f.online ? .clear : UIColor(red: 0.227, green: 0.318, blue: 0.612, alpha: 1)
-            let b = UIButton(configuration: c); b.contentHorizontalAlignment = .leading
-            let ep = f.endpoint, name = f.name, online = f.online
-            b.addAction(UIAction { [weak self] _ in if online { self?.go(ep, name, gamepad: true, tvown: true) } else { self?.start(ep, name) } }, for: .touchUpInside)
-            hostStack.addArrangedSubview(b)
-        }
+        if let n = getenv("DM_LITE_FAKE").flatMap({ Int(String(cString: $0)) }) { items = ["Living room Mac", "Sam's Mac", "Retroid Pocket 6"].prefix(n).enumerated().map { (name: $1, endpoint: .hostPort(host: "192.0.2.1", port: 47800), online: $0 == 1) } }
+        endpoints = [:]; var out: [ExoDevice] = []
+        for (i, f) in items.enumerated() { let id = "\(i)|\(f.name)"; endpoints[id] = f.endpoint; out.append(ExoDevice(id: id, name: f.name, online: f.online)) }
+        if out != model.devices { model.devices = out }
     }
 
-    func textFieldShouldReturn(_ t: UITextField) -> Bool { if t === address { connectTyped() } else if t === roomField { joinRoom() } else { t.resignFirstResponder() }; return true }
-
-    private func connectTyped() {
-        var a = (address.text ?? "").trimmingCharacters(in: .whitespaces)
+    private func connectTyped(_ typed: String) {
+        var a = typed.trimmingCharacters(in: .whitespaces)
         guard !a.isEmpty else { return }
         Prefs.lastHost = a
         var port: UInt16 = 47800
         if let c = a.lastIndex(of: ":"), a.firstIndex(of: ":") == c, let p = UInt16(a[a.index(after: c)...]) { port = p; a = String(a[..<c]) }
-        start(.hostPort(host: NWEndpoint.Host(a), port: NWEndpoint.Port(rawValue: port)!), a)
-    }
-
-    /// Blue (a game on this network): player 1 (this iPhone is its main controller and second screen; the Mac must allow it) or player 2
-    private func start(_ ep: NWEndpoint, _ name: String) {
-        let a = UIAlertController(title: name, message: "Play as", preferredStyle: .alert)
-        a.addAction(UIAlertAction(title: "Player 1 (main controller and second screen)", style: .default) { [weak self] _ in self?.go(ep, name, gamepad: true, tvown: false) })
-        a.addAction(UIAlertAction(title: "Player 2", style: .default) { [weak self] _ in self?.go(ep, name, gamepad: false, tvown: false) })
-        a.addAction(UIAlertAction(title: "Cancel", style: .cancel))
-        present(a, animated: true)
+        guard let np = NWEndpoint.Port(rawValue: port) else { return }
+        let d = ExoDevice(id: "typed", name: a, online: false); endpoints[d.id] = .hostPort(host: NWEndpoint.Host(a), port: np); model.chosen = d; model.open("join")
     }
 
     func go(_ ep: NWEndpoint, _ name: String, gamepad: Bool, tvown: Bool) {
@@ -374,7 +218,7 @@ final class LiteStreamViewController: UIViewController, ShareConnectionDelegate,
     private let gamepad: Bool, tvown: Bool   // player 1 as the Mac's main controller (SETTINGS gamepad); tvown: green, the Mac's window keeps its own view
     private let videoLayer1 = AVSampleBufferDisplayLayer(), feeder1 = H264Feeder()   // stream 1: the other player's view
     private var gotKey1 = false, have1 = false
-    // The views (24 Dec 2026: one rule for every device): 0 one player whole, 1 one player whole with the other small, 2 split screen. R3 or D-pad right: the next one; L3: swaps the players
+    // The views (24 Dec 2026: one rule for every device): 0 one player whole, 1 one player whole with the other small, 2 split screen. R3: the next one; L3: swaps the players
     private var viewMode = 0, swapped = false, viewPrev: UInt64 = 0
     private var homeSwap = false, viewChosen = false
     private var mySide = -1   // INFO "side": my half in the game's split screen, 0 left, 1 right
@@ -511,13 +355,13 @@ final class LiteStreamViewController: UIViewController, ShareConnectionDelegate,
     }
 
     /// The pictures: stream 0 (this player's view) and, once it comes, stream 1 (the other's) by viewMode: one large and the other small in a corner, or side by side
-    /// L3, R3 and, in play, D-pad right (controller and touch buttons alike) change this device's view; they do not go to the host
+    /// L3 and R3 (controller and touch buttons alike) change this device's view and do not go to the host. The D-pad always does: it changes the host's screen (27 Dec 2026, BUG-080)
     private func viewKeys(_ b: UInt64) -> UInt64 {
         guard have1 else { viewPrev = 0; return b }
-        let now = b & (PadState.RS | PadState.LS | PadState.RIGHT), down = now & ~viewPrev; viewPrev = now
-        let play = layoutSplit == true, mask = PadState.RS | PadState.LS | (play ? PadState.RIGHT : 0)
+        let now = b & (PadState.RS | PadState.LS), down = now & ~viewPrev; viewPrev = now
+        let mask = PadState.RS | PadState.LS
         guard down & mask != 0, layoutSplit != false else { return b & ~mask }   // one full picture (menus, films): the view cannot be changed
-        if down & mask & (PadState.RS | PadState.RIGHT) != 0 { viewChosen = true; viewMode = (viewMode + 1) % 3; if viewMode == 0 { swapped = homeSwap } } else if viewMode != 2 { viewChosen = true; swapped.toggle() } else { return b & ~mask }
+        if down & PadState.RS != 0 { viewChosen = true; viewMode = (viewMode + 1) % 3; if viewMode == 0 { swapped = homeSwap } } else if viewMode != 2 { viewChosen = true; swapped.toggle() } else { return b & ~mask }
         layoutVideo(); if hasHello { sendViews() }
         status.text = viewMode == 2 ? "Split screen" : (swapped ? "The other player's view" : "Your view") + (viewMode == 1 ? ", " + (swapped ? "yours" : "the other player") + " small" : "")
         fputs("lite: view \(viewMode)\(swapped ? ", the other player large" : "")\n", stderr)
@@ -545,13 +389,15 @@ final class LiteStreamViewController: UIViewController, ShareConnectionDelegate,
 
     /// VIEW: this iPhone's picture size for each stream (stream 1 only for player 1, the gamepad: the Mac then sends the other player's view too)
     private func sendViews(force: Bool = false) {
-        let s = view.window?.screen.scale ?? 3, w = Int(view.bounds.width * s), h = Int(view.bounds.height * s)
+        let s = view.window?.screen.scale ?? 3, h = Int(view.bounds.height * s)
         // (25 Dec) the large picture asks for the larger size: the host puts the interface into that one (the other player's after L3). Menus and films: stream 0 alone, whole
         let other = swapped && viewMode != 2 && have1 && layoutSplit != false
-        guard force || w != sentViewW || h != sentViewH || other != sentOther else { return }
-        sentViewW = w; sentViewH = h; sentOther = other
-        conn?.sendView(other ? w / 2 : w, other ? h / 2 : h, stream: 0)
-        conn?.sendView(w, h, stream: 1); conn?.requestKeyFrame()   // player 1 or 2: the other player's view as the second picture (dual screen)
+        let split = viewMode == 2 && have1 && layoutSplit != false   // (26 Dec) side by side: the host puts the interface into both, and at the edges of each half's own shape
+        let w = Int(view.bounds.width * s) / (split ? 2 : 1)
+        guard force || w != sentViewW || h != sentViewH || other != sentOther || split != sentSplit else { return }
+        sentViewW = w; sentViewH = h; sentOther = other; sentSplit = split
+        conn?.sendView(other ? w / 2 : w, other ? h / 2 : h, stream: 0, split: split)
+        conn?.sendView(w, h, stream: 1, split: split); conn?.requestKeyFrame()   // player 1 or 2: the other player's view as the second picture (dual screen)
     }
 
     private func updateTouchVisibility(controllerUsed: Bool) {
@@ -572,7 +418,7 @@ final class LiteStreamViewController: UIViewController, ShareConnectionDelegate,
     private var disconnected = false, hasHello = false, returnedToMenu = false
     private var lastRxMono: Double = 0
     private var disconnectedAt: Double?
-    private var sentViewW = -1, sentViewH = -1, sentOther = false, layoutSplit: Bool?
+    private var sentViewW = -1, sentViewH = -1, sentOther = false, sentSplit = false, layoutSplit: Bool?
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {   // auto: a touch brings the hidden controls back
         if Prefs.touchMode == "auto" && touch.isHidden { touch.isHidden = false }
@@ -590,7 +436,7 @@ final class LiteStreamViewController: UIViewController, ShareConnectionDelegate,
 
     private func read(_ g: GCExtendedGamepad) {
         var s = PadState()
-        let nin = Prefs.nintendoLayout
+        let nin = Prefs.byLetter(g.controller)
         func on(_ b: GCControllerButtonInput?, _ bit: UInt64) { if b?.isPressed == true { s.buttons |= bit } }
         on(g.buttonA, nin ? PadState.A : PadState.B); on(g.buttonB, nin ? PadState.B : PadState.A)
         on(g.buttonX, nin ? PadState.X : PadState.Y); on(g.buttonY, nin ? PadState.Y : PadState.X)
@@ -605,13 +451,13 @@ final class LiteStreamViewController: UIViewController, ShareConnectionDelegate,
         DispatchQueue.main.async { self.padChanged(s) }
     }
 
-    /// Tests: DM_LITE_KEYS=R3,L3,RIGHT,... presses one button every 4 s once the two views are there
+    /// Tests: DM_LITE_KEYS=R3,L3,RIGHT,... presses one button every 4 s once the two views are there; B~9 holds it for 9 s
     private func testKeys() {
         guard let e = ProcessInfo.processInfo.environment["DM_LITE_KEYS"], !e.isEmpty else { return }
-        let m: [String: UInt64] = ["R3": PadState.RS, "L3": PadState.LS, "RIGHT": PadState.RIGHT, "UP": PadState.UP, "DOWN": PadState.DOWN]
-        for (i, k) in e.split(separator: ",").enumerated() { guard let b = m[String(k)] else { continue }
+        let m: [String: UInt64] = ["R3": PadState.RS, "L3": PadState.LS, "RIGHT": PadState.RIGHT, "UP": PadState.UP, "DOWN": PadState.DOWN, "LEFT": PadState.LEFT, "A": PadState.A, "B": PadState.B]
+        for (i, w) in e.split(separator: ",").enumerated() { let t = w.split(separator: "~"), k = String(t[0]), hold = t.count > 1 ? Double(t[1]) ?? 0.2 : 0.2; guard let b = m[k] else { continue }
             DispatchQueue.main.asyncAfter(deadline: .now() + 6 + 4 * Double(i)) { [weak self] in guard let self else { return }; fputs("lite: test key \(k)\n", stderr); var p = self.padState; p.buttons |= b; self.padChanged(p)
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { var q = self.padState; q.buttons &= ~b; self.padChanged(q) } } }
+                DispatchQueue.main.asyncAfter(deadline: .now() + hold) { var q = self.padState; q.buttons &= ~b; self.padChanged(q) } } }
     }
     private func padChanged(_ s: PadState) {
         let now = CACurrentMediaTime(), prev = padState.buttons
@@ -679,8 +525,8 @@ final class LiteStreamViewController: UIViewController, ShareConnectionDelegate,
     }
     func camStep(_ dir: Int) { Prefs.camSpeed = max(30, min(100, Prefs.camSpeed + dir * 2)); showToggles() }
     func hudToggle() { Prefs.hud.toggle(); if !Prefs.hud && gotKey { status.text = "" }; showToggles() }
-    func nintendoToggle() { Prefs.nintendoLayout.toggle(); showToggles() }
-    private func showToggles() { menu.setToggles(touch: ["auto": "Auto", "on": "On", "off": "Off"][Prefs.touchMode] ?? "Auto", cam: Prefs.camSpeed, hud: Prefs.hud, nintendo: Prefs.nintendoLayout) }
+    func nintendoToggle() { let o = ["auto", "place", "letter"]; Prefs.padLayout = o[((o.firstIndex(of: Prefs.padLayout) ?? 0) + 1) % 3]; showToggles() }
+    private func showToggles() { menu.setToggles(touch: ["auto": "Auto", "on": "On", "off": "Off"][Prefs.touchMode] ?? "Auto", cam: Prefs.camSpeed, hud: Prefs.hud, layout: ["auto": "Auto", "place": "Nintendo", "letter": "Xbox"][Prefs.padLayout] ?? "Auto") }
 
     func fovStep(_ dir: Int) {
         let k = max(fovMin, min(fovMax, ((fovK + Double(dir) * 0.1) * 10).rounded() / 10))
@@ -724,7 +570,20 @@ final class LiteStreamViewController: UIViewController, ShareConnectionDelegate,
             if let k = Prefs.fov { self.conn?.sendFov(k) }
         }
     }
+    // (27 Dec 2026; BUG-077) what the host wants said over the picture: 1 it is still in its menus, 2 this device is the host's own controller and somebody has joined
+    private var noteLabel: UILabel?
+    private func showNote(_ n: Int) {
+        guard n == 1 || n == 2 else { noteLabel?.isHidden = true; return }
+        if noteLabel == nil {
+            let l = UILabel(); l.font = UIFont(name: "Barlow-SemiBold", size: 17) ?? .boldSystemFont(ofSize: 17); l.textColor = .white; l.textAlignment = .center; l.numberOfLines = 2; l.backgroundColor = UIColor(red: 0.027, green: 0.043, blue: 0.11, alpha: 0.9)
+            l.translatesAutoresizingMaskIntoConstraints = false; view.addSubview(l); noteLabel = l
+            NSLayoutConstraint.activate([l.centerXAnchor.constraint(equalTo: view.centerXAnchor), l.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -30), l.widthAnchor.constraint(lessThanOrEqualTo: view.widthAnchor, multiplier: 0.8), l.heightAnchor.constraint(greaterThanOrEqualToConstant: 46)])
+        }
+        noteLabel?.text = n == 1 ? "   Waiting for the host to start the game   " : "   An ExoLink player has joined you. Press Play Online to start.   "; noteLabel?.isHidden = false
+    }
     func shareInfo(_ o: [String: Any]) {
+        let nt = (o["note"] as? NSNumber)?.intValue ?? 0; DispatchQueue.main.async { self.showNote(nt) }
+        if o["note"] != nil && o.count == 1 { return }   // (only this)
         func num(_ k: String, _ d: Double) -> Double { (o[k] as? NSNumber)?.doubleValue ?? d }
         if num("done", 0) > 0 { UserDefaults.standard.set(true, forKey: "bonus") }
         let k = num("fov", 1), mn = num("fov_min", -0.6), mx = num("fov_max", 3), ac = num("across", 0), gm = num("game_across", 0), fs = num("fs", 0) != 0
@@ -817,13 +676,11 @@ final class LiteRumble {
     }
 }
 
-/// The Lite mode tab inside the SwiftUI launcher
-import SwiftUI
+/// ExoLink inside the game app's SwiftUI launcher
 struct LiteTab: UIViewControllerRepresentable {
-    func makeUIViewController(context: Context) -> UINavigationController {
-        let v = LiteLauncherViewController(); v.inLauncher = true; let n = UINavigationController(rootViewController: v); n.overrideUserInterfaceStyle = .dark; n.setNavigationBarHidden(true, animated: false); n.view.backgroundColor = .clear; return n
-    }
-    func updateUIViewController(_ c: UINavigationController, context: Context) {}
+    let back: () -> Void
+    func makeUIViewController(context: Context) -> LiteLauncherViewController { let v = LiteLauncherViewController(); v.model.inside = true; v.model.back = back; return v }
+    func updateUIViewController(_ c: LiteLauncherViewController, context: Context) {}
 }
 
 /// Tests: DM_LITE_AUTO=host[:port] with DM_LITE_PLAYER=1|2 (and DM_LITE_TVOWN=1) opens the lite stream at once, without the launcher or the game

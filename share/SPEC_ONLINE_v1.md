@@ -1,4 +1,4 @@
-# Orbitals online multiplayer: wire protocol, version 1 (draft 2026-11-30)
+# Orbitals online multiplayer: wire protocol, version 1 (written 2026-11-30, brought up to date for our version 0.0.25, 2026-12-27)
 
 For anyone building a compatible client (for example another port of the game). Two apps that follow this document can find each other, connect, play
 online, and stream video and sound to each other. Reference code: `dm/host/ldn_link.c` (link), `dm/host/ldn_rendezvous.c` (meeting point),
@@ -13,7 +13,7 @@ so old and new apps never meet instead of meeting and failing.
 | Session | Apps | What crosses the link |
 |---|---|---|
 | Online play | both run the game | the game's local-wireless traffic (section 4); optionally each player's own view as video (section 5, "Video in online play") |
-| Online GameShare | a host runs the game; the other runs a viewer (no game files) | the share stream (section 5): video of both players' views, sound, the viewer's pad |
+| Online GameShare (players see it as ExoLink over the internet) | a host runs the game; the other runs a viewer, the ExoLink app (no game files) | the share stream (section 5): video of both players' views, sound, the viewer's pad |
 
 ## 2. Finding the other app (meeting point)
 
@@ -26,11 +26,13 @@ random node ID (new each run) and the key; no name and no version string.
 Searching: start a round 3 s after start-up, then 5 s after each IPv4 round finishes, or 30 s after it started. A round still running is not restarted before
 120 s (restarting resets the DHT library's per-node retry counts, so with dead nodes a round would never finish and never announce).
 
-Two things we learned the hard way (25 Dec 2026):
+Three things we learned the hard way (25 and 27 Dec 2026):
 - An app is announced only when its round ends, so do not wait long for a node that does not answer. We ask again after 2 s, three times at most; with the library's 10 s, two apps needed 43 s
   to find each other instead of 13 s.
 - Friend and Quick Match keys contain the time: make them again when the day or the quarter-hour changes, or a waiting player is no longer found. An app with many tags must search all of them,
   for example 16 keys a round in turn.
+- The DHT keeps returning addresses of apps that are long gone, your own earlier runs among them. Keep a short list (ours has 16 places) and let a new address take the place of the oldest. Up to 0.0.24 a full list
+  ignored every new address, so a search could stay deaf for ever.
 
 | Mode | Key (BLAKE2b, 20-byte output, of the UTF-8 string) | Notes |
 |---|---|---|
@@ -56,6 +58,8 @@ Quick Match tags: an app announces and searches every tag it offers; two apps me
   host's INFO has carried `"done":1` (PROTOCOL.md). We have not been able to check the checkpoint name against a finished save.
 - **The chapter counts in Quick Match only.** With a friend or a room code say `ch=any` in 0xC1; otherwise two saves at different points are refused.
 - Who hosts in Quick Match online play: if exactly one of the two saves has reached the chosen chapter, that app; otherwise the app whose HELLO key (Y, section 3) is bytewise lower. With a room code or a friend, the role the player chose.
+- **An ExoLink player with a host in Play Online** (since 0.0.25). The host's player presses Play Online as always. If the partner says `full=0`, the host's app leaves the game's online lobby and opens the game's page for two
+  players on one device by itself; the ExoLink player is player 2 there. Until the game has started, the host sends INFO `{"note":1}` (PROTOCOL.md), so that the ExoLink player knows what they are waiting for. Nothing in this section's messages changed.
 - **Both players may open Play Online** (since 0.0.24). Each game then hosts and announces its network (`A`). The app that is not the host by the rule above hands its own game the invitation to the other's session, although that game is already in a lobby: the game leaves its lobby and joins. Tried
   again after 20 s; then the player is told to go back to the main menu. The host never moves, with one exception: if nobody has joined it 15 s after it saw the other's announcement, the partner is an app that does not know this rule, and the host gives way in the same way.
 
@@ -198,3 +202,4 @@ play). The other player's view is captured without the game's interface and prom
 - 2026-12-25: `max` in 0xC1 and message 0xC5 described (sent by the reference apps since 0.0.21; older apps ignore both).
 - 2026-12-25, reference apps 0.0.23: section 5.0 (allowed pairs, `eff` as a wish, player 2 only) and the Quick Match kinds. No message changed; the rules for answering them did.
 - 2026-12-25, reference apps 0.0.24: both players may open Play Online; the chapter counts in Quick Match only, new default chapter, HangOut; views at 60; who hosts described completely; the optional SETTINGS field `large` (section 5). Nothing else in the messages changed.
+- 2026-12-27, reference apps 0.0.25: Play Online with an ExoLink player; a full address list lets its oldest entry go (both section 2); from PROTOCOL.md the optional fields INFO `note`, HELLO `app` and the flags byte of VIEW, which also cross the link. 0.0.24 and 0.0.25 work together.

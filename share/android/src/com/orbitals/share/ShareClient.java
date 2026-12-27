@@ -198,10 +198,10 @@ final class ShareClient {
 
     void requestKeyFrame() { sendAsync(C_KEYFRAME, new byte[0]); }
 
-    /** VIEW: the area a stream is shown in (u16 w, h, u8 stream); the host sends that shape. Stream 1 asks for the other player's view; 0 x 0 stops it. */
-    void sendView(int w, int h, int stream) {
-        ByteBuffer b = ByteBuffer.allocate(5).order(ByteOrder.LITTLE_ENDIAN);
-        b.putShort((short) w).putShort((short) h).put((byte) stream);
+    /** VIEW: the area a stream is shown in (u16 w, h, u8 stream, u8 flags: bit 0 = both are shown side by side); the host sends that shape. Stream 1 asks for the other player's view; 0 x 0 stops it. */
+    void sendView(int w, int h, int stream, boolean split) {
+        ByteBuffer b = ByteBuffer.allocate(6).order(ByteOrder.LITTLE_ENDIAN);
+        b.putShort((short) w).putShort((short) h).put((byte) stream).put((byte) (split ? 1 : 0));
         sendAsync(C_VIEW, b.array());
     }
 

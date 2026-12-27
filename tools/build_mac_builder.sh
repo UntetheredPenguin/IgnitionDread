@@ -1,5 +1,5 @@
 #!/bin/bash
-# Compiles the IgnitionDread PC-style Builder & Launcher Mac apps (v0.0.24) from pcstyle/PCStyle.swift.
+# Compiles the IgnitionDread PC-style Builder & Launcher Mac apps (v0.0.25) from pcstyle/PCStyle.swift.
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")/.." && pwd)
 PC="$HERE/pcstyle"
@@ -9,10 +9,12 @@ mkdir -p "$OUT"
 command -v swiftc >/dev/null || { echo "[ERROR] Xcode Command Line Tools (swiftc) required." >&2; exit 1; }
 swiftc -parse-as-library -O -target arm64-apple-macos14 -o "$OUT/PCStyle" "$PC/PCStyle.swift" "$PC/ReportMask.swift" "$PC/BuildProgress.swift"
 
-for kind in builder launcher; do
+kinds="builder launcher"; [ -z "${IGD_HELPER:-}" ] || kinds=builder   # installed in ~/IgnitionDread (pipeline/oneapp.sh): only the app that builds, under the name the player knows
+for kind in $kinds; do
   if [ "$kind" = "builder" ]; then
     NAME="IgnitionDread Builder"
     BID="org.ignitiondread.builder"
+    [ -z "${IGD_HELPER:-}" ] || NAME="Orbitals Builder"
     DEST="$HERE/$NAME.app"
   else
     NAME="IgnitionDread Launcher"
@@ -28,7 +30,7 @@ for kind in builder launcher; do
 <key>CFBundleExecutable</key><string>PCStyle</string>
 <key>CFBundleIdentifier</key><string>$BID</string>
 <key>CFBundleName</key><string>$NAME</string>
-<key>CFBundleShortVersionString</key><string>0.0.24</string>
+<key>CFBundleShortVersionString</key><string>0.0.25</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleIconFile</key><string>builder</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
@@ -41,5 +43,4 @@ P
 done
 
 rm -f "$OUT/PCStyle"
-echo "Built: $HERE/IgnitionDread Builder.app"
-echo "Built: $OUT/IgnitionDread Launcher.app"
+[ -n "${IGD_HELPER:-}" ] || { echo "Built: $HERE/IgnitionDread Builder.app"; echo "Built: $OUT/IgnitionDread Launcher.app"; }

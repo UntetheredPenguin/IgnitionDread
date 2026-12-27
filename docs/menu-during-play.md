@@ -21,11 +21,11 @@ All changes are remembered.
 | **Custom viewport** | Resizes or moves the picture, for example to keep it clear of your thumbs. It reveals three further options: **Picture size**, **Horizontal position** and **Vertical position** |
 | **Mute sound** | Turns off the game's sound |
 | **Tap** | Hides all on-screen buttons and passes every touch directly to the game. Available only in *Handheld* mode |
-| **Touch controls** | The **size** and **opacity** of the on-screen buttons, **Swap A/B and X/Y**, the **Camera stick speed** (72 % by default), and which controls are shown: left stick, D-pad, right stick and L3 / R3. **Reset** restores the defaults |
+| **Touch controls** | The **size** and **opacity** of the on-screen buttons, **Swap A/B and X/Y** (on the screen only), the **Camera stick speed** (72 % by default), and which controls are shown: left stick, D-pad, right stick and L3 / R3. **Reset** restores the defaults |
 | **Touch feedback** | A light vibration whenever you press an on-screen button |
 | **Game rumble** | Lets the game vibrate your controller or this device |
-| **Button layout** | The button symbols shown in the game's prompts: Nintendo, Xbox or PlayStation. The buttons themselves stay where they are |
-| **Swap A/B and X/Y** | Swaps A with B and X with Y, both on controllers and on the touch screen |
+| **Button symbols** | The symbols shown in the game's prompts. *Automatic* follows player 1's controller: Nintendo, Xbox or PlayStation |
+| **Controller layout** | *Automatic*: ✕ confirms and ○ cancels on a PlayStation controller, A confirms and B cancels on an Xbox controller, and Nintendo controllers work as printed. *Nintendo layout*: the right button confirms on every controller |
 
 Options shown in grey are fixed by a settings file. The menu lists only the options available on your device and in the current mode. All others are in the launcher; see [Launcher options](options.md).
 
@@ -42,7 +42,7 @@ Options shown in grey are fixed by a settings file. The menu lists only the opti
 | **Reload second screen** | Restarts the picture on the lower screen if it stays black | Android |
 | **On-screen controls** | *Auto* hides the buttons while you use a controller. *On* and *Off* keep them visible or hidden | Android, iPhone |
 | **Camera stick speed** | How fast the on-screen camera stick turns the view, from 30 to 100 %. The default is 72 %. Controllers are not affected | Android, iPhone |
-| **Swap A/B and X/Y** | Choose how your controller is lettered. On an *Xbox* controller (the default) A is at the bottom, on a *Nintendo* controller it is on the right. The on-screen buttons always use the Nintendo layout | Android, iPhone |
+| **Controller layout** | *Auto*: ✕ confirms and ○ cancels on a PlayStation controller, A confirms and B cancels on an Xbox controller, and Nintendo controllers work as printed. Choose *Nintendo* or *Xbox* if the buttons are the wrong way round. The on-screen buttons always use the Nintendo layout | All devices |
 | **Speed line** | Shows the frame rate and the delay to the other device in small print | Android, iPhone |
 | **Volume** | The volume of the game on this computer | Windows, Linux |
 | **Full screen** | Can also be switched with F11 | Windows, Linux |

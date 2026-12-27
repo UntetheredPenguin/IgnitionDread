@@ -21,7 +21,7 @@ final class SettingsMenu extends LinearLayout {
         void touchStep(int dir);   // on-screen controls: Auto / On / Off
         void camStep(int dir);     // the camera stick on the screen: its speed
         void hudToggle();          // the fps / ms / player line
-        void nintendoToggle();     // swap A/B and X/Y (Nintendo <-> Xbox)
+        void nintendoToggle();     // Controller layout: automatic, Nintendo, Xbox
         void reloadSecond();   // the second screen's picture back (after the system's launcher or a close took it)   // Pan and scan: centre crop ⇄ follow the player (the other player's video, on a second screen)
     }
 
@@ -31,7 +31,7 @@ final class SettingsMenu extends LinearLayout {
     private final Host host;
     // A row: its name, one short line under it, the value at the right (24 Dec: the look of our launchers and of ExoLink for PC)
     private static final String[][] NAMES = {{"Resume", ""}, {"Field of view", ""}, {"Field of view, bottom", ""}, {"Reset field of view", ""}, {"Second screen", ""},
-        {"Reload second screen", ""}, {"On-screen controls", ""}, {"Camera stick speed", ""}, {"Swap A/B and X/Y", ""}, {"Speed line", ""}, {"Leave the game", ""}};
+        {"Reload second screen", ""}, {"On-screen controls", ""}, {"Camera stick speed", ""}, {"Controller layout", ""}, {"Speed line", ""}, {"Leave the game", ""}};
     private final LinearLayout[] rows = new LinearLayout[NAMES.length]; private final TextView[] names = new TextView[NAMES.length], notes = new TextView[NAMES.length], values = new TextView[NAMES.length];
     private int sel;
     private final float dp;
@@ -79,7 +79,7 @@ final class SettingsMenu extends LinearLayout {
             if (e.getActionMasked() == android.view.MotionEvent.ACTION_UP) { sel = R_CAM; highlight(); host.camStep(e.getX() < v.getWidth() / 2f ? -1 : 1); }
             return true;
         });
-        setToggles("Auto", 72, true, false);
+        setToggles("Auto", 72, true, "Auto");
         setFov("Field of view", "");
         highlight();
     }
@@ -89,10 +89,10 @@ final class SettingsMenu extends LinearLayout {
 
     void setPan(boolean follow) { values[R_PAN].setText(follow ? "Follows" : "Middle"); }
 
-    void setToggles(String touch, int cam, boolean hud, boolean nintendo) {
+    void setToggles(String touch, int cam, boolean hud, String layout) {
         values[R_CAM].setText("‹  " + cam + " %  ›");
         values[R_TOUCH].setText("‹  " + touch + "  ›");
-        values[R_BUTTONS].setText(nintendo ? "Nintendo" : "Xbox");
+        values[R_BUTTONS].setText(layout);
         values[R_HUD].setText(hud ? "On" : "Off");
     }
 

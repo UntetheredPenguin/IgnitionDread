@@ -1,4 +1,5 @@
 // Orbitals Share for iPhone / iPad: the connection (share/PROTOCOL.md), the picture (H.264 into AVSampleBufferDisplayLayer) and the sound (raw PCM into an AVAudioSourceNode).
+import GameController
 import Foundation
 import UIKit
 import Network
@@ -32,7 +33,16 @@ struct PadState: Equatable {
 enum Prefs {
     static let d = UserDefaults.standard
     static var touchMode: String { get { d.string(forKey: "touch") ?? "auto" } set { d.set(newValue, forKey: "touch") } }   // auto, on, off
-    static var nintendoLayout: Bool { get { d.bool(forKey: "nintendo") } set { d.set(newValue, forKey: "nintendo") } }
+    /// (27 Dec 2026) auto: a PlayStation pad's cross and an Xbox pad's A confirm, a Nintendo pad follows its letters; place: the right button confirms; letter: the lower one. An older "swap" stays "letter"
+    static var padLayout: String { get { d.string(forKey: "pad_layout") ?? (d.bool(forKey: "nintendo") ? "letter" : "auto") } set { d.set(newValue, forKey: "pad_layout") } }
+    /// the newest version a host has named (HELLO "app"), when it is newer than this app's; nil: none
+    static var newerHost: String? { guard let v = d.string(forKey: "host_version"), UpdateCheck.newer(v, own) else { return nil }; return v }
+    static func sawHost(_ v: String) { if v.range(of: #"^\d{1,4}(\.\d{1,4}){1,3}$"#, options: .regularExpression) != nil { d.set(v, forKey: "host_version") } }
+    static let own: String = getenv("DM_PROJECT_VERSION").map { String(cString: $0).replacingOccurrences(of: "v", with: "") } ?? Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0"   // (in the game app its marketing version is the game's)
+    static func byLetter(_ c: GCController?) -> Bool {   // the button GameController names A is the game's A (a Nintendo pad's names are the letters on it)
+        let k = c?.productCategory ?? ""; if k == "Switch Pro Controller" || k.contains("Joy-Con") { return true }
+        return padLayout != "place"
+    }
     static var opacity: Double { get { d.object(forKey: "opacity") as? Double ?? 0.45 } set { d.set(newValue, forKey: "opacity") } }
     static var lastHost: String { get { d.string(forKey: "last_host") ?? "" } set { d.set(newValue, forKey: "last_host") } }
     /// Player 2's field of view setting, sent on connecting (nil: the host's default).
@@ -322,6 +332,7 @@ final class ShareConnection {
         case 0x01:
             if let o = try? JSONSerialization.jsonObject(with: Data(p)) as? [String: Any] {
                 startUdp(o)
+                if let v = o["app"] as? String { Prefs.sawHost(v) }
                 delegate?.shareHello(width: o["width"] as? Int ?? 1920, height: o["height"] as? Int ?? 1080)
             }
         case 0x02:
@@ -378,10 +389,10 @@ final class ShareConnection {
     func ping() { var t = nowUs().littleEndian; send(0x13, withUnsafeBytes(of: &t) { Data($0) }) }
     /// SETTINGS (0x14) with any JSON object, e.g. {"gamepad":1,"tvown":0} or {"padview":1}
     func sendSettings(_ json: String) { send(0x14, Data(json.utf8)) }
-    /// VIEW (0x15): u16 w, h of this device's area for the stream, u8 stream (0 own view, 1 the other player's; 0 x 0 stops stream 1)
-    func sendView(_ w: Int, _ h: Int, stream: Int) {
+    /// VIEW (0x15): u16 w, h of this device's area for the stream, u8 stream (0 own view, 1 the other player's; 0 x 0 stops stream 1), u8 flags (bit 0: both are shown side by side)
+    func sendView(_ w: Int, _ h: Int, stream: Int, split: Bool) {
         var d = Data(); var ww = UInt16(clamping: w).littleEndian, hh = UInt16(clamping: h).littleEndian
-        withUnsafeBytes(of: &ww) { d.append(contentsOf: $0) }; withUnsafeBytes(of: &hh) { d.append(contentsOf: $0) }; d.append(UInt8(stream))
+        withUnsafeBytes(of: &ww) { d.append(contentsOf: $0) }; withUnsafeBytes(of: &hh) { d.append(contentsOf: $0) }; d.append(UInt8(stream)); d.append(split ? 1 : 0)
         send(0x15, d)
     }
     /// C_HELLO (0x10): this client's name, for the host's log

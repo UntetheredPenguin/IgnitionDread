@@ -45,26 +45,24 @@ final class ReportViewController: UIViewController {
     }
 }
 
-final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
+final class SceneDelegate: UIResponder, UIWindowSceneDelegate, UINavigationControllerDelegate {
+    func navigationController(_ n: UINavigationController, willShow v: UIViewController, animated: Bool) { n.setNavigationBarHidden(v is LiteLauncherViewController, animated: animated) }   // only the report has a bar
     var window: UIWindow?
     func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options: UIScene.ConnectionOptions) {
         guard let ws = scene as? UIWindowScene else { return }
         let w = UIWindow(windowScene: ws)
-        let nav = UINavigationController(rootViewController: LiteLauncherViewController())
-        nav.navigationBar.prefersLargeTitles = true
-        nav.overrideUserInterfaceStyle = .dark
-        nav.viewControllers[0].navigationItem.rightBarButtonItem = UIBarButtonItem(title: "Generate a bug report", primaryAction: UIAction { [weak nav] _ in nav?.pushViewController(ReportViewController(), animated: true) })
-        let up = UIBarButtonItem(title: "Check for updates", primaryAction: UIAction { [weak nav] _ in
-            Task { @MainActor in   // asked only when this is pressed; Apple does not let the app replace itself, so it opens the release page
-                let v = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0"; var title = "Check for updates", text = "You have the latest version, \(v).", open = false
-                switch await UpdateCheck.ask(current: v) { case .newest: break; case .newer(let i): title = "Version \(i.version) is available"; open = true
-                    text = "Make ExoLink again with the new ExoLink Builder, then sign and install it with the same Apple ID. Your settings and friends are kept."
-                    case .failed(let t): text = t }
-                let a = UIAlertController(title: title, message: text, preferredStyle: .alert)
-                if open { a.addAction(UIAlertAction(title: "Open the release page", style: .default) { _ in UIApplication.shared.open(UpdateCheck.page) }) }
-                a.addAction(UIAlertAction(title: open ? "Later" : "OK", style: .cancel)); nav?.present(a, animated: true)
-            } })
-        nav.viewControllers[0].navigationItem.rightBarButtonItems = [nav.viewControllers[0].navigationItem.rightBarButtonItem!, up]
+        let first = LiteLauncherViewController(), nav = UINavigationController(rootViewController: first)
+        nav.overrideUserInterfaceStyle = .dark; nav.setNavigationBarHidden(true, animated: false); nav.delegate = self
+        UpdateCheckPage.link = UpdateCheck.page.absoluteString
+        first.model.report = { [weak nav] in nav?.pushViewController(ReportViewController(), animated: true) }
+        first.model.update = { done in
+            Task { @MainActor in   // asked only when this is pressed; Apple does not let the app replace itself
+                let v = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0"
+                switch await UpdateCheck.ask(current: v) {
+                case .newest: done("Check for updates", "You have the latest version, \(v).", false)
+                case .newer(let i): done("Version \(i.version) is available", "iPhone apps can't update themselves. Make ExoLink again on your computer with the ExoLink Builder, then install it over this one with the same Apple ID. Your settings and friends are kept.", true)
+                case .failed(let t): done("Check for updates", t, false) }
+            } }
         w.rootViewController = nav; w.makeKeyAndVisible(); window = w
         DispatchQueue.main.async { _ = liteAutoStart(nav) }   // (tests: DM_LITE_AUTO)
         if ProcessInfo.processInfo.environment["EXO_REPORT_PAGE"] != nil { nav.pushViewController(ReportViewController(), animated: false) }   // (tests)

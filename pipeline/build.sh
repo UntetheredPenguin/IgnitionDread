@@ -1,5 +1,5 @@
 #!/bin/bash
-# IgnitionDread Builder (v0.0.24): turns your own Orbitals .nup into a Mac app, iPhone/iPad app, and ExoLink apps.
+# IgnitionDread Builder (v0.0.25): turns your own Orbitals .nup into a Mac app, iPhone/iPad app, and ExoLink apps.
 #
 #   pipeline/build.sh --nup "/path/to/Orbitals [040032B023CA4000][v327680].nup" [options]
 #
@@ -82,6 +82,8 @@ mkdir -p "$WORK" "$OUT"
 # (same disk only), so it takes hardly any space; the earlier version's folder is not changed and can be deleted afterwards.
 if [ $need_game -gt 0 ] && [ ! -e "$WORK/build" ] && [ ! -e "$WORK/nxnative" ]; then
   up=$(dirname "$HERE"); places=("$up"/*/work); case "$(basename "$up")" in IgnitionDread*) places+=("$(dirname "$up")"/IgnitionDread*/work "$(dirname "$up")"/IgnitionDread*/*/work) ;; esac
+  # installed in ~/IgnitionDread (oneapp.sh): the versions beside it, those beside the folder this one was unpacked in, and Downloads
+  if [ "$(basename "$HERE")" = Builder ] && [ -f "$HERE/.from" ]; then f=$(cat "$HERE/.from"); places+=("$up"/*/*/work "$f"/work "$f"/*/work "$HOME"/Downloads/IgnitionDread*/work "$HOME"/Downloads/IgnitionDread*/*/work); fi
   earlier=""
   for d in "${places[@]}"; do
     [ -d "$d/build" ] && [ -d "$d/nxnative/.git" ] && ls "$d"/build/patched_*.key >/dev/null 2>&1 || continue   # (a build that got past the long first part)

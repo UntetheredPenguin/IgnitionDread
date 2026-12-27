@@ -232,7 +232,12 @@ static void send_hello(void) {
 void dm_link_candidate(const struct sockaddr_in6 *a) {   // the meeting point's thread is the link's own (dm_rdv_packet / dm_rdv_tick run from link_thread)
     pthread_mutex_lock(&g_lm);
     int known = 0; for (int i = 0; i < g_ncand; i++) if (same_addr(&g_cand[i], a) && g_cand[i].sin6_port == a->sin6_port) known = 1;
-    if (!known && g_ncand < MAX_CAND) { char s[80]; g_cand[g_ncand++] = *a; LOG("[net] meeting point: a possible other player at %s", addr_str(a, s, sizeof s)); if (!g_up) send_hello(); }
+    if (!known) {   // (27 Dec, BUG-078) a full list lets its oldest address go, as ExoLink for the PC does: with 16 dead ones (this app's own of earlier runs among them) nobody new was ever tried
+        static int said; char s[80];
+        if (g_ncand == MAX_CAND) { memmove(&g_cand[0], &g_cand[1], sizeof g_cand[0] * (MAX_CAND - 1)); g_ncand--; }
+        g_cand[g_ncand++] = *a; if (said < 64) { said++; LOG("[net] meeting point: a possible other player at %s", addr_str(a, s, sizeof s)); }
+        if (!g_up) send_hello();
+    }
     pthread_mutex_unlock(&g_lm);
 }
 static void seal_send(const void *p, size_t n) {   // caller holds g_lm

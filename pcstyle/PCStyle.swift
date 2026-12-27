@@ -520,15 +520,15 @@ struct LauncherRoot: View {
         case "online": OnlinePage(game: game) { page = "home" }
         case "tools": ToolsPage(game: game) { page = "home" }
         default:
-            TitleScreen(badge: "IgnitionDread · v0.0.24",
+            TitleScreen(badge: "IgnitionDread · v0.0.25",
                 tagline: game.app == nil ? "Put this launcher in the same folder as the game app, then open it again." : "A cooperative adventure in space, on your Mac",
                 chips: [("Game", game.gameStatus), ("Shaders", game.shaderStatus)], items: [
                 ("Play", "Start the game with these settings", { game.play(online: false) }),
-                ("Play online", "Friends, room codes or Quick Match", { page = "online" }),
+                ("Play Online", "Friends, room codes or Quick Match", { page = "online" }),
                 ("Settings", "Graphics, multiplayer, controls and more", { page = "settings" }),
                 ("Tools", "Saves, backups and bug reports", { page = "tools" }),
                 ("Quit", "", { NSApp.terminate(nil) })],
-                footer: "IgnitionDread v0.0.24 by UntetheredPenguin. Your own copy, recompiled on your Mac.")
+                footer: "IgnitionDread v0.0.25 by UntetheredPenguin. Your own copy, recompiled on your Mac.")
         }
     }
 }
@@ -697,8 +697,8 @@ struct OnlinePage: View {
         stepRow(id, 1)
     }
     var detail: (String, String) {
-        let tabInfo = [("Host", "1. Give these four words to the other player, who chooses Join and types them.\n2. Press Play Online here.\n3. In the game, open Play Online and wait. The other player will be invited automatically."), ("Join", "1. Type the four words the other player gave you.\n2. Press Play Online here.\n3. Wait in the game's main menu. You will be invited automatically once the other player has opened Play Online."),
-            ("Friends", "Exchange friend codes once, then choose your friend here. One of you hosts and the other joins."), ("Quick Match", "Plays with anyone looking for a game at the chosen chapter. In the game, open Play Online or wait in the main menu for an invitation.")][tab]
+        let tabInfo = [("Host", "1. Give these four words to the other player, who chooses Join and types them.\n2. Press Play Online here.\n3. In the game, choose Play Online. The other player joins automatically."), ("Join", "1. Type the four words the other player gave you.\n2. Press Play Online here.\n3. In the game, choose Play Online, or wait in the main menu. You join the other player's game automatically."),
+            ("Friends", "Exchange friend codes once, then choose your friend here. One of you hosts and the other joins. Both of you press Play Online here and then choose Play Online in the game."), ("Quick Match", "Plays with anyone looking for a game at the chosen chapter. Press Play Online here, then choose Play Online in the game. A message tells you when someone has been found.")][tab]
         if onTabs { return tabInfo }
         switch curId {
         case "myCode": return ("Your friend code", "Give this 16-character code to your friends so that they can add you on a Mac, iPhone or Android device.")
@@ -708,7 +708,7 @@ struct OnlinePage: View {
         case "efficiency": return ("Each device draws one player", "Your device draws only your own view and receives the other player's as video. This is faster and cooler, but the other player must share their picture.")
         case "efficiencyAll": return ("Also play with people who don't share their picture", "Your device then draws both views, which is more demanding: it gets warmer and may run less smoothly. This also applies to people who use ExoLink.\n\nSwitch this off if Quick Match should only find people who share. Friends and room codes always work.")
         case "sixty": return ("60 fps (experimental)", "Runs the game at 60 fps if both players switch this on. Otherwise, online games run at 30 fps.\n\nEach device draws only its own player's view and receives the other as video. If either device cannot keep up, both games change to 30 fps.")
-        case "playOnline": return ("Play online", "Starts the game in this online mode with your saved settings.")
+        case "playOnline": return ("Play Online", "Starts the game in this online mode with your saved settings.")
         default: return tabInfo
         }
     }
@@ -769,7 +769,7 @@ struct OnlinePage: View {
                 SwitchRow(label: "Also play with people who don't share their picture", on: flag("online.efficiencyAll", default: true), selected: !onTabs && cur == "efficiencyAll", onSelect: { sel = "efficiencyAll" }).id("efficiencyAll").padding(.leading, 26)
             }
             SwitchRow(label: "60 fps (experimental)", on: flag("online.sixty"), selected: !onTabs && cur == "sixty", onSelect: { sel = "sixty" }).id("sixty")
-            HStack { Spacer(); BigButton(title: "Play online", selected: !onTabs && cur == "playOnline") { d.set(modes[tab], forKey: "online.mode"); game.play(online: true) } }.padding(.top, 14).id("playOnline")
+            HStack { Spacer(); BigButton(title: "Play Online", selected: !onTabs && cur == "playOnline") { d.set(modes[tab], forKey: "online.mode"); game.play(online: true) } }.padding(.top, 14).id("playOnline")
         }
         .onAppear { if myCode.isEmpty { myCode = PCFriends.myCode(domain: game.domain) }; refreshChapters() }
         .onChange(of: tab) { _, _ in sel = ""; editingField = nil }
@@ -999,12 +999,25 @@ struct BuilderRoot: View {
     @AppStorage("o.online") private var oOnline = true
     @State private var tab = startTab()
     @State private var sel = "nup"
+    @State private var begun = false
     private var androidPart: Bool { builderDir.map { FileManager.default.fileExists(atPath: $0.appendingPathComponent("android-native/UPSTREAM").path) } ?? false }   // the full game on Android, prepared here
     private var buildIds: [String] { ["nup", "out", "tMac", "tIosNative", "tIosLite"] + (androidPart ? ["tAndGame"] + (tAndGame ? ["tAndSend"] : []) : []) + ["tAndroid", "tPC", "oWindow", "oFps", "oNoShare", "oOnline", "start"] }
+    private let igd = ProcessInfo.processInfo.environment["IGD_HOME"].map { URL(fileURLWithPath: $0) } ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("IgnitionDread")   // (tests: another folder, as in pipeline/oneapp.sh)
+    private var oneApp: Bool { builderDir.map { FileManager.default.fileExists(atPath: $0.appendingPathComponent("pipeline/oneapp.sh").path) && $0.standardizedFileURL.path == igd.appendingPathComponent("Builder").standardizedFileURL.path } ?? false }   // installed in ~/IgnitionDread: the Mac app goes into Applications by itself
+    /// what the game's launcher asked for when it opened this app (OneApp.swift): "build" or "update"; once
+    private func request() {
+        if !begun { begun = true; if page == "home" && oneApp { page = "build" } }   // installed: straight to the build page (27 Dec, user)
+        let f = igd.appendingPathComponent("Saves/.request")
+        guard let t = try? String(contentsOf: f, encoding: .utf8) else { return }
+        let old = (try? f.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate).map { Date().timeIntervalSince($0) > 120 } ?? true
+        try? FileManager.default.removeItem(at: f)
+        guard !old, !run.running else { return }
+        if t == "build" { page = "build" } else if t == "update", oneApp { page = "building"; run.start(command: "\(q(builderDir!.path))/pipeline/oneapp.sh update") }
+    }
     var builderDir: URL? {
         let here = Bundle.main.bundleURL.deletingLastPathComponent()
         let cands = [ProcessInfo.processInfo.environment["PCSTYLE_BUILDER_DIR"].map { URL(fileURLWithPath: $0) },
-                     here, here.appendingPathComponent("../../PRIVATEBUILDER").standardized, here.appendingPathComponent("../../BUILDER").standardized].compactMap { $0 }
+                     here, igd.appendingPathComponent("Builder"), here.appendingPathComponent("../../PRIVATEBUILDER").standardized, here.appendingPathComponent("../../BUILDER").standardized].compactMap { $0 }
         return cands.first { FileManager.default.fileExists(atPath: $0.appendingPathComponent("pipeline/build.sh").path) }
     }
     var nupValid: Bool {
@@ -1021,7 +1034,7 @@ struct BuilderRoot: View {
         if tAndroid { a.append("--android-lite") }
         if tPC { a.append("--viewer-pc") }
         if oWindow { a.append("--window") }; if oFps { a.append("--fps 30") }; if oNoShare { a.append("--no-share") }; if !oOnline { a.append("--no-online") }
-        return "cd \(q(builderDir?.path ?? ".")) && ./pipeline/build.sh --nup \(q(nup)) --out \(q(outFolder)) \(a.joined(separator: " "))"
+        return "cd \(q(builderDir?.path ?? ".")) && ./pipeline/\(oneApp ? "oneapp.sh build" : "build.sh") --nup \(q(nup)) --out \(q(outFolder)) \(a.joined(separator: " "))"
     }
     var missing: String? {
         nup.isEmpty ? "Please choose your game file first."
@@ -1064,8 +1077,8 @@ struct BuilderRoot: View {
     private var buildDetail: (String, String) {
         switch sel {
         case "nup": return ("Your game file", "Your own copy of Orbitals, a file ending in .nup. It is only read, never changed or sent anywhere.")
-        case "out": return ("Output folder", "The finished apps are saved here. The folder is created if it does not exist. Keep about 30 GB free on this disk while building.")
-        case "tMac": return ("The game for this Mac", "The complete game as a Mac app. Building it takes about half an hour on a fast Mac.")
+        case "out": return oneApp ? ("Folder for the other apps", "Apps for iPhone and other devices are saved here. The Mac app goes into your Applications folder by itself.") : ("Output folder", "The finished apps are saved here. The folder is created if it does not exist. Keep about 30 GB free on this disk while building.")
+        case "tMac": return ("The game for this Mac", "The complete game as a Mac app. Building it takes about half an hour on a fast Mac." + (oneApp ? " The finished game then takes this app's place in Applications and opens by itself." : ""))
         case "tIosNative": return ("The game for iPhone or iPad", "The complete game, about 12 GB, for iOS 26 or later. It has been tested on an iPhone Air with a cooler; otherwise you will probably need an iPhone 17 Pro or better. It can also join a game running on a Mac. You sign and install it yourself with your own Apple ID, as the README explains.")
         case "tIosLite": return ("ExoLink app for iPhone or iPad", "A small app without the game itself. It serves as a second screen and controller for a game running on a Mac.")
         case "tAndGame": return ("The full game on Android", "Prepares your game on this Mac for phones and handhelds with a Snapdragon chip and 12 GB of memory. If you also build the Mac app, the shaders are prepared here; otherwise the device has to prepare them. The Android app itself is available on the project's Releases page.")
@@ -1081,6 +1094,10 @@ struct BuilderRoot: View {
         }
     }
     var body: some View {
+        pages.onAppear(perform: request).onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in request() }
+            .onChange(of: run.done) { _, d in if d && oneApp && run.log.contains("== Orbitals is ready in") { DispatchQueue.main.asyncAfter(deadline: .now() + 6) { NSApp.terminate(nil) } } }   // the new Orbitals has opened
+    }
+    @ViewBuilder private var pages: some View {
         if page == "building" {
             BuildPage(run: run, folder: outFolder) { page = "build" }.onAppear { if !run.running && !run.done && !run.failed && ProcessInfo.processInfo.environment["PCSTYLE_BUILD_REPLAY"] != nil { run.start(command: "") }
                 #if BUILD_TEST
@@ -1088,21 +1105,21 @@ struct BuilderRoot: View {
                 #endif
             }   // (tests)
         } else if page == "home" {
-            TitleScreen(badge: "IgnitionDread · v0.0.24", tagline: "Build the game for your Mac, iPhone and other devices from your own copy",
+            TitleScreen(badge: "IgnitionDread · v0.0.25", tagline: "Build the game for your Mac, iPhone and other devices from your own copy",
                 chips: [("Game file", nup.isEmpty ? "Not chosen" : (nupValid ? "Verified" : "Invalid")), ("Output", outFolder.isEmpty ? "Not chosen" : "Chosen")], items: [
                 ("Build", "Choose your game file and what to build", { page = "build" }),
                 ("Output", "Open the folder with the finished apps", {
                     if !outFolder.isEmpty { NSWorkspace.shared.open(URL(fileURLWithPath: outFolder)) }
                     else if let b = builderDir { NSWorkspace.shared.open(b.appendingPathComponent("out")) }
                 }),
-                ("Quit", "", { NSApp.terminate(nil) })], footer: "IgnitionDread v0.0.24 by UntetheredPenguin. Nothing is built until you press Start.", name: "Builder")
+                ("Quit", "", { NSApp.terminate(nil) })], footer: "IgnitionDread v0.0.25 by UntetheredPenguin. Nothing is built until you press Start.", name: oneApp ? "Orbitals" : "Builder")
         } else {
             Page(title: "Build", tabs: [], tab: $tab, back: { page = "home" }, detail: buildDetail, atTop: { buildIds.first == sel },
                  rowMove: { d in if let i = buildIds.firstIndex(of: sel), buildIds.indices.contains(i + d) { sel = buildIds[i + d] } },
                  rowStep: { _ in stepBuildRow(sel) }, rowActivate: { activateBuildRow(sel) }, scrollTo: buildIds.first == sel ? "top" : sel) {
                 Heading(t: "Your game file")
                 ActionRow(label: nup.isEmpty ? "No game file chosen" : URL(fileURLWithPath: nup).lastPathComponent, actions: [("Choose", { sel = "nup"; choose(false) { nup = $0 } })], selected: sel == "nup", onSelect: { sel = "nup" }).id("nup")
-                Heading(t: "Output folder")
+                Heading(t: oneApp ? "Folder for the other apps" : "Output folder")
                 ActionRow(label: outFolder.isEmpty ? "No destination chosen" : outFolder, actions: [("Choose", { sel = "out"; choose(true) { outFolder = $0 } })], selected: sel == "out", onSelect: { sel = "out" }).id("out")
                 Heading(t: "What to build")
                 SwitchRow(label: "Mac app", on: $tMac, selected: sel == "tMac", onSelect: { sel = "tMac" }).id("tMac")

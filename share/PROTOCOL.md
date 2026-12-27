@@ -22,14 +22,28 @@ All integers are little-endian.
 ## Host → client
 | type | name | payload |
 |---|---|---|
-| 0x01 | HELLO | UTF-8 JSON: `{"v":1,"game":"Orbitals","codec":"h264","width":1920,"height":1080,"fps":60,"audio_rate":48000,"audio_channels":2,"player":2}`. `fps` is the upper limit of the stream, not its real rate: the rate changes during play, so take it from the frames' time stamps |
+| 0x01 | HELLO | UTF-8 JSON: `{"v":1,"game":"Orbitals","codec":"h264","width":1920,"height":1080,"fps":60,"audio_rate":48000,"audio_channels":2,"player":2}`. `fps` is the upper limit of the stream, not its real rate: the rate changes during play, so take it from the frames' time stamps. Optional `"app":"0.0.25"` (since 0.0.25) = the version of the host's app: a client that is older may tell its player |
 | 0x02 | VIDEO | u8 flags (bit 0 = key frame, bit 1 = stream 1, the other player's view), u64 pts µs, then one H.264 access unit in **Annex B** (start codes `00 00 00 01`). Key frames carry SPS and PPS first. No B-frames. |
 | 0x03 | AUDIO | u64 pts µs, then 480 frames (10 ms) of s16 stereo interleaved at 48 kHz |
 | 0x04 | PONG | the 8 bytes of the PING it answers |
 | 0x07 | AUDIO_OPUS | u64 pts µs, then one Opus packet: 10 ms (480 frames), 48 kHz stereo, pre-skip 312. Only over the online link (online GameShare, 256 kbit/s, DM_SHARE_OPUS_KBPS); the local stream keeps AUDIO. Clients that do not know it ignore it |
-| 0x05 | INFO | UTF-8 JSON: the host's view of this player's settings (field of view and its limits), optional `"fov_default"` = the host's own default ; optional `"side"` = this player's half in the game's split screen, 0 left, 1 right: a client that puts a split screen together uses it; optional `"pads"` = 2: two handhelds are the controllers and the TV shows both, so each starts with its own view (1: the only one, it starts with the other player's) (`"views":1` of earlier 24 Dec builds is gone: every device changes its own view); optional `"done"` = 1 (since 0.0.24): the host's save has reached the credits, so this app may offer the bonus episode in Quick Match from now on; sent on a change and after each SETTINGS |
+| 0x05 | INFO | UTF-8 JSON, sent on a change and after each SETTINGS: this player's settings as the host sees them, and what else the client should know. See *The fields of INFO* below |
 | 0x06 | LAYOUT | u8: 1 = two views (split play), 0 = one picture for both players (menus, films, loading): stream 1 is black then and the client shows stream 0 full, on its main (top) screen only, with view switching off; the player's choice comes back with 1. A host sends it to each new client and on every change |
 | 0x08 | RUMBLE | u8 strength 0..255: the stronger of the client player's two motors, sent on each change (0 = stop). The client may scale it or ignore it |
+
+**The fields of INFO.** Our ExoLink apps treat a missing field as the last column says.
+
+| Field | Meaning | If it is missing |
+|---|---|---|
+| `fov`, `fov_min`, `fov_max` | this player's field of view and its limits | 1, -0.6 and 3 |
+| `fov_default` | the host's own default (our Android host sends it) | the last value stays; a client without a saved value of its own takes `fov` |
+| `fs`, `across`, `high`, `game_across`, `fov2`, `across2` | whether a view fills the picture, and angles in degrees for the client's menu; `fov2` and `across2` belong to the other player's view | may be left out |
+| `side` | this player's half in the game's split screen: 0 left, 1 right. A client that puts a split screen together uses it | the last value stays |
+| `pads` | how many handhelds are controllers. 2: the TV shows both players, so each handheld starts with its own view. 1: it is the only one and starts with the other player's view | 1 |
+| `done` (since 0.0.24) | 1: the host's save has reached the credits, so this client may offer the bonus episode in Quick Match from now on, also after a restart | nothing changes |
+| `note` (since 0.0.25) | what the client says over the picture until the next INFO. 0 or absent: nothing. 1: the host is still in its menus ("Waiting for the host to start the game", for a player who joined online). 2: this device is the host's own controller, and somebody with ExoLink has joined online ("Press Play Online to start") | nothing is shown |
+
+An INFO that holds only `note` changes nothing but that message: leave all other values as they are.
 
 The host drops video (never queues it) when the link falls behind, and resumes at the next key frame. The first frame after connecting is a key frame.
 
@@ -41,7 +55,7 @@ The host drops video (never queues it) when the link falls behind, and resumes a
 | 0x12 | KEYFRAME | empty: ask for a key frame (after a decoder error) |
 | 0x13 | PING | 8 bytes, echoed back as PONG (round-trip time) |
 | 0x14 | SETTINGS | UTF-8 JSON, any of: `{"fov":1.2}` (`null` = the host's default; a client with no saved value sends none), `{"pan":0/1}`, `{"info":1}` (asks for a fresh INFO), `{"gamepad":1}`, `{"large":0/1}` (online between two full games only, SPEC_ONLINE section 5), `{"padview":0..2}` (old apps; new ones do not send it). Unknown keys are ignored |
-| 0x15 | VIEW | u16 w, u16 h, u8 stream (optional, 0): the area the stream is shown in; the host encodes that shape, at most 1920x1080. Stream 1 asks for the other player's view (VIDEO flags bit 1), 0 x 0 stops it. **The larger of the two is the picture shown large** (since 0.0.24): it carries the game's interface and prompts, the other one none; with equal areas it is stream 0. So send both sizes again whenever the player swaps the views. Send on a change only, never on a timer (except over the online link, which does not resend) |
+| 0x15 | VIEW | u16 w, u16 h, u8 stream (optional, 0), u8 flags (optional, 0; since 0.0.25: bit 0 = the receiver shows both views side by side): the area the stream is shown in; the host encodes that shape, at most 1920x1080. Stream 1 asks for the other player's view (VIDEO flags bit 1), 0 x 0 stops it. **The larger of the two is the picture shown large** (since 0.0.24): it carries the game's interface and prompts, the other one none; with equal areas it is stream 0. **Side by side (flags bit 0, sent with both streams): both carry the interface.** A host must accept 4, 5 or 6 bytes. So send both sizes again whenever the player swaps the views. Send on a change only, never on a timer (except over the online link, which does not resend) |
 
 Button bits (`nxnative/dm/host/dm_input.h`, Switch layout: A right, B bottom, X top, Y left):
 

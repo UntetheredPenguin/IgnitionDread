@@ -68,7 +68,12 @@ public final class StreamActivity extends Activity implements ShareClient.Listen
     private final Pad.State padState = new Pad.State(), touchState = new Pad.State(), merged = new Pad.State(), lastSent = new Pad.State();
     private long lastSendMs;
     private String touchMode;   // auto, on, off
-    private boolean nintendoLayout;
+    private String layout = "auto"; private boolean nintendoLayout;   // (nintendoLayout: the button Android names A is the game's A; for the controller in use, byName)
+    /** (27 Dec 2026) Controller layout. auto: a PlayStation pad's cross and an Xbox pad's A confirm; every other external pad that is not Nintendo's is shaped like Xbox's; Nintendo's and a handheld's own buttons go by place (Android names the lower one A). place / letter: for every controller */
+    private void byName(InputDevice d) {
+        int v = d == null ? 0 : d.getVendorId(); boolean n = layout.equals("letter") || layout.equals("auto") && (v == 0x054c || v == 0x045e || (d != null && d.isExternal() && v != 0x057e && !d.getName().toLowerCase(java.util.Locale.ROOT).matches(".*(nintendo|pro controller|joy-con).*")));
+        if (n != nintendoLayout) { nintendoLayout = n; padState.buttons &= ~(Pad.A | Pad.B | Pad.X | Pad.Y); }
+    }
     private float hatX, hatY;
     private long frames, lastFpsMs; private int fps; private long rttMs = -1;
 
@@ -111,7 +116,7 @@ public final class StreamActivity extends Activity implements ShareClient.Listen
         prefs = p;
         if (p.contains(LauncherActivity.P_FOV)) fovK = p.getFloat(LauncherActivity.P_FOV, 1f);
         touchMode = p.getString(LauncherActivity.P_TOUCH, "auto");
-        nintendoLayout = p.getBoolean(LauncherActivity.P_NINTENDO, false);
+        layout = LauncherActivity.layout(p); byName(null);
 
         root = new FrameLayout(this);
         root.setBackgroundColor(Color.BLACK);
@@ -179,7 +184,7 @@ public final class StreamActivity extends Activity implements ShareClient.Listen
 
     static boolean noHud; static volatile boolean forceSingle;   // (tests: --ez single true = as on a one-screen device)
     // The views (24 Dec 2026: one rule for every device). The main screen has three pictures: 0 one player whole, 1 one player whole with the other small, 2 split screen.
-    // R3 or D-pad right: the next one; L3 (or a tap on the small picture): swaps the players. Only in play, and nothing of it changes what the host shows.
+    // R3: the next one; L3 (or a tap on the small picture): swaps the players. Only in play, and nothing of it changes what the host shows.
     // small: the second picture on the main screen (modes 1 and 2). bottom: a second display (AYN Thor), which shows the other player in mode 0 and is dark in 1 and 2.
     // surface2 is the one of them the second decoder draws to now
     private SurfaceView small, bottom; private int bottomW, bottomH;
@@ -336,7 +341,7 @@ public final class StreamActivity extends Activity implements ShareClient.Listen
             if (!force && w == sentW1 && h == sentH1) return;
             sentW1 = w; sentH1 = h;
         }
-        client.sendView(w, h, stream);
+        client.sendView(w, h, stream, viewMode == 2);   // (26 Dec) split screen: the host puts the interface into both halves
     }
     private void applyView(int mode, boolean swap, String why) {   // (main thread)
         if (small == null) return;
@@ -372,12 +377,12 @@ public final class StreamActivity extends Activity implements ShareClient.Listen
         viewChosen = true; wantSwap = !wantSwap; applyWanted(why);
     }
     private long viewPrev;
-    /** L3, R3 and, in play, D-pad right change this device's view (controller, touch buttons and hat alike); they do not go to the host. */
+    /** L3 and R3 change this device's view (controller, touch buttons and hat alike) and do not go to the host. The D-pad always does: it changes the host's screen (27 Dec 2026, BUG-080). */
     private long viewKeys(long b) {
         if (surface2 == null) return b;
-        long now = b & (Pad.RS | Pad.LS | Pad.RIGHT), down = now & ~viewPrev; viewPrev = now;
-        long mask = Pad.RS | Pad.LS | (inPlay() ? Pad.RIGHT : 0);
-        if ((down & mask & (Pad.RS | Pad.RIGHT)) != 0) ui.post(() -> cycleView((down & Pad.RS) != 0 ? "R3" : "D-pad right"));
+        long now = b & (Pad.RS | Pad.LS), down = now & ~viewPrev; viewPrev = now;
+        long mask = Pad.RS | Pad.LS;
+        if ((down & Pad.RS) != 0) ui.post(() -> cycleView("R3"));
         else if ((down & Pad.LS) != 0) ui.post(() -> swapView("L3"));
         return b & ~mask;
     }
@@ -542,6 +547,7 @@ public final class StreamActivity extends Activity implements ShareClient.Listen
         try {
             JSONObject o = new JSONObject(json);
             vw = o.optInt("width", 1920); vh = o.optInt("height", 1080);
+            String av = o.optString("app", ""); if (av.matches("\\d{1,4}(\\.\\d{1,4}){1,3}")) getSharedPreferences(LauncherActivity.PREFS, MODE_PRIVATE).edit().putString("host_version", av).apply();   // (the launcher says so when it is newer than this app)
         } catch (Exception ignored) { }
         ui.post(() -> { fitSurface(); sendView1(true); });
         sendPan();
@@ -560,12 +566,24 @@ public final class StreamActivity extends Activity implements ShareClient.Listen
         });
     }
 
+    // (27 Dec 2026; BUG-077) what the host wants said over the picture: 1 it is still in its menus, 2 this device is the host's own controller and somebody has joined
+    private TextView noteView;
+    private void showNote(int n) {
+        String t = n == 1 ? "Waiting for the host to start the game" : n == 2 ? "An ExoLink player has joined you. Press Play Online to start." : null;
+        if (t == null) { if (noteView != null) noteView.setVisibility(View.GONE); return; }
+        if (noteView == null) { float d = getResources().getDisplayMetrics().density; noteView = new TextView(this); noteView.setTypeface(Eclipse.semi); noteView.setTextColor(Eclipse.WHITE); noteView.setTextSize(17); noteView.setPadding((int) (24 * d), (int) (12 * d), (int) (24 * d), (int) (12 * d));
+            noteView.setBackgroundColor(0xe6070b1c); FrameLayout.LayoutParams l = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL); l.bottomMargin = (int) (36 * d); ((FrameLayout) status.getParent()).addView(noteView, l); }
+        noteView.setText(t); noteView.setVisibility(View.VISIBLE);
+    }
+
     // ---------- the settings menu ----------
     @Override
     public void onInfo(String json) {
         lastRxMs = System.currentTimeMillis();
         try {
             JSONObject o = new JSONObject(json);
+            final int note = o.optInt("note", 0); ui.post(() -> showNote(note));
+            if (o.has("note") && o.length() == 1) return;   // (only this)
             if (o.optInt("done", 0) > 0) getSharedPreferences(LauncherActivity.PREFS, MODE_PRIVATE).edit().putBoolean("bonus", true).apply();   // the credits were reached together: Quick Match may offer the bonus episode
             final double k = o.optDouble("fov", 1), mn = o.optDouble("fov_min", -0.6), mx = o.optDouble("fov_max", 3), ac = o.optDouble("across", 0), gm = o.optDouble("game_across", 0);
             mySide = o.optInt("side", mySide);
@@ -631,8 +649,8 @@ public final class StreamActivity extends Activity implements ShareClient.Listen
     }
     @Override public void camStep(int dir) { int v = Math.max(30, Math.min(100, prefs.getInt(LauncherActivity.P_CAM, 72) + dir * 2)); prefs.edit().putInt(LauncherActivity.P_CAM, v).apply(); touch.setCamSpeed(v); showToggles(); }
     @Override public void hudToggle() { boolean on = !prefs.getBoolean(LauncherActivity.P_HUD, true); prefs.edit().putBoolean(LauncherActivity.P_HUD, on).apply(); if (!on && gotKey) status.setText(""); showToggles(); }
-    @Override public void nintendoToggle() { nintendoLayout = !nintendoLayout; prefs.edit().putBoolean(LauncherActivity.P_NINTENDO, nintendoLayout).apply(); showToggles(); }
-    private void showToggles() { menu.setToggles(touchMode.equals("on") ? "On" : touchMode.equals("off") ? "Off" : "Auto", prefs.getInt(LauncherActivity.P_CAM, 72), prefs.getBoolean(LauncherActivity.P_HUD, true), nintendoLayout); }
+    @Override public void nintendoToggle() { String[] o = {"auto", "place", "letter"}; int i = java.util.Arrays.asList(o).indexOf(layout); layout = o[(i + 1) % 3]; prefs.edit().putString(LauncherActivity.P_LAYOUT, layout).apply(); byName(null); showToggles(); }
+    private void showToggles() { menu.setToggles(touchMode.equals("on") ? "On" : touchMode.equals("off") ? "Off" : "Auto", prefs.getInt(LauncherActivity.P_CAM, 72), prefs.getBoolean(LauncherActivity.P_HUD, true), layout.equals("place") ? "Nintendo" : layout.equals("letter") ? "Xbox" : "Auto"); }
 
     @Override
     public void fovStep(int dir) { stepFov(dir, false); }
@@ -877,6 +895,7 @@ public final class StreamActivity extends Activity implements ShareClient.Listen
     private int inKeys, inMoves, inUnmapped, inLastUnmapped;
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
+        if (e.getAction() == KeyEvent.ACTION_DOWN && fromGamepad(e.getSource())) byName(e.getDevice());
         int code = e.getKeyCode();
         if (code == KeyEvent.KEYCODE_BACK && !fromGamepad(e.getSource())) return super.dispatchKeyEvent(e);   // the phone's Back leaves the stream
         if (code == KeyEvent.KEYCODE_BUTTON_MODE) {   // Home / guide on the pad: back to the launcher (a long press on a handheld's own key)

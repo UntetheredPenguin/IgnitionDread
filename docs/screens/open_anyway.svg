@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 360" width="960" height="360" font-family="-apple-system, Helvetica, Arial, sans-serif" role="img" aria-label="Three steps: click Done, open Privacy and Security, click Open Anyway">
+<rect width="960" height="360" rx="14" fill="#070B1C"/>
+<g fill="#EEF1FF" font-size="17" font-weight="700"><text x="30" y="40">1. Click Done</text><text x="350" y="40">2. Privacy &amp; Security</text><text x="670" y="40">3. Click Open Anyway</text></g>
+<g fill="none" stroke="#3A519C"><rect x="30" y="60" width="260" height="250" rx="12" fill="#111B3A"/><rect x="350" y="60" width="260" height="250" rx="12" fill="#111B3A"/><rect x="670" y="60" width="260" height="250" rx="12" fill="#111B3A"/></g>
+<g font-size="14" fill="#EEF1FF"><text x="160" y="112" text-anchor="middle" font-weight="700">“Install Orbitals.command”</text><text x="160" y="132" text-anchor="middle" font-weight="700">Not Opened</text></g>
+<g font-size="12" fill="#9FADD2" text-anchor="middle"><text x="160" y="160">Apple could not verify</text><text x="160" y="176">that this file is free of malware.</text></g>
+<rect x="50" y="206" width="220" height="34" rx="8" fill="#2F86FF" stroke="#FFFFFF" stroke-width="2"/><text x="160" y="228" text-anchor="middle" font-size="14" font-weight="700" fill="#FFFFFF">Done</text>
+<rect x="50" y="252" width="220" height="34" rx="8" fill="#1B2C66"/><text x="160" y="274" text-anchor="middle" font-size="14" fill="#9FADD2">Move to Bin</text>
+<text x="370" y="92" font-size="13" font-weight="700" fill="#82BDFF">System Settings</text>
+<g font-size="14" fill="#9FADD2"><text x="390" y="128">General</text><text x="390" y="162">Accessibility</text><text x="390" y="196">Desktop &amp; Dock</text><text x="390" y="272">Touch ID &amp; Password</text></g>
+<rect x="366" y="212" width="228" height="34" rx="8" fill="#2F86FF" stroke="#FFFFFF" stroke-width="2"/><text x="390" y="234" font-size="14" font-weight="700" fill="#FFFFFF">Privacy &amp; Security</text>
+<text x="690" y="92" font-size="13" font-weight="700" fill="#82BDFF">Security</text>
+<g font-size="12.5" fill="#EEF1FF"><text x="690" y="126">“Install Orbitals.command” was</text><text x="690" y="144">blocked to protect your Mac.</text></g>
+<rect x="690" y="164" width="150" height="34" rx="8" fill="#2F86FF" stroke="#FFFFFF" stroke-width="2"/><text x="765" y="186" text-anchor="middle" font-size="14" font-weight="700" fill="#FFFFFF">Open Anyway</text>
+<g font-size="12.5" fill="#9FADD2"><text x="690" y="230">Then confirm with your</text><text x="690" y="248">password or fingerprint.</text></g>
+<g fill="none" stroke="#FF3345" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M304 185h30m-10-9 10 9-10 9"/><path d="M624 185h30m-10-9 10 9-10 9"/></g>
+<text x="480" y="342" text-anchor="middle" font-size="13" fill="#9FADD2">Drawn after macOS 27. The wording can differ a little in other versions.</text>
+</svg>

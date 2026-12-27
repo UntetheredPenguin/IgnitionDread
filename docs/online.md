@@ -12,7 +12,7 @@ Our online mode builds on the **local wireless** code that is already in the gam
 
 Only the game's own small gameplay packets (positions, inputs and lobby state, replicated by Unreal Engine) and a few control messages of ours are sent over the internet. If the other device needs it and picture sharing is on (the default), a device also sends the picture of its own view, encrypted in the same way. Between two full games, no sound is transmitted: each game plays its own.
 
-**ExoLink over the internet** works differently. Only one game runs, on the host. It sends the picture and sound to ExoLink and receives the other player's button presses, through the same encrypted connection. To the game, this is two people playing on one device (*Play Local*), so there is no second game that has to stay in step.
+**ExoLink over the internet** works differently. Only one game runs, on the host. It sends the picture and sound to ExoLink and receives the other player's button presses, through the same encrypted connection. The host chooses *Play Online* as usual; the app then opens the game's page for two players on one device by itself. There is no second game that has to stay in step.
 
 ## What the app changes in the running game
 
@@ -47,7 +47,7 @@ On the Mac and iPhone, all of this is part of the nxnative host (`dm/host/hle_ld
 
 ## What has been tested
 
-All tests took place within one home network, using our own meeting point instead of the public one.
+Almost all tests took place within one home network, using our own meeting point instead of the public one. The only exception is marked in the table.
 
 | Test | Result |
 |---|---|
@@ -61,6 +61,7 @@ All tests took place within one home network, using our own meeting point instea
 | iPhone and Android, by room code | The same result |
 | ExoLink on a computer, joining a Mac by room code | 30 fps for each player, with sound |
 | ExoLink on a computer, joining a Retroid Pocket 6 | Plays, at about 18 fps |
+| ExoLink on an iPhone over a mobile connection, joining a Mac at home by Quick Match (version 0.0.24, public meeting point) | Joined and played, with occasional hitches on a poor connection. A picture that stood still in films has been fixed since |
 | ExoLink online and a second device at the host's home (Mac) | Both work at the same time; neither can control the other's player |
 | Sending each player's picture to the other, and the view buttons | Works |
 | An incorrect room code, or an app with a different key | Never connects |
@@ -69,4 +70,4 @@ All tests took place within one home network, using our own meeting point instea
 | 200,000 random and corrupted packets (with AddressSanitizer and UBSan) | No faults, and no connection was ever established |
 | Corrupted session data and invitations | Discarded before the game reads them |
 
-**Not tested yet:** play between two homes, 60 fps between two separate Macs, *Each device draws one player* between different kinds of device, and sessions of more than about 20 minutes.
+**Not tested yet:** two full games in two different homes, 60 fps between two separate Macs, *Each device draws one player* between different kinds of device, and sessions of more than about 20 minutes.

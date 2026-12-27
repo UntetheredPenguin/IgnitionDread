@@ -519,7 +519,7 @@ func (l *onlineLink) send(kind byte, body []byte) error {
 	switch {
 	case kind == 0x11:
 		l.last["pad"] = append([]byte{kind}, body...)
-	case kind == 0x15 && len(body) == 5:
+	case kind == 0x15 && (len(body) == 5 || len(body) == 6):
 		l.last["view"+string('0'+rune(body[4]&1))] = append([]byte{kind}, body...)
 	case kind == 0x14:
 		var o map[string]any

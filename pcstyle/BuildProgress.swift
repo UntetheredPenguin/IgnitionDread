@@ -85,7 +85,7 @@ final class BuildRun: ObservableObject {
             let s = String(l.dropFirst(3)); line = s; detail = ""
             if s.hasPrefix("Building the ") { title = "Building your " + s.dropFirst(13).replacingOccurrences(of: "iPhone/iPad", with: "iPhone"); steps = Self.gameSteps; at = 0; part = nil; started = Date(); stepStart = started }
             else if s.hasPrefix("Preparing the game for Android") { title = "Preparing Android"; steps = [Step(name: "Recompile the game", seconds: 2500, kind: .code), Step(name: "Translate the shaders", seconds: 2700, kind: .shaders)]; at = 0; part = nil; started = Date(); stepStart = started; line = "" }
-            else if s.hasPrefix("ExoLink") || s.hasPrefix("Sending") { title = s; steps = [Step(name: s, seconds: 60, kind: .plain)]; at = 0; part = nil; started = Date(); stepStart = started }
+            else if s.hasPrefix("ExoLink") || s.hasPrefix("Sending") || ["Looking for", "Downloading version", "Preparing version", "Checking the new", "Update ready", "Moving Orbitals", "Starting Orbitals"].contains(where: s.hasPrefix) { title = s; steps = [Step(name: s, seconds: 60, kind: .plain)]; at = 0; part = nil; started = Date(); stepStart = started }
             return
         }
         let m = l.replacingOccurrences(of: "^\\[[0-9:]{8}\\] ", with: "", options: .regularExpression)

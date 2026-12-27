@@ -27,18 +27,18 @@
       <div id="how" hidden><h2 id="howName"></h2>
         <button class="row main" id="p2"><span>Play as player 2<small>For two people: this screen shows your own view</small></span></button>
         <button class="row" id="p1"><span>Use as my own controller<small>You are player 1. At first, this screen shows the other player's view</small></span></button></div>
-      <h2>By address</h2><div class="row" style="cursor:default"><input type="text" id="addr" placeholder="192.168.x.x" aria-label="Address of the other device"><button class="row" id="go" style="width:auto;margin:0;flex:none">Connect</button></div>
-      <h2>Over the internet</h2><p class="hint">The other player shares their game with you. In their launcher, under Play Online, they switch on "Share my picture online".</p>
+      <h2>Type a Local Address</h2><div class="row" style="cursor:default"><input type="text" id="addr" placeholder="192.168.x.x" aria-label="Address of the other device"><button class="row" id="go" style="width:auto;margin:0;flex:none">Connect</button></div>
+      <h2>Over the Internet</h2><p class="hint">The other player shares their game with you. In their launcher, under Play Online, they switch on "Share my picture online".</p>
       <div class="row still"><input type="text" id="room" placeholder="room code: four words" aria-label="Room code" autocomplete="off" autocapitalize="none" spellcheck="false"><button class="row side" id="roomGo">Join</button></div>
       <div class="row still"><select id="chapter" aria-label="Chapter for Quick Match"></select><button class="row side" id="quick">Quick Match</button></div>
       <h3>Friends</h3><div id="friends"></div>
       <div class="row still"><input type="text" id="fName" placeholder="name" aria-label="Your friend's name" autocomplete="off" style="flex:.6"><input type="text" id="fCode" placeholder="friend code: XXXX-XXXX-XXXX-XXXX" aria-label="Friend code" autocomplete="off" spellcheck="false"><button class="row side" id="fAdd">Add friend</button></div>
       <p class="hint" id="onHint">Your friend code: <b id="mine">@MYCODE@</b> <button id="mineCopy">Copy</button><br>Add each other's codes, then both choose Play.</p>
     </section>
-    <section><h2>Options</h2><div id="opts"></div>
+    <section><h2>Options</h2><p class="hint" id="newer" hidden></p><div id="opts"></div>
       <button class="row" id="steam" hidden><span>Add to Steam<small id="steamText">Puts ExoLink into your Steam library, so that you can also start it in the Steam Deck's Gaming Mode</small></span></button>
-      <button class="row" id="upd" hidden><span><b id="updName" style="font:inherit">Check for updates</b><small id="updText">You have version @VERSION@. ExoLink contacts GitHub only when you press this</small></span></button>
-      <h2>Something went wrong?</h2><button class="row" id="rep"><span>Generate a bug report<small>Creates a text without your name, folders or addresses. Nothing is sent automatically</small></span></button>
+      <h2 id="updHead" hidden>Update</h2><button class="row" id="upd" hidden><span><b id="updName" style="font:inherit">Check for updates</b><small id="updText">You have version @VERSION@. ExoLink contacts GitHub only when you press this</small></span></button>
+      <h2>Help</h2><button class="row" id="rep"><span>Generate a bug report<small>Creates a text without your name, folders or addresses. Nothing is sent automatically</small></span></button>
       <div id="repBox" hidden><textarea id="repText" aria-label="Bug report"></textarea><button class="row" id="copy">Copy</button></div></section>
   </main>
   <footer>v@VERSION@ &middot; At home, on the other device: Settings, <b>Play with a phone or handheld</b> on. Controller: R3 next picture, L3 swap players. No controller: arrow keys, X = A, Z = B, S = X, A = Y, Enter = +.</footer>
@@ -48,14 +48,15 @@
 'use strict';
 const $ = i => document.getElementById(i), B = {A:0,B:1,X:2,Y:3,LS:4,RS:5,L:6,R:7,ZL:8,ZR:9,PLUS:10,MINUS:11,LEFT:12,UP:13,RIGHT:14,DOWN:15}, bit = n => 1 << B[n];
 const note = t => fetch('/api/note?t=' + encodeURIComponent(t), {method: 'POST'}).catch(() => {});
-const O = Object.assign({labels: false, volume: 100, rumble: true, fov: null, last: '', room: '', chapter: 'SettlementInterior', friends: []}, '@STORE@'), keep = () => fetch('/api/store', {method: 'POST', body: JSON.stringify(O)}).catch(() => {});
+const O = Object.assign({layout: 'auto', volume: 100, rumble: true, fov: null, last: '', room: '', chapter: 'SettlementInterior', friends: []}, '@STORE@'); if (O.labels && O.layout === 'auto') O.layout = 'letter'; delete O.labels;
+const keep = () => fetch('/api/store', {method: 'POST', body: JSON.stringify(O)}).catch(() => {});
 { const s = new WebSocket(`ws://${location.host}/alive`); s.onclose = () => { document.title = 'Orbitals ExoLink (ended)'; }; }
 
 // ---- the start page
 function row(label, small, value, f, cls = '') { const b = document.createElement('button'); b.className = 'row ' + cls; const t = document.createElement('span'); t.textContent = label; if (small) { const s = document.createElement('small'); s.textContent = small; t.append(s); } b.append(t); if (value) { const v = document.createElement('span'); v.textContent = value; b.append(v); } b.onclick = f; return b; }
-function options() {
+function options() { newerHost();
   $('opts').replaceChildren(
-    row('Button layout', 'By position: the lower button is B, as on a Switch. By name: the button marked A is A', O.labels ? 'By name' : 'By position', () => { O.labels = !O.labels; keep(); options(); }),
+    row('Controller layout', 'Automatic: the cross or A confirms on PlayStation and Xbox controllers, and a Nintendo controller follows its letters', {auto: 'Automatic', place: 'Nintendo layout', letter: 'Xbox layout'}[O.layout] ?? 'Automatic', () => { const l = ['auto', 'place', 'letter']; O.layout = l[(l.indexOf(O.layout) + 1) % 3]; keep(); options(); }),
     row('Volume', 'The game\'s sound on this computer', O.volume + ' %', () => { O.volume = O.volume >= 100 ? 0 : O.volume + 25; keep(); options(); }),
     row('Vibration', 'Lets the game vibrate your controller', O.rumble ? 'On' : 'Off', () => { O.rumble = !O.rumble; keep(); options(); }));
 }
@@ -80,7 +81,7 @@ fetch('/api/steam').then(r => r.json()).then(o => { $('steam').hidden = !o.show;
 $('steam').onclick = async () => { $('steam').disabled = true; try { const o = await (await fetch('/api/steam', {method: 'POST'})).json(); $('steamText').textContent = o.text; $('steamText').className = o.ok ? '' : 'bad'; } catch (e) { } $('steam').disabled = false; $('steam').focus(); };
 
 let updNew = '';
-fetch('/api/update').then(r => r.json()).then(o => { $('upd').hidden = !o.show; }).catch(() => {});
+fetch('/api/update').then(r => r.json()).then(o => { $('upd').hidden = $('updHead').hidden = !o.show; }).catch(() => {});
 $('upd').onclick = async () => {
   $('upd').disabled = true; $('updText').className = ''; $('updText').textContent = updNew ? 'Downloading version ' + updNew + '…' : 'Looking for a newer version…';
   try {
@@ -123,6 +124,9 @@ let ws = null, own = false, ctx = null, sound = null, gain = null, dec = [null, 
 let lostAt = 0, openAt = 0, everOpen = false, leaving = false, sent = '', lastPad = '', padAt = 0, prevView = 0, frames = [0, 0], rtt = 0, sayT = 0, menuI = 0, padPrev = 0, wake = null;
 const send = (t, body) => { if (ws && ws.readyState === 1) { const b = new Uint8Array(1 + body.length); b[0] = t; b.set(body, 1); ws.send(b); } };
 const json = o => send(0x14, new TextEncoder().encode(JSON.stringify(o)));
+let noteNow = 0;
+function newerHost() { const v = (O.hostVer ?? '').split('.').map(Number), w = '@VERSION@'.split('.').map(Number); let d = 0; for (let i = 0; i < 4 && !d; i++) d = (v[i] ?? 0) - (w[i] ?? 0); $('newer').hidden = !(d > 0); $('newer').textContent = d > 0 ? `The other device has a newer version, ${O.hostVer}. Update ExoLink below.` : ''; }   // (named by the last host; nobody else is asked)
+function note2(n) { if (n === noteNow) return; noteNow = n; say(n === 1 ? 'Waiting for the host to start the game' : n === 2 ? 'An ExoLink player has joined you. Press Play Online to start.' : '', n ? 0 : 1); }   // (INFO "note", BUG-077)
 function say(t, ms = 2500) { $('say').textContent = t; $('say').hidden = !t; clearTimeout(sayT); if (t && ms) sayT = setTimeout(() => { $('say').hidden = true; }, ms); }
 async function join(asOwn) {
   own = asOwn; if (pick.host) { O.last = pick.host; keep(); } leaving = false; everOpen = false; lostAt = 0; mode = wantMode = 0; swap = false; wantSwap = homeSwap = own; chosen = false; side = -1; play = null; got1 = false; pic.forEach(p => p?.close()); pic = [null, null];
@@ -161,24 +165,24 @@ function message(m) {
   else if (t === 0x07) opusIn(p);
   else if (t === 0xF0) say(new TextDecoder().decode(p), 6000);
   else if (t === 0x04) rtt = Number(new DataView(p.buffer, p.byteOffset, 8).getBigUint64(0, true)) / 1000;
-  else if (t === 0x01) { openAt = performance.now(); if (everOpen) say('Connected again'); else say('Connected, waiting for the picture…'); everOpen = true; sent = ''; lastPad = ''; json(own ? {pan: 0, gamepad: 1} : {pan: 0}); if (O.fov !== null) json({fov: O.fov}); sizes(); }
-  else if (t === 0x05) { const o = JSON.parse(new TextDecoder().decode(p)); if (o.done && !O.bonus) { O.bonus = true; keep(); $('chapter').add(new Option('???', 'HangOut')); } if ('side' in o) side = o.side; const h = own && (o.pads ?? 1) < 2; if (h !== homeSwap) { homeSwap = h; if (!chosen) { wantSwap = h; apply(); } } if ('fov' in o) fov = {k: o.fov, min: o.fov_min, max: o.fov_max, def: o.fov_default ?? (O.fov === null ? o.fov : fov.def)}; fresh = true; }
+  else if (t === 0x01) { try { const v = JSON.parse(new TextDecoder().decode(p)).app; if (/^\d{1,4}(\.\d{1,4}){1,3}$/.test(v ?? '')) { O.hostVer = v; keep(); } } catch {} openAt = performance.now(); if (everOpen) say('Connected again'); else say('Connected, waiting for the picture…'); everOpen = true; sent = ''; lastPad = ''; json(own ? {pan: 0, gamepad: 1} : {pan: 0}); if (O.fov !== null) json({fov: O.fov}); sizes(); }
+  else if (t === 0x05) { const o = JSON.parse(new TextDecoder().decode(p)); note2(o.note ?? 0); if ('note' in o && Object.keys(o).length === 1) return; if (o.done && !O.bonus) { O.bonus = true; keep(); $('chapter').add(new Option('???', 'HangOut')); } if ('side' in o) side = o.side; const h = own && (o.pads ?? 1) < 2; if (h !== homeSwap) { homeSwap = h; if (!chosen) { wantSwap = h; apply(); } } if ('fov' in o) fov = {k: o.fov, min: o.fov_min, max: o.fov_max, def: o.fov_default ?? (O.fov === null ? o.fov : fov.def)}; fresh = true; }
   else if (t === 0x06) { play = p[0] !== 0; apply(); }
   else if (t === 0x08 && O.rumble) { const g = pad(), a = g?.vibrationActuator, v = p[0] / 255; if (a) v ? a.playEffect('dual-rumble', {duration: 1000, strongMagnitude: v, weakMagnitude: v}).catch(() => {}) : a.reset?.(); }
 }
-// the views, the same on every device: 0 one player whole, 1 one player whole with the other small, 2 split screen. R3 or D-pad right: next; L3: swap. Only in play; nothing of it changes the other device
+// the views, the same on every device: 0 one player whole, 1 one player whole with the other small, 2 split screen. R3: next; L3: swap. Only in play; nothing of it changes the other device
 function apply(tell) { const both = play !== false && got1; mode = both ? wantMode : 0; swap = both && wantSwap; sizes(); fresh = true; if (tell) say(mode === 2 ? 'Split screen' : (swap ? 'The other player\'s view' : 'Your view') + (mode === 1 ? (swap ? ', yours small' : ', the other player small') : '')); }
 function viewKeys(b) {
   if (!got1) { prevView = 0; return b; }
-  const m = bit('RS') | bit('LS') | bit('RIGHT'), now = b & m, down = now & ~prevView; prevView = now; const mask = bit('RS') | bit('LS') | (play ? bit('RIGHT') : 0);
+  const mask = bit('RS') | bit('LS'), now = b & mask, down = now & ~prevView; prevView = now;   // (the D-pad always goes to the host: it changes the host's screen)
   if (play !== false && down & mask) { if (down & mask & ~bit('LS')) { chosen = true; wantMode = (wantMode + 1) % 3; if (!wantMode) wantSwap = homeSwap; apply(true); } else if (wantMode !== 2) { chosen = true; wantSwap = !wantSwap; apply(true); } }
   return b & ~mask;
 }
 const even = v => Math.max(64, Math.round(v / 2) * 2);
 function sizes() {   // which size each picture is shown in
   const c = $('pic'), r = Math.min(devicePixelRatio || 1, 1920 / innerWidth, 1080 / innerHeight), W = even(innerWidth * r), H = even(innerHeight * r); if (c.width !== W || c.height !== H) { c.width = W; c.height = H; fresh = true; }
-  const big = mode === 2 ? [even(W / 2), H] : [W, H], small = mode === 2 ? big : [even(Math.min(H, W * 9 / 16) * .33 * 16 / 9), even(Math.min(H, W * 9 / 16) * .33)], v = swap ? [small, big] : [big, small], k = v.join();
-  if (k === sent || !ws) return; sent = k; v.forEach(([w, h], i) => { const b = new Uint8Array(5), d = new DataView(b.buffer); d.setUint16(0, w, true); d.setUint16(2, h, true); b[4] = i; send(0x15, b); }); send(0x12, []);
+  const big = mode === 2 ? [even(W / 2), H] : [W, H], small = mode === 2 ? big : [even(Math.min(H, W * 9 / 16) * .33 * 16 / 9), even(Math.min(H, W * 9 / 16) * .33)], v = swap ? [small, big] : [big, small], k = v.join() + mode;
+  if (k === sent || !ws) return; sent = k; v.forEach(([w, h], i) => { const b = new Uint8Array(6), d = new DataView(b.buffer); d.setUint16(0, w, true); d.setUint16(2, h, true); b[4] = i; b[5] = mode === 2 ? 1 : 0; send(0x15, b); }); send(0x12, []);
 }
 addEventListener('resize', () => { clearTimeout(sizes.t); sizes.t = setTimeout(sizes, 250); });
 function put(g, f, x, y, w, h, fill) { if (!f) return; const s = (fill ? Math.max : Math.min)(w / f.displayWidth, h / f.displayHeight), a = f.displayWidth * s, b = f.displayHeight * s; g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.drawImage(f, x + (w - a) / 2, y + (h - b) / 2, a, b); g.restore(); }
@@ -197,7 +201,7 @@ const pad = () => [...navigator.getGamepads()].find(p => p && p.connected && p.m
 const dead = v => Math.abs(v) < .1 ? 0 : Math.max(-1, Math.min(1, v));
 function read() {
   let b = 0, a = [0, 0, 0, 0]; const p = pad();
-  if (p) { const n = O.labels ? ['A', 'B', 'X', 'Y'] : ['B', 'A', 'Y', 'X']; [...n, 'L', 'R', 'ZL', 'ZR', 'MINUS', 'PLUS', 'LS', 'RS', 'UP', 'DOWN', 'LEFT', 'RIGHT'].forEach((k, i) => { const q = p.buttons[i]; if (q && (q.pressed || q.value > .4)) b |= bit(k); }); a = [dead(p.axes[0] || 0), -dead(p.axes[1] || 0), dead(p.axes[2] || 0), -dead(p.axes[3] || 0)]; }
+  if (p) { const nin = /057e|nintendo|pro controller|joy-con/i.test(p.id), n = (nin ? O.layout === 'letter' : O.layout !== 'place') ? ['A', 'B', 'X', 'Y'] : ['B', 'A', 'Y', 'X']; [...n, 'L', 'R', 'ZL', 'ZR', 'MINUS', 'PLUS', 'LS', 'RS', 'UP', 'DOWN', 'LEFT', 'RIGHT'].forEach((k, i) => { const q = p.buttons[i]; if (q && (q.pressed || q.value > .4)) b |= bit(k); }); a = [dead(p.axes[0] || 0), -dead(p.axes[1] || 0), dead(p.axes[2] || 0), -dead(p.axes[3] || 0)]; }
   if (document.hasFocus()) { for (const k of keys) if (KEY[k]) b |= bit(KEY[k]); const d = (x, y) => (keys.has(x) ? 1 : 0) - (keys.has(y) ? 1 : 0), k = [d('ArrowRight', 'ArrowLeft'), d('ArrowUp', 'ArrowDown'), d('KeyL', 'KeyJ'), d('KeyI', 'KeyK')]; a = a.map((v, i) => k[i] || v); }
   return [b, a];
 }

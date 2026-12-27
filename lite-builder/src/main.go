@@ -16,7 +16,7 @@ import (
 //go:embed ui
 var uiFS embed.FS
 
-var version = "0.0.24"
+var version = "0.0.25"
 
 type buildState struct {
 	mu      sync.Mutex

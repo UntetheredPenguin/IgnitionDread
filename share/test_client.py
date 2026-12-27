@@ -35,7 +35,7 @@ def main():
     ap.add_argument('--wait', type=float, default=120, help='keep retrying the connection this long')
     ap.add_argument('--fov', default='', help='SETTINGS to send: k@seconds,... (k a number or null), e.g. 1.5@20,null@30; INFO replies are printed')
     ap.add_argument('--pad', action='store_true', help='as player 1\'s controller with two screens (the Thor): gamepad + tvown, both streams asked for; stream 1 goes to video1.h264')
-    ap.add_argument('--views', choices=['own', 'other'], help='as ExoLink on one screen: its own player large and the other small, or after L3 the other one large; both streams are recorded')
+    ap.add_argument('--views', choices=['own', 'other', 'split', 'equal'], help='as ExoLink on one screen: its own player large and the other small, after L3 the other one large, or side by side (equal: the same sizes from an app before 0.0.25, which does not say so); both streams are recorded')
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
     buttons = 0
@@ -56,8 +56,9 @@ def main():
         send(s, 0x15, struct.pack('<HHB', 1920, 1080, 0)); send(s, 0x15, struct.pack('<HHB', 1240, 1080, 1))
     if a.views:
         big, small = (1920, 1080), (632, 356)
-        for sid, (w, h) in enumerate((big, small) if a.views == 'own' else (small, big)):
-            send(s, 0x15, struct.pack('<HHB', w, h, sid))
+        half = (960, 1080)
+        for sid, (w, h) in enumerate({'own': (big, small), 'other': (small, big)}.get(a.views, (half, half))):
+            send(s, 0x15, struct.pack('<HHB', w, h, sid) if a.views == 'equal' else struct.pack('<HHBB', w, h, sid, a.views == 'split'))
     vf = open(os.path.join(a.out, 'video.h264'), 'wb'); vf1 = open(os.path.join(a.out, 'video1.h264'), 'wb'); n1 = [0, None]
     wf = wave.open(os.path.join(a.out, 'audio.wav'), 'wb'); wf.setnchannels(2); wf.setsampwidth(2); wf.setframerate(48000)
     stats = dict(video=0, keys=0, vbytes=0, audio=0, peak=0, rtt=[])

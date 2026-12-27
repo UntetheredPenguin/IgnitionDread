@@ -25,7 +25,7 @@ final class SettingsMenuView: UIView {
     override init(frame: CGRect) {
         super.init(frame: frame)
         drawer.frame = bounds; drawer.autoresizingMask = [.flexibleWidth, .flexibleHeight]; addSubview(drawer); drawer.closed = { [weak self] in self?.host?.closeMenu() }
-        for (i, t) in [("Resume", ""), ("Field of view", ""), ("Reset field of view", ""), ("On-screen controls", ""), ("Camera stick speed", ""), ("Swap A/B and X/Y", ""), ("Speed line", ""), ("Leave the game", "")].enumerated() {
+        for (i, t) in [("Resume", ""), ("Field of view", ""), ("Reset field of view", ""), ("On-screen controls", ""), ("Camera stick speed", ""), ("Controller layout", ""), ("Speed line", ""), ("Leave the game", "")].enumerated() {
             let r = SlantRow(t.0, t.1, "", main: i == SettingsMenuView.rResume); r.tag = i
             r.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(tapped(_:)))); drawer.list.addArrangedSubview(r); rows.append(r)
         }
@@ -41,10 +41,10 @@ final class SettingsMenuView: UIView {
         rows[SettingsMenuView.rFov].value.text = "‹  \(line)  ›"
     }
 
-    func setToggles(touch: String, cam: Int, hud: Bool, nintendo: Bool) {
+    func setToggles(touch: String, cam: Int, hud: Bool, layout: String) {
         rows[SettingsMenuView.rCam].value.text = "‹  \(cam) %  ›"
         rows[SettingsMenuView.rTouch].value.text = "‹  \(touch)  ›"
-        rows[SettingsMenuView.rButtons].value.text = nintendo ? "Nintendo" : "Xbox"
+        rows[SettingsMenuView.rButtons].value.text = layout
         rows[SettingsMenuView.rHud].value.text = hud ? "On" : "Off"
     }
 

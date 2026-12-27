@@ -47,13 +47,14 @@ Frame rates on the Retroid Pocket 6, measured in the settlement, one of the more
 
 ## Views, second devices and online play
 
-- **Changing the view:** during play, press the right stick (R3) or D-pad right to switch between split screen, your own view, and your own view with the other player's as an inset. Press the left stick (L3) to swap the two players; in split screen, this has no effect. The game starts in split screen, or in your own view when you play online. The on-screen buttons work in the same way.
+- **Changing the view:** during play, press the right stick (R3) to switch between your own view, your own view with the other player's as an inset, and split screen. Press the left stick (L3) to swap the two players; in split screen, this has no effect. The D-pad does not change your view. The game starts in split screen, or in your own view when you play online. The on-screen buttons work in the same way.
 - **Playing with someone on a phone or second handheld:** they use the small Orbitals ExoLink app. When the game asks player 2 to join, they press **L + R** and then **A**. Each of you changes only your own screen. When the other person joins, your screen switches to your own view unless you have already chosen one yourself. Because both views are then always drawn, expect 24 fps in less demanding areas and about 19 fps in the settlement.
-- **Online play:** open **Online play** in the app to play with someone on a Mac, iPhone or Android device. Once another player has been found, the game tells each of you what to do. If both of you open *Play Online*, you still end up in the same game. [Ways to play](../docs/ways-to-play.md#3-online-both-have-the-game) explains it step by step, including the [sharing options](../docs/ways-to-play.md#sharing-options) and [what others can see](../docs/ways-to-play.md#before-you-play-online). It has so far been tested only within one home network.
-- **Each device draws one player:** with this option on, the other player's picture is a video from their device, and the buttons work a little differently: R3 makes it large or small, L3 hides or shows it, and D-pad left turns it off. There is no split screen. While a phone or handheld is connected to your device, the option has no effect.
-- **A friend who does not have the game** can join over the internet with ExoLink. Open **Online play** and press Play online, then choose *Play Local* in the game. Your device draws both views; expect about 18 fps in the settlement.
-- **Several devices at once:** up to four can be connected, for example your own handheld, a computer on the TV and the player online. In online play, the first device at your home can be used as your controller, a second controller also controls your own player, and every other device only shows the picture.
-- **Updating:** press **Check for updates** on the start page of the app. See [Updating](../docs/updating.md).
+- **Online play:** open **Online play** in the app to play with someone on a Mac, iPhone or Android device. Both of you press **Play Online** in the app and then choose *Play Online* in the game; the app brings you together. [Ways to play](../docs/ways-to-play.md#3-online-both-have-the-game) explains it step by step, including the [sharing options](../docs/ways-to-play.md#sharing-options) and [what others can see](../docs/ways-to-play.md#before-you-play-online). It has so far been tested only within one home network.
+- **Drawn or video:** in online play, your device can either draw the other player's view itself or show it as a video from their device. Press **D-pad right** to change between the two; R3 and L3 work in both cases. With video, your device draws only your own view, so the game stays closer to 30 fps, but the other player must share their picture. With the option *Each device draws one player*, play starts with video, and the other player's picture is small in the corner. While the other player is watching your picture as video, your device always uses video as well. With video, L3 shows the other player's picture on the whole screen, without your own as an inset.
+- **A friend who does not have the game** can join over the internet with ExoLink. Open **Online play** in the app, press **Play Online**, and choose *Play Online* in the game as usual; the page for two players then opens by itself. Your device draws both views; expect about 18 fps in the settlement.
+- **Several devices at once:** up to four can be connected, for example your own handheld, a computer on the TV and the player online. In online play, the first device at your home can be used as your controller (its D-pad then changes the view on this device: up and down for the next or previous view, left to swap the players), a second controller also controls your own player, and every other device only shows the picture.
+- **Updating:** press **Check for updates** on the start page of the app, or open **Update** in the game's settings. See [Updating](../docs/updating.md).
+- **Controller layout:** PlayStation and Xbox controllers confirm with ✕ and A. Nintendo controllers and the Retroid Pocket's own buttons work as printed. To confirm with the right-hand button on every controller, choose *Nintendo* under **Settings > Controller layout**.
 - **If something goes wrong,** choose **Settings > Advanced > Generate a bug report**. You can read the report first and decide what to do with it. Names, addresses and codes are removed.
 
 ## Playing on two screens
@@ -64,21 +65,23 @@ Choose how the second screen is used in the game's settings, under **Advanced > 
 
 | Setting | What it does |
 |---|---|
-| Automatic (default) | Uses a second screen that is built into the device. A connected display shows the same picture as the main screen. |
-| The other player's view | Also uses a connected display for the other player's view. |
-| Off | The second screen is not used for the other player's view. |
+| Automatic (default) | Any second screen, built in or connected by cable, shows the other player's view. |
+| Off | The second screen stays black. |
+
+If you have connected a TV or monitor and want the same picture on both, switch on **Treat second screen as a TV**, just below. A second screen that is built into the device then stays black.
 
 **While you play**
 
 - Press the left stick (**L3**) to swap the players on the two screens. This has no effect while the main screen shows the split screen.
 - Press the right stick (**R3**) to change the picture on the main screen: your view, your view with the other player's in a small picture, or the split screen.
 - The side menu has a separate **field of view** for each screen. The setting stays with the screen when you swap the players.
-- The second screen stays black in menus, films and online play.
+- The second screen stays black in menus and films, and while the main screen shows an inset or split screen made from the other player's video.
+- In online play, the second screen shows the other player's picture as video from their device if they share it. Otherwise your device draws it.
 - You can disconnect the display while you play. The game continues in split screen, and the second view returns when you connect the display again.
 
 **Performance**
 
-Both views are drawn at the same time, so the game aims for 24 fps and drops to about 20 fps, or slightly less, in busy places. Each view is drawn at a lower resolution than in single view, which you will notice more on a large display.
+Unless the other player's view comes as video, both views are drawn at the same time, so the game aims for 24 fps and drops to about 20 fps, or slightly less, in busy places. Each view is drawn at a lower resolution than in single view, which you will notice more on a large display.
 
 This has been tested on a Retroid Pocket 6 with a connected 1080p display, but not yet on a handheld with a second screen built in.
 
@@ -91,7 +94,7 @@ With a controller, move up and down to select a row and left and right to change
 | Option | What it does |
 |---|---|
 | **Resume** | Closes the menu |
-| **Field of view** | How much you see around your character when a view fills the screen. Higher values show more, but everything looks smaller and the game runs slightly slower. 0 is the game's own setting. With a second screen, there is one row for each screen |
+| **Field of view** | How much you see around your character when a view fills the screen. Higher values show more, but everything looks smaller and the game runs slightly slower. 0 is the game's own setting. With a second screen, there is one row for each screen, unless the second screen is switched off or treated as a TV |
 | **Picture quality** | *Better* is sharper but slower, *Faster* is softer but smoother, and *Balanced* lies in between |
 | **Smoothing** | Smooths edges and fine lines. When off, edges look jagged, but the game runs faster in demanding areas when both views are shown. If the game stays below 20 fps for about half a minute while both views are shown, smoothing turns itself off until the next menu or loading screen |
 | **Sharper picture** | Sharpens the finished picture. Switch it off if edges look too harsh |

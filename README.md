@@ -1,9 +1,9 @@
 # IgnitionDread: A reimagined way to play Orbitals on a Mac, iPhone, Android, and more!
 
 > [!IMPORTANT]
-> **Please move to version 0.0.24 in line with** **[updating.md (How to update each app)](docs/updating.md)**. In earlier versions, two players who both opened *Play Online* waited for each other forever. If you have 0.0.23, simply use the **Check for updates** button.
+> **Please move to version 0.0.25 in line with** **[updating.md (How to update each app)](docs/updating.md)**. The Mac app then updates itself with a button, and *Play Online* works whether the other player has the full game or ExoLink.
 
-**IgnitionDread, version 0.0.24.** Orbitals is a co-operative game for two players. IgnitionDread turns **your own copy** of it into apps that let you play on one screen, on two devices in your home, or online.
+**IgnitionDread, version 0.0.25.** Orbitals is a co-operative game for two players. IgnitionDread turns **your own copy** of it into apps that let you play on one screen, on two devices in your home, or online.
 
 <h6>You need your own copy of the game. This project contains no game files, keys or console software. You supply a <code>.nup</code> file made from your own legally dumped copy of the game (Standard or Deluxe edition with update 1.0.5; the title screen shows 1.1.2). The project is not affiliated with or endorsed by the makers of the game or Nintendo.</h6>
 
@@ -57,13 +57,15 @@ The game uses Metal 4, and the Xcode version needed to build it requires **macOS
 
 1. Install **Xcode** from the App Store and open it once. Then install **Homebrew** by copying the single line from [brew.sh](https://brew.sh) into the Terminal app. You also need about **45 GB** of free disk space.
 2. Download this project (green **Code** button, *Download ZIP*) and unpack it.
-3. Double-click **Build IgnitionDread Builder.command**. If macOS blocks it, open *System Settings, Privacy & Security* and choose **Open Anyway**.
-4. Choose **Build** and select your game file. *Mac app* is already switched on. Press **Start**; the eclipse shows the progress. If a tool is missing, you will be asked before it is installed. Choose *Yes*.
-5. The build takes about half an hour. The finished app is in the *Orbitals* folder on your desktop.
+3. Double-click **Install Orbitals.command**. If macOS blocks it, see [Open Anyway](docs/updating.md#if-macos-does-not-open-the-file).
+4. Orbitals is now in your Applications folder and opens on its build page. Choose **Build** and select your game file. *Mac app* is already switched on. Press **Start**; the eclipse shows the progress. If a tool is missing, you will be asked before it is installed. Choose *Yes*.
+5. The build takes about half an hour. The finished game then takes the place of the build page and opens by itself. From now on, you start it like any other app.
 
-The first time you start the game, it takes a few minutes longer than usual.
+You can delete the downloaded folder. Orbitals keeps its files in the folder **IgnitionDread** in your home folder, with copies of your saves; [Updating](docs/updating.md#on-a-mac-from-0024-or-older) explains what is in it.
 
-**Updating from an earlier version:** keep the old builder folder and unpack the new one next to it. The new builder finds the old folder and asks whether it may use its files. Choose *Yes*, and use the same settings as last time. In our test, the update took about three minutes instead of more than twenty. Your saves are kept, and you can delete the old folder afterwards. [Updating](docs/updating.md) explains this for every app.
+**Later versions** come with a button: choose *Build and update* in the launcher. There you can also build the apps for your iPhone and other devices.
+
+**Updating from 0.0.24 or older:** follow the same steps. The builder finds your old builder folder and asks whether it may use its files, which makes the update much faster. Your saves are kept. See [Updating](docs/updating.md).
 
 <details><summary>Building from the Terminal</summary>
 
@@ -151,7 +153,7 @@ With a free Apple ID, an app works for **7 days**. After that, repeat step 3; yo
 
 - **A Mac that is hot or charging may slow down.** Let the battery charge first, use the full-size charger and choose the *Performance* preset.
 - **The Mac game may pause for up to a second** when another window covers it completely.
-- **Online play** runs at 30 fps, or at 60 fps between two Macs if both players set *Frame rate* to 60 fps and switch on *60 fps (experimental)*. It has been tested within one home network, but not between two homes. If the other player's game disappears, you are notified after about 20 seconds.
+- **Online play** runs at 30 fps, or at 60 fps between two Macs if both players set *Frame rate* to 60 fps and switch on *60 fps (experimental)*. It has been tested mostly within one home network, and once with ExoLink over a mobile connection. Two full games have not been tested between two homes. If the other player's game disappears, you are notified after about 20 seconds.
 - **iPhone:** the sound may crackle occasionally.
 - **Frame generation** is off by default and may feel uneven.
 
@@ -162,9 +164,9 @@ With a free Apple ID, an app works for **7 days**. After that, repeat step 3; yo
 Create a bug report and attach it to an *Issue* on this page:
 
 - **Mac:** *Tools, Bug Report* in the launcher.
-- **iPhone / iPad:** *Saves and help, Generate a bug report* in the launcher.
+- **iPhone / iPad:** *Saves & Help, Generate a bug report* in the launcher.
 - **Mac builder:** if a build fails, *Generate a bug report* appears on the same page.
-- **ExoLink for Android:** *Options, Generate a bug report*. **On a computer:** *Generate a bug report* on the first page.
+- **ExoLink on a phone or handheld:** *Options, Help, Generate a bug report*. **On a computer:** *Generate a bug report* on the first page, under *Help*.
 - **ExoLink Builder for Windows / Linux:** *Generate a bug report* on its page.
 
 The report contains the most recent log and your settings. Names, folders, addresses and codes are masked, you can read everything first, and nothing is sent automatically. **Never attach game files or original log files.**

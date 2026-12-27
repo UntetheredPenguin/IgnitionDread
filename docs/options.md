@@ -1,15 +1,15 @@
 # Launcher options
 
-The first page contains the options most players need. The remaining pages are arranged by topic, with specialised options under **Advanced**. To read these explanations in the launcher, tap the **(i)** beside an option on the iPhone, or select the option on the Mac.
+These are the settings of the game on a Mac and iPhone. The first page contains the ones most players need. The remaining pages are arranged by topic, with specialised options under **Advanced**. To read these explanations in the launcher, tap the **(i)** beside an option on the iPhone, or select the option on the Mac.
 **You do not need to change anything in order to play.** If a change causes problems, use *Reset*.
 
 ## Basics
-The first page contains the options most players need.
+The first page of the settings.
 
 | Option | Choices | Where | What it does |
 |---|---|---|---|
 | Graphics preset | High, Low, Performance, Custom | Mac, iPhone | High gives the sharp TV picture, Low the lighter handheld picture. Performance is the lightest and leaves out shadows. Changing any setting it controls switches the preset to Custom. |
-| Frame rate | 30 fps, 40 fps, 60 fps | Mac, iPhone | 30 fps is the game's original speed and runs coolest. 60 fps is smoother but needs a fast device. When an inset, a second screen or another device shows the other player's view, 60 fps gives each player 30. Online play has its own rule: it runs at 30 fps unless two Macs both use 60 fps here and switch on 60 fps (experimental) on the Play online page. |
+| Frame rate | 30 fps, 40 fps, 60 fps | Mac, iPhone | 30 fps is the game's original speed and runs coolest. 60 fps is smoother but needs a fast device. When an inset, a second screen or another device shows the other player's view, 60 fps gives each player 30. Online play has its own rule: it runs at 30 fps unless two Macs both use 60 fps here and switch on 60 fps (experimental) on the Play Online page. |
 | Render scale | 0.5 to 1.0 | Mac, iPhone | The resolution of the 3D picture. Lower values are faster but softer. |
 | 3D resolution | Game's own, 35 %, 40 %, 50 %, 60 %, 67 %, 75 %, 85 %, 100 %, 125 %, 133 %, 150 % | Mac, iPhone | The resolution of the 3D picture as a percentage of full size. Lower values are faster but softer; menus and text stay sharp. With dynamic resolution on, this is the upper limit. |
 | Console mode | Docked, Handheld | Mac, iPhone | Docked draws the sharper TV picture. Handheld is lighter, faster and cooler. |
@@ -17,7 +17,7 @@ The first page contains the options most players need.
 | Display mode | Window, Fullscreen, Borderless | Mac | Fullscreen uses a separate macOS space. Borderless also fills the screen but switches to other apps more quickly. Window can be moved and resized. |
 | Game rumble | On / Off | Mac, iPhone | Lets the game vibrate your controller or this device. |
 | Play with a phone or handheld | On / Off | Mac | Someone with a phone, tablet or handheld on the same Wi-Fi network can join as player 2 and gets their own view. They need only the small ExoLink app, not the game. |
-| Swap A/B and X/Y (Xbox ↔ Nintendo) | On / Off | Mac, iPhone | Swaps A with B and X with Y, both on controllers and on the touch screen. |
+| Controller layout | Automatic, Nintendo layout | Mac, iPhone | Automatic: the cross confirms and the circle cancels on a PlayStation controller, A confirms and B cancels on an Xbox controller. Nintendo layout: the right button confirms and the lower one cancels. Nintendo controllers always follow the letters printed on them. |
 
 ## Picture
 Lower settings make the game run faster and keep the device cooler.
@@ -42,7 +42,7 @@ Options for playing with a second device and for what each screen shows. See als
 | Phone or handheld as your controller | On / Off | Mac, iPhone | Use a phone or handheld on the same Wi-Fi network as your controller. It then controls player 1. At first, this screen shows your view and the handheld shows the other player's. Leave this off if someone else plays on the handheld. Requires the ExoLink app. |
 | Two gamepads | On / Off | Mac | Use two phones or handhelds, one for each player. Each shows its own player's view, while the TV starts in split screen. Player 1 can change the TV picture with D-pad up and down. |
 | TV split screen | Fill (centre of each view), Whole picture (bars), Off (black screen) | Mac | What the TV shows when two gamepads are in use: the centre of each player's view, the complete views with black bars, or a black screen to save graphics power. |
-| View buttons | On / Off | Mac, iPhone | During play, R3 or D-pad right switches between your view, your view with the other player's inset, and split screen. L3 swaps the two players. Online, D-pad left changes where the other player's picture comes from. When off, these buttons go to the game. |
+| View buttons | On / Off | Mac, iPhone | During play, R3 switches between your view, your view with the other player's inset, and split screen. L3 swaps the two players. On a phone or handheld that is your controller, D-pad up, down and left do the same for this screen. Online, D-pad right changes where the other player's picture comes from. When off, these buttons go to the game. |
 | Picture size on the other device | Same as game, 1080p, 720p, 540p | Mac, iPhone | A smaller picture is easier on older phones and busy networks. Also applies to the picture sent during online play. |
 
 ## Sound
@@ -65,7 +65,7 @@ Controllers, touch, keyboard and mouse.
 | Rumble strength | 0 to 16 | Mac, iPhone | 1 is the game's original strength. Raise it if your controller vibrates too weakly. |
 | Switch 2 controllers | On / Off | Mac, iPhone | Supports Joy-Con 2 and Pro Controller 2 over Bluetooth. To pair a controller, hold its Sync button during the game; on iPhone and iPad this is necessary after every start. You will be asked for Bluetooth access once. |
 | Gyro aiming | Off, Always, While ZL is held | Mac, iPhone | Tilt or turn a controller with a motion sensor to move the camera, in addition to the right stick. |
-| Button layout | Nintendo, Xbox, PlayStation | Mac, iPhone | The button symbols shown in the game's prompts. The buttons themselves stay where they are. |
+| Button symbols | Automatic, Nintendo, Xbox, PlayStation | Mac, iPhone | The symbols shown in the game's prompts. Automatic follows player 1's controller. |
 | Keyboard and mouse player | Player 1, Player 2 | Mac | Choose Player 2 for local co-op alongside someone with a controller. If player 1 has no controller, the keyboard controls player 1. |
 | Mouse camera | On / Off | Mac | Move the camera with the mouse. The left button is ZR, the right button ZL. Press F2 to release the pointer. |
 | Mouse speed | 50 %, 75 %, 100 %, 150 %, 200 %, 300 % | Mac | How quickly the camera follows the mouse. |
@@ -93,11 +93,11 @@ Options for unusual screens and controllers, and for troubleshooting. Most playe
 | Gyro invert | None, Horizontal, Vertical, Both | Mac, iPhone | Reverses the direction of tilting if aiming feels the wrong way round. |
 | Press a button to join | On / Off | iPhone | The first person to press a button becomes player 1, the next becomes player 2. When off, the order in which the controllers were connected decides. |
 | Full screen each | On / Off | iPhone | When someone joins with a phone or handheld, each player gets a full-screen view instead of half of a split screen. |
-| Video in online play | On / Off | iPhone | Leave this on: Share my picture online and Each device draws one player on the Play online page need it. |
+| Video in online play | On / Off | iPhone | Leave this on: Share my picture online and Each device draws one player on the Play Online page need it. |
 | Controllers in the background | On / Off | Mac | Controllers continue to work while another window is in front. The keyboard and mouse do not. |
 | Left stick dead zone | Default, Off, 5%, 10%, 15%, 20%, 25%, 30%, 40%, 50% | Mac, iPhone | How far the left stick must move before it has an effect. Raise this if your character moves by itself. |
 | Right stick dead zone | Default, Off, 5%, 10%, 15%, 20%, 25%, 30%, 40%, 50% | Mac, iPhone | How far the right stick must move before it has an effect. Raise this if the camera moves by itself. |
-| LAN play | On / Off | Mac, iPhone | The game's own multiplayer mode for devices on the same Wi-Fi network that each have the full game. Not needed for ExoLink or for the Play online page. You will be asked for access to your local network when you switch it on. |
+| LAN play | On / Off | Mac, iPhone | The game's own multiplayer mode for devices on the same Wi-Fi network that each have the full game. Not needed for ExoLink or for the Play Online page. You will be asked for access to your local network when you switch it on. |
 | Picture timing | Low latency, Display link | Mac | Low latency makes the controls respond sooner. Display link is slightly smoother in a window. |
 | Show technical numbers | On / Off | Mac, iPhone | Displays frame times and memory use over the game. Only useful for troubleshooting. |
 

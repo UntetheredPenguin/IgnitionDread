@@ -40,7 +40,7 @@ import java.util.Map;
  * with their own controls, such as the Android handhelds), their opacity, and the button layout. Works with a gamepad alone: every control takes focus.
  */
 public final class LauncherActivity extends Activity {
-    static final String PREFS = "share", P_TOUCH = "touch", P_NINTENDO = "nintendo", P_OPACITY = "opacity", P_CAM = "cam_speed", P_LAST = "last_host", P_FOV = "fov", P_FOV2 = "fov2", P_PAN = "pan", P_OVERLAY = "overlay", P_LETTERBOX2 = "letterbox2", P_RUMBLE = "rumble", P_RUMBLE_GAIN = "rumble_gain", P_HUD = "hud";
+    static final String PREFS = "share", P_TOUCH = "touch", P_NINTENDO = "nintendo", P_LAYOUT = "pad_layout", P_OPACITY = "opacity", P_CAM = "cam_speed", P_LAST = "last_host", P_FOV = "fov", P_FOV2 = "fov2", P_PAN = "pan", P_OVERLAY = "overlay", P_LETTERBOX2 = "letterbox2", P_RUMBLE = "rumble", P_RUMBLE_GAIN = "rumble_gain", P_HUD = "hud";
     private static final String SERVICE = "_dmshare._tcp";
 
     private SharedPreferences prefs;
@@ -157,15 +157,16 @@ public final class LauncherActivity extends Activity {
             ((LinearLayout) v).addView(l, 0); v.setContentDescription(nm + ", " + g.getText()); menu.addView(v, gap); if (top == null) top = v;
         }
         if (all.isEmpty()) { TextView t = txt(searchNote != null ? searchNote : "Start Orbitals on the other device first, with \"Play with a phone or handheld\" switched on. Both devices must be on the same Wi-Fi network.", 15, Eclipse.text, Eclipse.TEXT); t.setLineSpacing(0, 1.15f); t.setPadding(px(26), 0, px(10), px(8)); menu.addView(t); }
-        View a = item("Type an address", "If your device is not listed", "address", many, w -> show("address", 0)); menu.addView(a, gap); if (top == null) top = a;
-        menu.addView(item("Over the internet", "Friends, room codes or Quick Match", "online", many, w -> show("online", 0)), gap);
-        menu.addView(item("Options", "Controls, picture and help", "options", many, w -> show("options", 0)), gap);
+        View a = item("Type a Local Address", "If your device is not listed", "address", many, w -> show("address", 0)); menu.addView(a, gap); if (top == null) top = a;
+        menu.addView(item("Over the Internet", "Friends, room codes or Quick Match", "online", many, w -> show("online", 0)), gap);
+        menu.addView(item("Options", "Controls, picture, updates and help", "options", many, w -> show("options", 0)), gap);
         menu.addView(item("Quit", null, "quit", many, w -> quitApp()), gap);
 
         LinearLayout hero = new LinearLayout(this); hero.setOrientation(LinearLayout.VERTICAL); hero.setGravity(Gravity.BOTTOM); hero.setPadding(px(22), 0, 0, px(62)); row.addView(hero, new LinearLayout.LayoutParams(0, -1, 1));
         TextView name = txt("Orbitals ExoLink", 40, Eclipse.logo, Eclipse.WHITE); name.setSingleLine(true); name.setAutoSizeTextTypeUniformWithConfiguration(px(20), px(40), 2, android.util.TypedValue.COMPLEX_UNIT_PX); hero.addView(name, new LinearLayout.LayoutParams(-1, px(50)));
         String ver = ""; try { ver = " · v" + getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (Exception e) { /* its own package is always there */ }
         TextView v = txt("IgnitionDread" + ver, 15.5f, Eclipse.semi, Eclipse.HEAD); v.setPadding(0, px(6), 0, px(24)); hero.addView(v);
+        String hv = prefs.getString("host_version", ""); if (hv.matches("\\d{1,4}(\\.\\d{1,4}){1,3}") && Updater.newer(hv, Updater.version(this))) { TextView nv = txt("The other device has a newer version, " + hv + ". See Options, Update.", 13.5f, Eclipse.semi, Eclipse.HEAD); nv.setPadding(0, 0, 0, px(14)); hero.addView(nv); }   // (27 Dec) named by the last host; nobody else is asked
         LinearLayout chips = new LinearLayout(this); hero.addView(chips); chips.addView(chip("Wi-Fi", all.isEmpty() ? "Searching" : all.size() + " found", Eclipse.BLUE)); chips.addView(chip("Controller", hasGamepad() ? "Connected" : "None: touch", Eclipse.RED));
         if (hasGamepad()) keys("A  Choose      B  Quit");
         first(top);
@@ -232,7 +233,7 @@ public final class LauncherActivity extends Activity {
     private void say(String title, String text) { about(new String[]{title, text}); }
 
     private void pageAddress() {
-        LinearLayout l = frame("Type an address", new String[]{"Address", "Both devices must be on the same Wi-Fi network, not a guest network.\n\nOn a Mac, you can find the address in System Settings, under Wi-Fi, Details."}); head(l, "Address of the other device");
+        LinearLayout l = frame("Type a Local Address", new String[]{"Address", "Both devices must be on the same Wi-Fi network, not a guest network.\n\nOn a Mac, you can find the address in System Settings, under Wi-Fi, Details."}); head(l, "Address of the other device");
         address = box(l, "192.168.1.20", prefs.getString(P_LAST, ""), 0, true); address.setOnEditorActionListener((v, id, e) -> { connectTyped(); return true; }); View b = big(l, "Connect", w -> connectTyped()); first(address.getText().length() > 0 ? b : address);
     }
     private void pageJoin(boolean own) {
@@ -241,20 +242,23 @@ public final class LauncherActivity extends Activity {
         if (own) first(row(l, "Play its own player", "That device is already in an online game with someone elsewhere. You take control of its own player, and this handheld becomes its controller and second screen.\n\nThe online partner keeps their own player, so you cannot choose between player 1 and player 2.", "Join", w -> goOnline(d[1], port, d[0])));
         else { first(row(l, "Player 1", "This device is your main controller and second screen.", "Join", w -> go(d[1], port, d[0], true))); row(l, "Player 2", "You join as the second player.", "Join", w -> go(d[1], port, d[0], false)); }
     }
+    static String layout(android.content.SharedPreferences p) { String v = p.getString(P_LAYOUT, p.getBoolean(P_NINTENDO, false) ? "letter" : "auto"); return v.equals("place") || v.equals("letter") ? v : "auto"; }   // (an older "swap" stays "letter")
     private String updateTo;   // the newer version that was found
     private void pageOptions() {
-        LinearLayout l = frame("Options", null, "Controls", "Picture", "Help"); View f;
+        final boolean up = Updater.available(this);   // without the updater there is no Update tab (27 Dec 2026: a tab of its own, not under Help)
+        LinearLayout l = up ? frame("Options", null, "Controls", "Picture", "Update", "Help") : frame("Options", null, "Controls", "Picture", "Help"); View f;
         if (tab == 0) {
             String[][] modes = {{"auto", "Automatic"}, {"on", "Always"}, {"off", "Never"}};
             f = option(l, "On-screen buttons", "Automatic hides them while you use a controller. Choose Never on handhelds with built-in buttons.", d -> { int i = 0; for (int k = 0; k < 3; k++) if (modes[k][0].equals(prefs.getString(P_TOUCH, "auto"))) i = k; i = (i + d + 3) % 3; if (d != 0) prefs.edit().putString(P_TOUCH, modes[i][0]).apply(); return modes[i][1]; });
-            option(l, "Button visibility", "Higher values make the buttons easier to see, but they cover more of the picture.", percent(P_OPACITY, 45, 10, 100)); option(l, "Swap A/B and X/Y", "Switch this on if A and B or X and Y are the wrong way round on your controller.", onOff(P_NINTENDO, false));
+            option(l, "Button visibility", "Higher values make the buttons easier to see, but they cover more of the picture.", percent(P_OPACITY, 45, 10, 100)); option(l, "Controller layout", "Automatic: the cross confirms and the circle cancels on a PlayStation controller, A confirms and B cancels on an Xbox controller. Nintendo controllers and built-in buttons go by place: the right button confirms. Choose another layout if the buttons are the wrong way round.", d -> {
+                String[] o = {"auto", "place", "letter"}; int i = java.util.Arrays.asList(o).indexOf(layout(prefs)); i = (i + d + 3) % 3; if (d != 0) prefs.edit().putString(P_LAYOUT, o[i]).apply(); return new String[]{"Automatic", "Nintendo layout", "Xbox layout"}[i]; });
             option(l, "Vibration", "Lets the game vibrate this device.", onOff(P_RUMBLE, true)); option(l, "Vibration strength", "100 % is the game's original strength.", percent(P_RUMBLE_GAIN, 100, 0, 100));
         } else if (tab == 1) {
             f = option(l, "Second screen: whole picture", "For devices with two screens. When on, the complete picture is shown with black bars. When off, it fills the screen and the sides are cut off.", onOff(P_LETTERBOX2, false));
             option(l, "Follow the other player", "If the other player's picture does not fit the screen, their character is kept in view instead of the centre of the picture.", onOff(P_PAN, false));
             option(l, "Frame rate and delay", "Shows the frame rate and the delay in milliseconds during play. Useful for bug reports.", onOff(P_HUD, true));
-        } else f = row(l, "Generate a bug report", "Creates a text with your device model, these options and the app's most recent messages. Addresses and codes are removed. You can read all of it first, and nothing is sent unless you share it.", "Make", w -> ProblemReport.show(this, prefs));
-        if (tab == 2 && Updater.available(this)) row(l, updateTo == null ? "Check for updates" : "Update to version " + updateTo, "You have version " + Updater.version(this) + ". ExoLink contacts GitHub only when you press this. Your settings and friends are kept.", updateTo == null ? "Check" : "Update", w -> {
+        } else if (tab == (up ? 3 : 2)) f = row(l, "Generate a bug report", "Creates a text with your device model, these options and the app's most recent messages. Addresses and codes are removed. You can read all of it first, and nothing is sent unless you share it.", "Make", w -> ProblemReport.show(this, prefs));
+        else f = row(l, updateTo == null ? "Check for updates" : "Update to version " + updateTo, "You have version " + Updater.version(this) + ". ExoLink contacts GitHub only when you press this. Your settings and friends are kept.", updateTo == null ? "Check" : "Update", w -> {
             if (updateTo != null) { Updater.install(this, this::say); return; }
             say("Check for updates", "Looking for a newer version…");
             Updater.check(this, this::say, v -> { updateTo = v[0]; if (page.equals("options") && tab == 2) { show("options", 2); View b = content.findViewWithTag("Update to version " + v[0]); if (b != null) { pick(b); b.requestFocus(); } }
@@ -297,7 +301,7 @@ public final class LauncherActivity extends Activity {
     private void pageOnline() {
         String[][] about = {{"Room code", "The other player shares their game with you.\n\nIn their launcher, under Play online, they switch on \"Share my picture online\" and give you a code of four words."},
             {"Friends", "Add each other's friend codes once. After that, you no longer need a room code."}, {"Quick Match", "Finds someone who is sharing a game at this chapter."}};
-        LinearLayout l = frame("Over the internet", about[tab], "Room code", "Friends", "Quick Match");
+        LinearLayout l = frame("Over the Internet", about[tab], "Room code", "Friends", "Quick Match");
         if (tab == 0) {
             head(l, "The other player's room code"); EditText room = box(l, "four-words-like-this", prefs.getString(P_ROOM, ""), 0, true);
             View b = big(l, "Join", v -> { String c = room.getText().toString().trim().toLowerCase().replaceAll("[\\s-]+", "-"); if (c.split("-").length < 4) { say("Four words", "The room code has four words, for example kato-mire-subo-lane."); return; } prefs.edit().putString(P_ROOM, c).apply(); startLink(c); });

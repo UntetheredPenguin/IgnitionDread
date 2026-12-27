@@ -9,7 +9,7 @@ These features are already useful to some players, but they are not finished. **
 | [Single tick, both players](#single-tick-both-players) | iPhone | *Settings, Experimental* |
 | [Light streaming](#light-streaming) | Mac | *Settings, Experimental* |
 | [120 fps](#120-fps) | Mac, iPhone | *Settings, Experimental* |
-| [Online play at 60 fps](#online-play-at-60-fps) | Mac | *Play online* in the launcher |
+| [Online play at 60 fps](#online-play-at-60-fps) | Mac | *Play Online* in the launcher |
 
 ## Frame generation
 The game runs at 30 frames per second, and the app inserts an additional frame between each pair, so that you see 60.
@@ -51,7 +51,7 @@ Runs the game at up to 120 fps when you play locally. Online play is not affecte
 - **Requirement:** *Frame rate* must be set to 60 fps.
 
 ## Online play at 60 fps
-Online games run at 30 fps. Two Macs can play at 60 fps if both players set *Frame rate* to 60 fps and switch on *60 fps (experimental)* on the *Play online* page. [Ways to play](ways-to-play.md#60-fps-online) explains how it works.
+Online games run at 30 fps. Two Macs can play at 60 fps if both players set *Frame rate* to 60 fps and switch on *60 fps (experimental)* on the *Play Online* page. [Ways to play](ways-to-play.md#60-fps-online) explains how it works.
 
 - **Benefit:** smoother motion.
 - **Matching:** the switch does not affect whom you play with. If the other player cannot use 60 fps, both games run at 30 fps.
