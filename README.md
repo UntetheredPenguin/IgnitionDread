@@ -157,7 +157,6 @@ With a free Apple ID, an app works for **7 days**. After that, repeat step 3; yo
 - **iPhone:** the sound may crackle occasionally.
 - **Frame generation** is off by default and may feel uneven.
 
-**Your privacy online:** your internet address is visible to the other player and to the public network that helps players find each other. Only play with people you trust.
 
 ## If something goes wrong
 
