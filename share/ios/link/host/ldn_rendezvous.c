@@ -117,10 +117,13 @@ void dm_rdv_packet(const uint8_t *buf, size_t n, const struct sockaddr_in6 *from
     } else dht_periodic(b, n, (const struct sockaddr *)from, sizeof *from, &sl, found, NULL);
     g_next_periodic = time(NULL) + sl;
 }
+static int g_eager; static time_t g_requery;   // (BUG-088) the link is silent: the meeting point's nodes are asked and told every 4 s (every 2 s brought 275 packets a second) (31 s over real 4G with whole rounds)
+void dm_rdv_kick(void) { if (!g_on) return; g_eager = 1; g_requery = 0; g_v4_running = 0; g_next_search = 0; g_next_periodic = 0; }   // (BUG-088) the link has gone silent: announce and search at once
 void dm_rdv_tick(int linked) {   // from the link's loop, about 4 times a second; linked: the other app found, no more searching
     if (!g_on) return;
     time_t t = time(NULL);
     if (t >= g_next_periodic) { time_t sl = 1; dht_periodic(NULL, 0, NULL, 0, &sl, found, NULL); g_next_periodic = t + sl; }
+    if (linked) g_eager = 0; else if (g_eager && t >= g_requery) { g_requery = t + 4; dht_requery(); }
     if (!linked && t >= g_next_search && g_v4_running && t - g_round_t < 120) g_next_search = t + 5;   // (30 Nov: a round still running is not restarted: dht_search resets
     // its nodes' ping counts, so a dead node (3 pings, 10 s apart) never drops out and the round never finishes nor announces: gs2, stale nodes in the meeting point)
     if (!linked && t >= g_next_search) {

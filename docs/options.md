@@ -17,7 +17,6 @@ The first page of the settings.
 | Display mode | Window, Fullscreen, Borderless | Mac | Fullscreen uses a separate macOS space. Borderless also fills the screen but switches to other apps more quickly. Window can be moved and resized. |
 | Game rumble | On / Off | Mac, iPhone | Lets the game vibrate your controller or this device. |
 | Play with a phone or handheld | On / Off | Mac | Someone with a phone, tablet or handheld on the same Wi-Fi network can join as player 2 and gets their own view. They need only the small ExoLink app, not the game. |
-| Controller layout | Automatic, Nintendo layout | Mac, iPhone | Automatic: the cross confirms and the circle cancels on a PlayStation controller, A confirms and B cancels on an Xbox controller. Nintendo layout: the right button confirms and the lower one cancels. Nintendo controllers always follow the letters printed on them. |
 
 ## Picture
 Lower settings make the game run faster and keep the device cooler.
@@ -65,6 +64,7 @@ Controllers, touch, keyboard and mouse.
 | Rumble strength | 0 to 16 | Mac, iPhone | 1 is the game's original strength. Raise it if your controller vibrates too weakly. |
 | Switch 2 controllers | On / Off | Mac, iPhone | Supports Joy-Con 2 and Pro Controller 2 over Bluetooth. To pair a controller, hold its Sync button during the game; on iPhone and iPad this is necessary after every start. You will be asked for Bluetooth access once. |
 | Gyro aiming | Off, Always, While ZL is held | Mac, iPhone | Tilt or turn a controller with a motion sensor to move the camera, in addition to the right stick. |
+| Controller layout | Automatic, Nintendo layout, Xbox layout | Mac, iPhone | Which button confirms. Automatic follows the letters or symbols of your controller. If the buttons are the wrong way round, choose Nintendo layout; if nothing changes, choose Xbox layout. One of the two always swaps A with B and X with Y. |
 | Button symbols | Automatic, Nintendo, Xbox, PlayStation | Mac, iPhone | The symbols shown in the game's prompts. Automatic follows player 1's controller. |
 | Keyboard and mouse player | Player 1, Player 2 | Mac | Choose Player 2 for local co-op alongside someone with a controller. If player 1 has no controller, the keyboard controls player 1. |
 | Mouse camera | On / Off | Mac | Move the camera with the mouse. The left button is ZR, the right button ZL. Press F2 to release the pointer. |

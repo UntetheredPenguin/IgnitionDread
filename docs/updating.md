@@ -1,10 +1,10 @@
 # Updating
 
-**The full game on a Mac now updates itself.** Install 0.0.25 once as described below; every later version comes with a button.
+**The full game on a Mac now updates itself.** Install the newest version once as described below; every later version comes with a button.
 
 | You have now | What to do |
 |---|---|
-| **0.0.24 or older on a Mac** | [Install 0.0.25 once](#on-a-mac-from-0024-or-older) |
+| **0.0.24 or older on a Mac** | [Install the newest version once](#on-a-mac-from-0024-or-older) |
 | **0.0.23 or later on another device** | Use [the update button](#updating-with-the-button) |
 | **0.0.22 or older on another device** | [Install the newest version by hand once](#other-devices-from-0022-or-older) |
 
@@ -13,7 +13,7 @@ If you play online, please update soon. Versions work together best if both of y
 ## On a Mac, from 0.0.24 or older
 1. Download the new builder from the *Releases* page and unpack it. If you still have the old builder folder, unpack the new one next to it.
 2. Open the folder and double-click **Install Orbitals.command**. If macOS does not allow it, see [Open Anyway](#if-macos-does-not-open-the-file).
-3. The build page opens. Choose the same game file and settings as last time and press **Start**. Answer *Yes* when it offers to use the earlier version's files: the update then takes minutes instead of half an hour.
+3. The build page opens. Check that your game file is shown at the top, or choose it there. Leave the other settings as they are and press **Start**. Answer *Yes* when it offers to use the earlier version's files: the update then takes minutes instead of half an hour.
 4. The new Orbitals replaces the old one in your Applications folder and opens by itself. Your old version stays in place until then, and your saves and settings are kept.
 
 You can now delete the downloaded folder and the old builder folder. Everything Orbitals needs is in the folder **IgnitionDread** in your home folder:
@@ -22,6 +22,7 @@ You can now delete the downloaded folder and the old builder folder. Everything 
 |---|---|
 | **Saves** | Copies of your saves, made each time the launcher opens and after each game |
 | **Build files** | About 20 GB that make updates fast. You can delete it if you need the space; the next update then takes as long as the first build |
+| **Apps** | The apps for your iPhone and other devices, if you build any. You can choose another folder on the build page |
 | **Builder**, **Update** | The builder and its last download |
 
 **Backing up:** copy *Orbitals.app* and the *Saves* folder. The app contains the whole game and works on its own.

@@ -25,7 +25,7 @@ All changes are remembered.
 | **Touch feedback** | A light vibration whenever you press an on-screen button |
 | **Game rumble** | Lets the game vibrate your controller or this device |
 | **Button symbols** | The symbols shown in the game's prompts. *Automatic* follows player 1's controller: Nintendo, Xbox or PlayStation |
-| **Controller layout** | *Automatic*: ✕ confirms and ○ cancels on a PlayStation controller, A confirms and B cancels on an Xbox controller, and Nintendo controllers work as printed. *Nintendo layout*: the right button confirms on every controller |
+| **Controller layout** | *Automatic*: ✕ confirms and ○ cancels on a PlayStation controller, A confirms and B cancels on an Xbox controller, and Nintendo controllers work as printed. *Nintendo layout*: the right button confirms on every controller. *Xbox layout*: the lower button confirms. If one of them changes nothing, choose the other |
 
 Options shown in grey are fixed by a settings file. The menu lists only the options available on your device and in the current mode. All others are in the launcher; see [Launcher options](options.md).
 
@@ -47,6 +47,7 @@ Options shown in grey are fixed by a settings file. The menu lists only the opti
 | **Volume** | The volume of the game on this computer | Windows, Linux |
 | **Full screen** | Can also be switched with F11 | Windows, Linux |
 | **Leave the game** | Closes the connection. The game continues on the other device | All devices |
+| **Quit ExoLink** | Closes the connection and ends the app. The other pages have a *Quit* button at the bottom right | All devices |
 
 ## The game on Android
 

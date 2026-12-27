@@ -108,6 +108,7 @@ type choices struct {
 	got, full, share, eff bool
 	ch                    string
 	reached               int
+	two                   bool // knows 0xC6: both directions proven
 }
 
 var chapterIDs = []string{"SettlementInterior", "FirstArrival", "MusicHulk", "ColourHulk", "GravityHulk", "PumpHulk", "CargoShip", "ShipGraveyard", "FactoryTrench", "SecretGardens", "TogenBossFight", "HangOut"}
@@ -141,6 +142,9 @@ type onlineLink struct {
 	tx, rx          cipher.AEAD
 	ctr, top, win   uint64
 	keyed, up, gone bool
+	seek            bool // silent: looking for the other player at a new address (a phone that left the Wi-Fi)
+	oneWay          bool // heard again, but the other player does not hear this app yet
+	seekAt, asked   time.Time
 	why             string // the reason the page shows
 	peer            netip.AddrPort
 	cand            []netip.AddrPort
@@ -148,6 +152,7 @@ type onlineLink struct {
 	tries           int
 	lastAuth        time.Time
 	lastNew, upAt   time.Time
+	looked, looking time.Time
 	pausedTill      time.Time
 	them            choices
 	judged          bool
@@ -274,7 +279,7 @@ func (l *onlineLink) candidate(a netip.AddrPort) { // the meeting point found an
 			return
 		}
 	}
-	if len(l.cand) >= 16 { // (old addresses make room for new ones)
+	if len(l.cand) >= 48 { // (old addresses make room for new ones)
 		l.cand = l.cand[1:]
 	}
 	l.cand = append(l.cand, a)
@@ -291,7 +296,7 @@ func (l *onlineLink) hello() {
 	if l.peer.IsValid() {
 		_, _ = l.s.WriteToUDPAddrPort(b, l.peer)
 	}
-	if !l.up {
+	if !l.up || l.seek {
 		for _, c := range l.cand {
 			if c != l.peer && !l.banned[c] {
 				_, _ = l.s.WriteToUDPAddrPort(b, c)
@@ -311,6 +316,13 @@ func (l *onlineLink) seal(msg []byte) {
 	b := append([]byte{0xD1}, nonce[:8]...)
 	b = append(append(b, c[len(msg):]...), c[:len(msg)]...)
 	_, _ = l.s.WriteToUDPAddrPort(b, l.peer)
+	if l.seek && (len(msg) == 1 || msg[0] == 0xC6) {
+		for _, c := range l.cand {
+			if c != l.peer && !l.banned[c] {
+				_, _ = l.s.WriteToUDPAddrPort(b, c)
+			}
+		}
+	}
 }
 
 func (l *onlineLink) derive(E, S []byte) bool {
@@ -374,6 +386,48 @@ func (l *onlineLink) fresh(c uint64) bool { // no packet counts twice
 	return true
 }
 
+// keepPlace: how long a silent partner cannot be replaced. In Quick Match anybody may say hello; a room or friend code proves who it is
+func (l *onlineLink) keepPlace() time.Duration {
+	if l.quick {
+		return 45 * time.Second
+	}
+	return 5 * time.Second
+}
+
+// hear: 0xC6 <bits>: 1 "I hear you", 2 "I am asking". A changed network can carry packets one way only, so the search ends when the other player says that it hears this app
+func (l *onlineLink) hear(now time.Time, asking bool) {
+	m := []byte{0xC6, 0}
+	if now.Sub(l.lastAuth) < 2*time.Second {
+		m[1] = 1
+	}
+	if asking {
+		m[1] |= 2
+	}
+	l.asked = now
+	l.seal(m)
+}
+
+// look: nothing heard for a while. This app announces and searches again and sends sealed packets to every address known; the one that answers is the new way (the keys stay)
+func (l *onlineLink) look(now time.Time) {
+	if !l.seek {
+		l.seek, l.oneWay, l.seekAt = true, false, now
+		for _, s := range l.d.searches {
+			s.next = now
+		}
+		note("online: silent, looking for the other player at a new address")
+		l.say("Connection interrupted. Reconnecting\u2026")
+	}
+	l.d.tick(now)
+	if now.Sub(l.looked) >= 500*time.Millisecond {
+		l.looked = now
+		l.seal([]byte{'K'})
+		l.hear(now, true)
+		if !l.quick || now.Sub(l.lastAuth) > l.keepPlace() {
+			l.hello()
+		}
+	}
+}
+
 func (l *onlineLink) gotHello(b []byte, from netip.AddrPort, now time.Time) {
 	E, S := b[4:36], []byte(nil)
 	if l.friend != nil {
@@ -393,7 +447,7 @@ func (l *onlineLink) gotHello(b []byte, from netip.AddrPort, now time.Time) {
 			l.hello()
 			l.seal([]byte{'K'})
 		}
-	case l.up && now.Sub(l.lastAuth) < 5*time.Second: // only a silent link may be replaced
+	case l.up && now.Sub(l.lastAuth) < l.keepPlace(): // only a silent link may be replaced
 	case l.tries >= 30:
 		l.stop("Too many devices used a wrong room code. Please make a new code.")
 	case now.Sub(l.lastNew) >= time.Second || !l.keyed:
@@ -416,6 +470,22 @@ func (l *onlineLink) gotData(b []byte, from netip.AddrPort, now time.Time) {
 	if err != nil || !l.fresh(le.Uint64(b[1:9])) || len(m) == 0 {
 		return
 	}
+	hears := -1
+	if m[0] == 0xC6 && len(m) == 2 {
+		hears = int(m[1])
+	}
+	if l.seek && l.up && l.them.two && !(hears > 0 && hears&1 != 0) {
+		if !l.oneWay {
+			l.oneWay, l.looked = true, time.Time{}
+			note("online: the other player is heard again; waiting until they hear this app")
+		}
+	} else if l.seek {
+		l.seek = false
+		note("online: the other player answers again after %.1f s", now.Sub(l.seekAt).Seconds()+2.5)
+		if l.up && l.pausedTill.IsZero() {
+			l.say("Connected again")
+		}
+	}
 	l.lastAuth, l.peer = now, from
 	if !l.up {
 		l.up, l.tries, l.upAt, l.them, l.judged = true, 0, now, choices{}, false
@@ -424,6 +494,10 @@ func (l *onlineLink) gotData(b []byte, from netip.AddrPort, now time.Time) {
 	switch {
 	case m[0] == 0xC1:
 		l.judge(string(m[1:]))
+	case hears >= 0:
+		if hears&2 != 0 && !l.seek && now.Sub(l.asked) > 100*time.Millisecond {
+			l.hear(now, false)
+		}
 	case m[0] == 0xC3: // the other device is in the background for a while
 		f := fields(string(m[1:]))
 		if f["paused"] == "1" {
@@ -477,7 +551,7 @@ func (l *onlineLink) judge(s string) {
 	}
 	f := fields(s)
 	l.judged = true
-	l.them = choices{got: true, full: f["full"] != "0", share: f["share"] == "1", eff: f["eff"] == "1", ch: f["ch"]}
+	l.them = choices{got: true, full: f["full"] != "0", share: f["share"] == "1", eff: f["eff"] == "1", ch: f["ch"], two: f["two"] == "1"}
 	l.them.reached, _ = strconv.Atoi(f["reached"])
 	why := ""
 	mine, theirs := chapterIndex(l.chapter), chapterIndex(l.them.ch)
@@ -566,6 +640,7 @@ func (l *onlineLink) run() error {
 			l.mu.Lock()
 		}
 		if !l.up {
+			l.seek = false
 			if now.Sub(tick) >= 100*time.Millisecond {
 				tick = now
 				l.d.tick(now)
@@ -582,7 +657,7 @@ func (l *onlineLink) run() error {
 				keep = now
 				l.seal([]byte{'K'})
 				if now.Sub(l.upAt) < 10*time.Second {
-					l.seal([]byte("\xc1v1 full=0 share=0 eff=0 ch=" + l.chapter + " reached=0 step=0 max=0 cp=-"))
+					l.seal([]byte("\xc1v1 full=0 share=0 eff=0 ch=" + l.chapter + " reached=0 step=0 max=0 cp=- two=1"))
 				}
 				if !l.heard {
 					l.control(append([]byte{0x10}, "ExoLink on a computer"...))
@@ -605,10 +680,14 @@ func (l *onlineLink) run() error {
 			l.media.housekeeping(now)
 			l.media.report(now)
 			l.media.mu.Unlock()
+			if (l.seek || now.Sub(l.lastAuth) > 2500*time.Millisecond) && now.Sub(l.looking) >= 100*time.Millisecond {
+				l.looking = now
+				l.look(now)
+			}
 			if !l.pausedTill.IsZero() && now.After(l.pausedTill) {
 				l.pausedTill = time.Time{}
 			}
-			if l.pausedTill.IsZero() && now.Sub(l.lastAuth) > 15*time.Second {
+			if l.pausedTill.IsZero() && (now.Sub(l.lastAuth) > 60*time.Second || l.seek && now.Sub(l.seekAt) > 60*time.Second) {
 				l.stop("The connection to the other player was lost.")
 			}
 		}

@@ -111,7 +111,7 @@ void dm_ldn_link_recv(const uint8_t *p, size_t n);   // hle_ldnnet.c
 int dm_rdv_start(int s, uint16_t port, const char *locator, int quick, const char *build);   // ldn_rendezvous.c
 void dm_rdv_packet(const uint8_t *buf, size_t n, const struct sockaddr_in6 *from);
 void dm_rdv_tick(int linked);
-#define MAX_CAND 16
+#define MAX_CAND 48   // (27 Dec, BUG-088: 16; old addresses pushed the new one out)
 static struct sockaddr_in6 g_cand[MAX_CAND]; static int g_ncand;   // addresses the meeting point found: HELLOs go to each until one proves the code
 void dm_ldn_link_lost(void);
 void dm_ldn_link_up(void);
@@ -120,9 +120,10 @@ void dm_ldn_link_up(void);
 // share=<0|1> eff=<0|1> ch=<chapter|any> reached=<n>", once a second for 10 s. The game's virtual network starts only when both agree (or 3 s with nothing: an
 // older app). Both judge the same way, so a Quick Match pair that is not allowed drops the link on both sides and keeps looking (that address ignored for the run: a restarted app has a new port);
 // with a room or friend code the link stays and the difference is logged and shown (dm_link_note)
-typedef struct { int got, full, share, eff, reached; char ch[40], cp[80]; } caps_t;
+typedef struct { int got, full, share, eff, reached, two; char ch[40], cp[80]; } caps_t;
 static int same_addr(const struct sockaddr_in6 *a, const struct sockaddr_in6 *b);
 static void seal_send_fwd(const void *p, size_t n);
+static void seal_send(const void *p, size_t n);
 static double now_s(void);
 static caps_t g_me, g_them;
 static int g_verdict = -1;   // -1 not judged, 1 allowed, 0 not (Quick Match: dropped)
@@ -135,6 +136,7 @@ static void caps_parse(const char *t, size_t n, caps_t *c) {
     for (char *q = strtok(b, " "); q; q = strtok(NULL, " ")) {
         if (!strncmp(q, "full=", 5)) c->full = atoi(q + 5); else if (!strncmp(q, "share=", 6)) c->share = atoi(q + 6);
         else if (!strncmp(q, "eff=", 4)) c->eff = atoi(q + 4); else if (!strncmp(q, "reached=", 8)) c->reached = atoi(q + 8);
+        else if (!strncmp(q, "two=", 4)) c->two = atoi(q + 4);   // knows 0xC6 (both directions proven)
         else if (!strncmp(q, "ch=", 3)) strlcpy(c->ch, q + 3, sizeof c->ch);
         else if (!strncmp(q, "cp=", 3)) strlcpy(c->cp, q + 3, sizeof c->cp);
     }
@@ -150,6 +152,7 @@ static void caps_mine(void) {
 }
 static void caps_send(void) {   // caller holds g_lm
     char t[160]; int n = snprintf(t + 1, sizeof t - 1, "v1 full=%d share=%d eff=%d ch=%s reached=%d cp=%s", g_me.full, g_me.share, g_me.eff, g_me.ch, g_me.reached, g_me.cp);
+    if (n > 0 && (size_t)n + 8 < sizeof t) n += snprintf(t + 1 + n, sizeof t - 1 - (size_t)n, " two=1");
     t[0] = (char)0xC1; seal_send_fwd(t, (size_t)n + 1);
 }
 // Allowed? 1 yes; 0 no, with why. A lite app needs a sharing partner that draws (not efficiency); efficiency needs a sharing partner; a later chapter needs one who reached it
@@ -219,14 +222,25 @@ static int parse_addr(const char *s, struct sockaddr_in6 *o) {   // "1.2.3.4:5",
 
 // Traffic (local, user 2026-11-29: how much data the two games share): bytes and packets on the wire each way (UDP payload, the 25-byte seal included) and the game's own
 // bytes inside them (keep-alives and hellos left out), logged every 10 s while the link is up ("[net] traffic"). Under g_lm, except g_rx_* (the link thread's alone)
+// (27 Dec 2026, BUG-088) A silent link looks for a new way: after SEEK_S without a packet this app announces and searches again beside the link and sends sealed packets to every address known; the
+// first that is answered moves the link there (the keys stay). The link is kept for SEEK_KEEP_S. As in the hosts' ldn_link.c, without a game to hold
+#define SEEK_S 2.5
+#define SEEK_KEEP_S 60
+#define SEEK_QUICK_S 45   // Quick Match: anybody may say hello, so a silent partner keeps its place this long; a room or friend code proves who it is
+static int g_seek; static double g_seek_t, g_seek_tx_t; void dm_rdv_kick(void);
+static int quick_match(void) { const char *q = getenv("DM_NET_QUICK"); return q && atoi(q) > 0; }
 static uint64_t g_tx_b, g_tx_p, g_tx_game, g_rx_b, g_rx_p, g_rx_game; static double g_traffic_t;
 static void send_raw(const void *p, size_t n) { if (g_s >= 0 && g_peer_known) { sendto(g_s, p, n, 0, (const struct sockaddr *)&g_peer, sizeof g_peer); g_tx_b += n; g_tx_p++; } }
+// (27 Dec, BUG-088) A changed network can carry packets one way only. 0xC6 <bits>: 1 "I hear you", 2 "I am asking" (a silent link's search; answered at once). The search ends when the partner has said
+// that it hears this app (one that knows the message: "two=1" in its choices)
+static double g_ask_tx_t; static int g_one_way;
+static void hear_send(double t, int asking) { uint8_t m[2] = {0xC6, (uint8_t)((t - g_last_auth < 2 ? 1 : 0) | (asking ? 2 : 0))}; g_ask_tx_t = t; seal_send(m, 2); }   // caller holds g_lm
 static void send_hello(void) {
     uint8_t h[76]; size_t hn;
     if (g_friend) { memcpy(h, "ORF1", 4); memcpy(h + 4, g_Y, 32); memcpy(h + 36, g_FS, 32); memcpy(h + 68, g_tag, 8); hn = 76; }
     else { memcpy(h, "ORH1", 4); memcpy(h + 4, g_Y, 32); memcpy(h + 36, g_tag, 8); hn = 44; }
     send_raw(h, hn); g_last_hello_sent = now_s();
-    if (!g_up && g_s >= 0) for (int i = 0; i < g_ncand; i++) if (!g_peer_known || !same_addr(&g_cand[i], &g_peer) || g_cand[i].sin6_port != g_peer.sin6_port)
+    if ((!g_up || g_seek) && g_s >= 0) for (int i = 0; i < g_ncand; i++) if (!g_peer_known || !same_addr(&g_cand[i], &g_peer) || g_cand[i].sin6_port != g_peer.sin6_port)
         sendto(g_s, h, hn, 0, (const struct sockaddr *)&g_cand[i], sizeof g_cand[i]);
 }
 void dm_link_candidate(const struct sockaddr_in6 *a) {   // the meeting point's thread is the link's own (dm_rdv_packet / dm_rdv_tick run from link_thread)
@@ -236,7 +250,7 @@ void dm_link_candidate(const struct sockaddr_in6 *a) {   // the meeting point's 
         static int said; char s[80];
         if (g_ncand == MAX_CAND) { memmove(&g_cand[0], &g_cand[1], sizeof g_cand[0] * (MAX_CAND - 1)); g_ncand--; }
         g_cand[g_ncand++] = *a; if (said < 64) { said++; LOG("[net] meeting point: a possible other player at %s", addr_str(a, s, sizeof s)); }
-        if (!g_up) send_hello();
+        if (!g_up) send_hello(); else if (g_seek) g_seek_tx_t = 0;
     }
     pthread_mutex_unlock(&g_lm);
 }
@@ -246,6 +260,8 @@ static void seal_send(const void *p, size_t n) {   // caller holds g_lm
     b[0] = 0xD1; memcpy(b + 1, &c, 8); memcpy(nonce, &c, 8);
     crypto_aead_lock(b + 25, b + 9, g_ksend, nonce, b, 1, p, n);
     send_raw(b, 25 + n);
+    if (g_seek && (n == 1 || ((const uint8_t *)p)[0] == 0xC6) && g_s >= 0) for (int i = 0; i < g_ncand; i++) if (!same_addr(&g_cand[i], &g_peer) || g_cand[i].sin6_port != g_peer.sin6_port)
+        sendto(g_s, b, 25 + n, 0, (const struct sockaddr *)&g_cand[i], sizeof g_cand[i]);
 }
 static void seal_send_fwd(const void *p, size_t n) { seal_send(p, n); }
 void dm_link_send(const void *p, size_t n) { pthread_mutex_lock(&g_lm);
@@ -260,6 +276,12 @@ int dm_link_state(char *peer, size_t n, int *role) {
     pthread_mutex_unlock(&g_lm); return st;
 }
 
+static void fresh_key(void) {   // this app's key of the exchange; friend mode: on the standard base point (the CPace point is for room codes)
+    arc4random_buf(g_y, 32); if (g_friend) crypto_x25519_public_key(g_Y, g_y); else crypto_x25519(g_Y, g_y, g_G);
+}
+// (27 Dec, BUG-088) a link given up: a new key too. With the old one a partner that was still searching took this app's HELLO for a repeat and never answered it, and two apps that met again made the
+// same session keys with their packet counters back at 0
+static void drop_link(void) { g_up = 0; g_keyed = 0; fresh_key(); }   // caller holds g_lm
 static void derive(const uint8_t peerY[32]) {   // caller holds g_lm
     uint8_t K[32], zero[32] = {0}; crypto_x25519(K, g_y, peerY);
     if (!crypto_verify32(K, zero)) { LOG("[net] link: a HELLO with a low-order point, ignored"); return; }
@@ -295,7 +317,7 @@ static void *link_thread(void *arg) {
     (void)arg; uint8_t buf[25 + LINK_MTU + 64], pt[LINK_MTU]; double win_t = now_s(); unsigned win_n = 0;
     for (;;) {
         struct pollfd pf = {.fd = g_s, .events = POLLIN}; int r = poll(&pf, 1, 250); double t = now_s();
-        dm_rdv_tick(g_up);
+        dm_rdv_tick(g_up && !g_seek && t - g_last_auth <= SEEK_S);
         pthread_mutex_lock(&g_lm);
         if (!g_up && !g_gave_up && t - g_last_hello_sent > 0.25) send_hello();
         if (g_up && t - g_last_keepalive > 1.0) { uint8_t k = 'K'; seal_send(&k, 1); g_last_keepalive = t; }
@@ -309,14 +331,17 @@ static void *link_thread(void *arg) {
             if (g_up) LOG("[net] traffic (%.0f s): out %.1f kB/s in %.0f packets/s (game %.1f kB/s), in %.1f kB/s in %.0f packets/s (game %.1f kB/s); %.2f Mbit/s both ways", d,
                           g_tx_b / d / 1000, g_tx_p / d, g_tx_game / d / 1000, g_rx_b / d / 1000, g_rx_p / d, g_rx_game / d / 1000, (g_tx_b + g_rx_b) * 8 / d / 1e6);
             g_tx_b = g_tx_p = g_tx_game = g_rx_b = g_rx_p = g_rx_game = 0; g_traffic_t = t; }
-        if (g_up && t - g_last_auth > LINK_TIMEOUT_S) {
-            g_up = 0; g_keyed = 0; LOG("[net] link: no packet from the other player for %d s: lost", LINK_TIMEOUT_S);
+        if (!g_up) g_seek = 0;
+        else if (!g_seek && t - g_last_auth > SEEK_S) { g_seek = 1; g_seek_t = t; g_seek_tx_t = 0; g_one_way = 0; LOG("[net] link: silent for %.1f s: looking for the other player at a new address", t - g_last_auth); dm_rdv_kick(); }
+        if (g_seek && t - g_seek_tx_t > 0.5) { g_seek_tx_t = t; uint8_t k = 'K'; seal_send(&k, 1); hear_send(t, 1); if (!quick_match() || t - g_last_auth > SEEK_QUICK_S) send_hello(); }
+        if (g_up && (g_seek ? t - g_seek_t + SEEK_S : t - g_last_auth) > SEEK_KEEP_S) {
+            drop_link(); g_seek = 0; LOG("[net] link: %s for %d s: lost", g_one_way ? "the other player is heard but does not hear this app" : "no packet from the other player", SEEK_KEEP_S);
             pthread_mutex_unlock(&g_lm); dm_ldn_link_lost(); continue;
         }
         pthread_mutex_unlock(&g_lm);
         if (r <= 0) continue;
         struct sockaddr_in6 from; socklen_t fl = sizeof from;
-        ssize_t n = recvfrom(g_s, buf, sizeof buf, 0, (struct sockaddr *)&from, &fl);
+        ssize_t n = recvfrom(g_s, buf, sizeof buf, MSG_DONTWAIT, (struct sockaddr *)&from, &fl);
         if (n > 0) { g_rx_b += (uint64_t)n; g_rx_p++; }
         if (n <= 0) continue;
         if (t - win_t >= 1.0) { win_t = t; win_n = 0; }
@@ -351,7 +376,7 @@ static void *link_thread(void *arg) {
             if (g_keyed && !memcmp(Y, g_peer_Y, 32)) {   // the same HELLO again: the other side has not heard us yet
                 if (!g_up) { if (!g_peer_known) { g_peer = from; g_peer_known = 1; } send_hello(); uint8_t k = 'K'; seal_send(&k, 1); }
             } else if (!memcmp(Y, g_Y, 32)) {   // our own (a loop)
-            } else if (g_up && t - g_last_auth < 5) {   // a different HELLO while the link is alive: ignored (only a silent link may be replaced)
+            } else if (g_up && t - g_last_auth < (quick_match() ? SEEK_QUICK_S : 5)) {   // a different HELLO while the link is alive: ignored (only a silent link may be replaced)
             } else if (g_gave_up || g_tries >= LINK_MAX_TRIES) {
                 if (!g_gave_up) { g_gave_up = 1; LOG("[RED] link: %d different apps failed the room code: no more attempts (restart online play to try again)", g_tries); }
             } else if (t - g_last_hello_new >= 1.0 || !g_keyed) {
@@ -366,6 +391,10 @@ static void *link_thread(void *arg) {
         if (n >= 26 && buf[0] == 0xD1 && g_keyed && (size_t)n - 25 <= LINK_MTU) {
             uint64_t c; memcpy(&c, buf + 1, 8); uint8_t nonce[24] = {0}; memcpy(nonce, &c, 8); size_t pn = (size_t)n - 25;
             if (crypto_aead_unlock(pt, buf + 9, g_krecv, nonce, buf, 1, buf + 25, pn) || !replay_ok(c)) { pthread_mutex_unlock(&g_lm); continue; }
+            int c6 = pn == 2 && pt[0] == 0xC6 ? pt[1] : -1;
+            if (g_seek && g_up && g_them.two && !(c6 > 0 && (c6 & 1))) {
+                if (!g_one_way) { g_one_way = 1; LOG("[net] link: the other player is heard again after %.1f s; waiting until they hear this app", t - g_seek_t + SEEK_S); g_seek_tx_t = 0; }
+            } else if (g_seek && g_up) { LOG("[net] link: the other player answers again after %.1f s%s", t - g_seek_t + SEEK_S, g_them.two ? " (both directions)" : ""); g_seek = 0; }
             g_last_auth = t;
             int came_up = 0;
             if (!g_up) { char a[80]; g_up = 1; g_tries = 0; came_up = 1; const char *q = getenv("DM_NET_QUICK"); int quick = q && atoi(q) > 0;
@@ -374,6 +403,7 @@ static void *link_thread(void *arg) {
                              quick ? (memcmp(g_Y, g_peer_Y, 32) < 0 ? "; this app hosts" : "; this app joins") : ""); }
             (void)came_up;
             if (!same_addr(&from, &g_peer) || from.sin6_port != g_peer.sin6_port) { char a[80]; g_peer = from; g_peer_known = 1; LOG("[net] link: the other player moved to %s", addr_str(&from, a, sizeof a)); }
+            if (c6 >= 0) { if ((c6 & 2) && !g_seek && t - g_ask_tx_t > 0.1) hear_send(t, 0); pthread_mutex_unlock(&g_lm); continue; }
             if (pn >= 2 && pt[0] == 0xC1) {   // the other app's choices
                 caps_parse((const char *)pt + 1, pn - 1, &g_them);
                 if (g_verdict < 0) {
@@ -382,7 +412,7 @@ static void *link_thread(void *arg) {
                         g_them.ch, g_them.reached, ok ? "allowed" : "not allowed: ", ok ? "" : why);
                     if (!ok && quick) {   // drop, ignore that address for this run, keep looking
                         if (g_nban < 8) { g_ban[g_nban].a = g_peer; g_ban[g_nban].until = t + 3600; g_nban++; }
-                        g_up = 0; g_keyed = 0; g_peer_known = g_peer_fixed ? 1 : 0; g_ncand = 0; g_verdict = -1;
+                        drop_link(); g_peer_known = g_peer_fixed ? 1 : 0; g_ncand = 0; g_verdict = -1;
                         LOG("[net] link: Quick Match pair not allowed: dropped, looking for another player");
                         pthread_mutex_unlock(&g_lm); continue;
                     }
@@ -440,8 +470,7 @@ int dm_link_start(void) {   // once; 1 when a link is running
     crypto_blake2b(g_sid, 32, (const uint8_t *)"orbitals-link-1", 15);
     uint8_t in[32 + 16 + 128], h[32]; memcpy(in, "orbitals-cpace-1", 16); memcpy(in + 16, g_sid, 32); memcpy(in + 48, norm, k);
     crypto_blake2b(h, 32, in, 48 + k); crypto_elligator_map(g_G, h);
-    arc4random_buf(g_y, 32); crypto_x25519(g_Y, g_y, g_G); arc4random_buf(g_tag, 8);
-    if (g_friend) crypto_x25519_public_key(g_Y, g_y);   // friend mode: the ephemeral key on the standard base point (the CPace point is for room codes)
+    arc4random_buf(g_tag, 8); fresh_key();
     crypto_wipe(in, sizeof in); crypto_wipe(norm, sizeof norm);
     // no address given: the meeting point finds the other app (room code: its first two words are the public locator; Quick Match: DM_NET_QUICK=1)
     const char *quick = getenv("DM_NET_QUICK");

@@ -12,6 +12,9 @@
 //   D5 'C' to 0, one share message: u8 type, payload           D5 'N' to 0, u16 n, u16 0, u32 seq[n]           D5 'K' to 0 (key frame please)
 #include "hle.h"
 #include <pthread.h>
+#ifdef __APPLE__
+#include <TargetConditionals.h>
+#endif
 #include <stdatomic.h>
 #include <stdint.h>
 #include <stdlib.h>
@@ -60,6 +63,11 @@ typedef struct {
     uint64_t st_pk, st_nack, st_rec, st_lost, st_skip, st_frames, st_resent;
     uint32_t r_pk, r_nack, r_lost, r_skip;   // receiver: since the last report (R); sender: summed reports since the last rate decision
     int kbps, kbps_max, calm;   // sender: the rate asked of the app (G1)
+    // (27 Dec, BUG-087: a phone's uplink of ~3 Mbit/s got 76: re-sends without a limit, a key frame every 300 ms, a start at the ceiling)
+    double rs_tok; uint64_t rs_t, st_held;   // sender: re-sends live on a quarter of the video's rate; asks beyond it are not answered
+    int32_t d_base, d_prev; uint64_t d_t; int d_have; uint32_t d_min, d_n, r_delay, r_reps;   // receiver: how much longer than at best even the quickest packet of the last 250 ms travelled (a queue that stays; 4G's own jitter of 50 to 100 ms is none); sender: the sum of the reports since the last decision, their number
+    uint32_t rtt;   // receiver: ask to answer, ms (BUG-087: over 4G 200 and more; asking again after 40 ms and giving up after 150 made every repeat useless)
+    uint64_t key_wait, w_t; uint32_t w_pk, w_miss; int heavy;   // receiver: key frame asks back off while nothing completes; heavy: over 30 % missing in the last half second, no re-asks
 } bridge;
 static bridge g_b[2];
 static pthread_once_t g_once = PTHREAD_ONCE_INIT;
@@ -88,6 +96,7 @@ static void *pacer(void *arg) {
         int st = f->n && (f->d[0] & 2) ? 1 : 0; uint8_t flags = f->n ? (uint8_t)(f->d[0] & 3) : 0;
         uint32_t count = (uint32_t)((f->n + SL_PAY - 1) / SL_PAY); if (!count) count = 1; uint32_t fid = b->fid[st]++;
         const char *pe = getenv("DM_SHARE_LINK_PACE_KBPS"); double kb = pe ? atof(pe) : 20000; if (kb < 1000) kb = 1000;
+        if (b->kbps) { double own = b->kbps * 2.0; if (own < 1000) own = 1000; if (own < kb) kb = own; }   // (BUG-087) a key frame spreads at twice the video's rate, not at 20 Mbit/s
         double ns_per_byte = 8e6 / kb;
         // (30 Nov, input latency first) only key frames are paced: a delta frame up to DM_SHARE_LINK_BURST_KB (24) goes at once, as one burst (~20 packets), and does not
         // hold back what follows; a key frame (50-150 KB) is still spread at the pace rate so it does not overflow a router's queue
@@ -96,7 +105,7 @@ static void *pacer(void *arg) {
             size_t off = (size_t)i * SL_PAY, n = f->n - off < SL_PAY ? f->n - off : SL_PAY; hpkt pk;
             pk.seq = b->seq++; pk.n = (uint16_t)(SL_HDR + n); uint8_t *p = pk.b;
             p[0] = 0xD5; p[1] = 'V'; p[2] = R_RECV; p[3] = flags; memcpy(p + 4, &pk.seq, 4); memcpy(p + 8, &fid, 4); uint16_t ix = (uint16_t)i, cn = (uint16_t)count; memcpy(p + 12, &ix, 2); memcpy(p + 14, &cn, 2);
-            memset(p + 16, 0, 8); memcpy(p + SL_HDR, f->d + off, n);
+            memset(p + 16, 0, 8); { uint32_t ts = (uint32_t)sl_ms() | 1; memcpy(p + 16, &ts, 4); } memcpy(p + SL_HDR, f->d + off, n);   // (BUG-087) when it was sent (0: an older app, or a re-send)
             pthread_mutex_lock(&b->hmu); if (b->hist) b->hist[pk.seq % SL_HIST] = pk; pthread_mutex_unlock(&b->hmu);
             uint64_t t = sl_ns(); if (t_next + 3000000ull < t) t_next = t - 3000000ull;
             if (!unpaced && t_next > t + 500000ull) { struct timespec ts = {0, (long)(t_next - t)}; nanosleep(&ts, NULL); }
@@ -113,7 +122,8 @@ static void sender_video(bridge *b, const uint8_t *p, size_t n) {   // a VIDEO p
     pthread_mutex_lock(&b->qmu);
     if (!key && b->drop_to_key) { pthread_mutex_unlock(&b->qmu); return; }
     if (key) b->drop_to_key = 0;
-    const char *pe = getenv("DM_SHARE_LINK_PACE_KBPS"); double kb = pe ? atof(pe) : 20000; size_t lim = (size_t)(kb * 1000 / 8 * 0.4); if (lim < (512u << 10)) lim = 512u << 10;
+    const char *pe = getenv("DM_SHARE_LINK_PACE_KBPS"); double kb = pe ? atof(pe) : 20000; if (b->kbps && b->kbps * 2.0 < kb) kb = b->kbps * 2.0;
+    size_t lim = (size_t)(kb * 1000 / 8 * 0.4); if (lim < (128u << 10)) lim = 128u << 10;
     if (!key && b->qbytes + n > lim) { b->drop_to_key = 1; pthread_mutex_unlock(&b->qmu); uint8_t none = 0; (void)none; put_framed(b, MSG_KEYFRAME, NULL, 0); return; }
     frame *f = malloc(sizeof *f + n); if (!f) { pthread_mutex_unlock(&b->qmu); return; } f->next = NULL; f->n = n; memcpy(f->d, p, n);
     if (b->qt) b->qt->next = f; else b->qh = f; b->qt = f; b->qbytes += n; pthread_cond_signal(&b->qcv);
@@ -134,25 +144,38 @@ static void deliver(bridge *b, int st) {   // (amu held) complete frames in orde
         asmb *a = slot(b, st, (uint32_t)b->next[st]);
         if (!a->parts || a->fid != (uint32_t)b->next[st] || a->got != a->count) return;
         uint8_t *f = malloc(a->bytes ? a->bytes : 1); size_t o = 0; for (int i = 0; i < a->count; i++) { memcpy(f + o, a->parts[i], a->lens[i]); o += a->lens[i]; }
-        asm_free(a); b->next[st]++; b->blocked[st] = b->maxfid[st] >= b->next[st] ? sl_ms() : 0; b->st_frames++;
+        asm_free(a); b->next[st]++; b->blocked[st] = b->maxfid[st] >= b->next[st] ? sl_ms() : 0; b->st_frames++; b->key_wait = 300;
         put_framed(b, MSG_VIDEO, f, o); free(f);
     }
 }
 static void nack(bridge *b, const uint32_t *s, int n) {
     for (int base = 0; base < n; base += 256) { int k = n - base < 256 ? n - base : 256; uint8_t p[4 + 1024]; uint16_t kk = (uint16_t)k, z = 0; memcpy(p, &kk, 2); memcpy(p + 2, &z, 2); memcpy(p + 4, s + base, (size_t)k * 4); send_small(R_SEND, 'N', p, 4 + (size_t)k * 4); b->st_nack += (uint64_t)k; b->r_nack += (uint32_t)k; }
 }
+static void delay_watch(bridge *b, const uint8_t *p, uint64_t now) {   // (amu held) the two clocks differ by a constant: the smallest difference of the last 10 to 20 s is the empty path
+    uint32_t ts; memcpy(&ts, p + 16, 4); if (!ts) return; int32_t d = (int32_t)((uint32_t)now - ts);
+    if (!b->d_have) { b->d_have = 1; b->d_base = b->d_prev = d; b->d_t = now; }
+    if (now - b->d_t > 10000) { b->d_base = b->d_prev; b->d_prev = d; b->d_t = now; }
+    if (d - b->d_prev < 0) b->d_prev = d;
+    if (d - b->d_base < 0) b->d_base = d;
+    { uint32_t q = (uint32_t)(d - b->d_base); if (!b->d_n || q < b->d_min) b->d_min = q; } b->d_n++;
+}
+static void loss_watch(bridge *b, uint64_t now, uint32_t miss) {   // (amu held)
+    b->w_pk++; b->w_miss += miss; if (now - b->w_t < 500) return;
+    b->heavy = b->w_pk + b->w_miss >= 20 && b->w_miss * 10 > (b->w_pk + b->w_miss) * 3; b->w_t = now; b->w_pk = b->w_miss = 0;
+}
 static void recv_video(bridge *b, const uint8_t *p, size_t n) {
     if (n < SL_HDR) return;
     uint32_t seq, fid; uint16_t ix, cn; memcpy(&seq, p + 4, 4); memcpy(&fid, p + 8, 4); memcpy(&ix, p + 12, 2); memcpy(&cn, p + 14, 2);
     int st = (p[3] & 2) ? 1 : 0, key = p[3] & 1; uint64_t now = sl_ms();
-    pthread_mutex_lock(&b->amu); b->st_pk++; b->r_pk++;
+    pthread_mutex_lock(&b->amu); b->st_pk++; b->r_pk++; delay_watch(b, p, now);
     if (b->highest < 0) b->highest = seq;
     else if ((int64_t)seq > b->highest) {
         if ((int64_t)seq > b->highest + 1) { uint32_t ask[512]; int na = 0; int64_t from = b->highest + 1; if ((int64_t)seq - from > 512) from = (int64_t)seq - 512;
             for (int64_t s = from; s < (int64_t)seq; s++) { if (b->nm < SL_MISS) { b->m[b->nm++] = (miss){(uint32_t)s, now, now, 0}; } ask[na++] = (uint32_t)s; }
-            nack(b, ask, na); }
+            loss_watch(b, now, (uint32_t)na); if (!b->heavy) nack(b, ask, na); }
+        else loss_watch(b, now, 0);
         b->highest = seq;
-    } else { for (int i = 0; i < b->nm; i++) if (b->m[i].seq == seq) { b->m[i] = b->m[--b->nm]; b->st_rec++; break; }
+    } else { for (int i = 0; i < b->nm; i++) if (b->m[i].seq == seq) { if (!b->m[i].tries && now > b->m[i].born) { uint32_t q = (uint32_t)(now - b->m[i].born); b->rtt = b->rtt ? (b->rtt * 7 + q) / 8 : q; } b->m[i] = b->m[--b->nm]; b->st_rec++; break; }
              if (b->highest - (int64_t)seq > 100000) { b->highest = seq; b->nm = 0; } }   // the sender restarted its counter
     if (cn < 1 || ix >= cn || (b->next[st] >= 0 && (int64_t)fid < b->next[st])) { pthread_mutex_unlock(&b->amu); return; }
     asmb *a = slot(b, st, fid);
@@ -169,19 +192,19 @@ static void *recv_house(void *arg) {   // re-asks, give-ups, key frame asks, sta
     for (;;) {
         struct timespec ts = {0, 5000000}; nanosleep(&ts, NULL); uint64_t now = sl_ms();
         pthread_mutex_lock(&b->amu);
-        uint32_t ask[256]; int na = 0;
+        uint32_t ask[256]; int na = 0; uint32_t rt = b->rtt ? b->rtt : 60, again = rt * 5 / 4 + 15, giveup = rt * 5 / 2 + 40; if (again < 40) again = 40; if (giveup < SL_GIVEUP_MS) giveup = SL_GIVEUP_MS; if (giveup > 700) giveup = 700;
         for (int i = 0; i < b->nm;) { miss *m = &b->m[i];
-            if (now - m->born > 400) { b->m[i] = b->m[--b->nm]; b->st_lost++; b->r_lost++; continue; }
-            if (m->tries < 3 && now - m->t >= 40 && na < 256) { m->tries++; m->t = now; ask[na++] = m->seq; }
+            if (now - m->born > (giveup > 400 ? giveup : 400)) { b->m[i] = b->m[--b->nm]; b->st_lost++; b->r_lost++; continue; }
+            if (!b->heavy && m->tries < 3 && now - m->t >= again && na < 256) { m->tries++; m->t = now; ask[na++] = m->seq; }
             i++; }
         if (na) nack(b, ask, na);
         for (int st = 0; st < 2; st++) {
-            if (b->next[st] < 0) { if (b->maxfid[st] >= 0 && now - b->last_key_ask > 300) { b->last_key_ask = now; send_small(R_SEND, 'K', NULL, 0); } continue; }
+            if (b->next[st] < 0) { if (!b->key_wait) b->key_wait = 300; if (b->maxfid[st] >= 0 && now - b->last_key_ask > b->key_wait) { b->last_key_ask = now; if (b->key_wait < 2400) b->key_wait *= 2; send_small(R_SEND, 'K', NULL, 0); } continue; }
             asmb *a = slot(b, st, (uint32_t)b->next[st]); int have = a->parts && a->fid == (uint32_t)b->next[st];
-            if ((b->blocked[st] && now - b->blocked[st] > SL_GIVEUP_MS) || (have && now - a->t0 > SL_GIVEUP_MS * 3)) {
+            if ((b->blocked[st] && now - b->blocked[st] > giveup) || (have && now - a->t0 > giveup * 3)) {
                 b->st_skip++; b->r_skip++; b->next[st] = -1; b->blocked[st] = 0; b->last_key_ask = now; send_small(R_SEND, 'K', NULL, 0); deliver(b, st); }
         }
-        { static uint64_t tr; if (now - tr >= 250 && b->fd >= 0) { tr = now; uint32_t v[4] = {b->r_pk, b->r_nack, b->r_lost, b->r_skip}; b->r_pk = b->r_nack = b->r_lost = b->r_skip = 0; send_small(R_SEND, 'R', (const uint8_t *)v, 16); } }
+        { static uint64_t tr; if (now - tr >= 250 && b->fd >= 0) { tr = now; uint32_t v[5] = {b->r_pk, b->r_nack, b->r_lost, b->r_skip, b->d_n ? b->d_min + 1 : 0}; b->d_n = 0; b->r_pk = b->r_nack = b->r_lost = b->r_skip = 0; send_small(R_SEND, 'R', (const uint8_t *)v, 20); } }
         if (now - tl >= 5000) { tl = now; LOG("[net] share link (receiving): %llu packets, %llu frames, %llu re-asked, %llu recovered, %llu lost, %llu frames skipped",
             (unsigned long long)b->st_pk, (unsigned long long)b->st_frames, (unsigned long long)b->st_nack, (unsigned long long)b->st_rec, (unsigned long long)b->st_lost, (unsigned long long)b->st_skip);
             b->st_pk = b->st_frames = b->st_nack = b->st_rec = b->st_lost = b->st_skip = 0;
@@ -228,32 +251,51 @@ int share_link_open(int role) {
 #ifdef SO_NOSIGPIPE
     int one = 1; setsockopt(sv[0], SOL_SOCKET, SO_NOSIGPIPE, &one, sizeof one); setsockopt(sv[1], SOL_SOCKET, SO_NOSIGPIPE, &one, sizeof one);
 #endif
-    pthread_mutex_lock(&b->wmu); if (b->fd >= 0) { shutdown(b->fd, SHUT_RDWR); close(b->fd); } b->fd = sv[0]; uint64_t gen = ++b->gen; if (b->kbps_max) b->kbps = b->kbps_max; b->calm = 0; pthread_mutex_unlock(&b->wmu);
+    pthread_mutex_lock(&b->wmu); if (b->fd >= 0) { shutdown(b->fd, SHUT_RDWR); close(b->fd); } b->fd = sv[0]; uint64_t gen = ++b->gen; { const char *e = getenv("DM_SHARE_KBPS"); b->kbps_max = e && atoi(e) >= 500 ? atoi(e) : 12000; b->kbps = b->kbps_max < 3000 ? b->kbps_max : 3000; }   // every link starts at 3 Mbit/s (BUG-087: the second one began at the ceiling)
+    b->calm = 0; pthread_mutex_unlock(&b->wmu);
     static int started[2]; pthread_t t;
     if (!started[role]) { started[role] = 1; if (role == R_SEND) { pthread_create(&t, NULL, pacer, b); pthread_detach(t); } else { pthread_create(&t, NULL, recv_house, b); pthread_detach(t); } }
-    if (role == R_RECV) { pthread_mutex_lock(&b->amu); for (int s = 0; s < 2; s++) { for (int i = 0; i < SL_ASM; i++) asm_free(&b->a[s][i]); b->next[s] = -1; b->maxfid[s] = -1; b->blocked[s] = 0; } b->highest = -1; b->nm = 0; pthread_mutex_unlock(&b->amu); }
+    if (role == R_RECV) { pthread_mutex_lock(&b->amu); for (int s = 0; s < 2; s++) { for (int i = 0; i < SL_ASM; i++) asm_free(&b->a[s][i]); b->next[s] = -1; b->maxfid[s] = -1; b->blocked[s] = 0; } b->highest = -1; b->nm = 0; b->d_have = 0; b->d_n = 0; b->heavy = 0; b->w_pk = b->w_miss = 0; b->key_wait = 300; pthread_mutex_unlock(&b->amu); }
     rd_arg *ra = malloc(sizeof *ra); ra->b = b; ra->fd = sv[0]; ra->gen = gen; pthread_create(&t, NULL, app_reader, ra); pthread_detach(t);
+    if (role == R_SEND) { char j[40]; int jn = snprintf(j, sizeof j, "{\"kbps\":%d}", b->kbps); put_framed(b, 0x14, (const uint8_t *)j, (size_t)jn); }   // (BUG-087) the encoder starts at the link's rate too, not at the ceiling
     LOG("[net] share link: %s through the online link (no other connection)", role == R_SEND ? "this app's picture goes" : "the other player's picture comes");
     return sv[1];
 }
 // G1 (adaptive rate over the link): the receiver's reports (packets, re-asked, lost, frames skipped every 250 ms) and the pacer's backlog decide, once a second,
 // the bit rate asked of the share code (a SETTINGS {"kbps": N} message into its end): heavy loss (> 8 % re-asked), any lost packet / skipped frame or > 150 ms
 // queued → -30 %; 3 calm seconds (< 2 % re-asked, < 30 ms queued) → +15 %, up to DM_SHARE_KBPS (floor DM_SHARE_KBPS_MIN, 800). DM_SHARE_LINK_ADAPT=0: off
-static void rate_feedback(bridge *b, const uint32_t v[4]) {
+// (27 Dec, BUG-087) how long the quickest packet of 250 ms may be under way beyond the best: real 4G stands at about 55 ms (median of the user's session) without being full, so 40 / 20 lowered the rate for nothing;
+// 90 / 45 gave longer pauses and more delay on a simulated 3 Mbit/s line (t_share_weak.c)
+#ifndef RATE_FULL_MS
+#define RATE_FULL_MS 60
+#define RATE_CALM_MS 30
+#endif
+int dm_share_partner_large(void) __attribute__((weak)), dm_link_partner_lite(void) __attribute__((weak));
+#define RATE_SMALL_KBPS 2000   // the partner shows this video only as its small picture (at most 480 lines): more only fills a slow line (user's 4G: round trip 484 ms at 2.5 Mbit/s and up, else 252 to 300)
+static void rate_feedback(bridge *b, const uint32_t v[5]) {
     const char *ad = getenv("DM_SHARE_LINK_ADAPT"); if (ad && !atoi(ad)) return;
     static uint64_t tl; uint64_t now = sl_ms();
-    b->r_pk += v[0]; b->r_nack += v[1]; b->r_lost += v[2]; b->r_skip += v[3];
+    b->r_pk += v[0]; b->r_nack += v[1]; b->r_lost += v[2]; b->r_skip += v[3]; if (v[4]) { b->r_delay += v[4]; b->r_reps++; }
     if (!b->kbps_max) { const char *e = getenv("DM_SHARE_KBPS"); b->kbps_max = e && atoi(e) >= 500 ? atoi(e) : 12000; /* (22 Dec) ceiling 12 Mbit/s (room for 60 fps later); the start stays 3 Mbit/s and the adaptation climbs only on a clean link */ b->kbps = b->kbps_max < 3000 ? b->kbps_max : 3000; }
     else { const char *e = getenv("DM_SHARE_KBPS"); int m = e && atoi(e) >= 500 ? atoi(e) : 0; if (m && m != b->kbps_max) { b->kbps_max = m; if (b->kbps > m) b->kbps = m; } }   // (13 Dec, BUG-035) the ceiling live (DM_CTL env): was read once, so a raised rate fell back
     if (now - tl < 1000) return; tl = now;
     const char *pe = getenv("DM_SHARE_LINK_PACE_KBPS"); double kb = pe ? atof(pe) : 20000; double qms = b->qbytes / (kb * 125.0) * 1000;
     double lossr = b->r_pk ? (double)b->r_nack / b->r_pk : 0; int k = b->kbps;
-    const char *mn = getenv("DM_SHARE_KBPS_MIN"); int kmin = mn ? atoi(mn) : 800;
-    if (lossr > 0.08 || b->r_lost || b->r_skip || qms > 150) { k = k * 7 / 10; if (k < kmin) k = kmin; b->calm = 0; }
-    else if (lossr < 0.02 && qms < 30) { if (++b->calm >= 3) { k = k * 115 / 100; if (k > b->kbps_max) k = b->kbps_max; b->calm = 0; } }
+    const char *mn = getenv("DM_SHARE_KBPS_MIN"); int kmin = mn ? atoi(mn) : 400;   // (BUG-087: was 800)
+    // (27 Dec, BUG-087) a radio link loses a packet now and then at any rate: only real loss (over 5 % gone for good, over 12 % re-asked) or a backlog is a full link. One lost packet took 30 % off, down to the floor
+    double gone = b->r_pk + b->r_lost ? (double)b->r_lost / (b->r_pk + b->r_lost) : 0;
+    int timed = b->r_reps > 0; if (timed) b->r_delay /= b->r_reps;   // the partner reports the way's delay: that tells a full link; loss alone only when it is heavy
+    if (lossr > (timed ? 0.3 : 0.12) || gone > (timed ? 0.12 : 0.05) || qms > 150) { k = k * 7 / 10; if (k < kmin) k = kmin; b->calm = 0; }
+    else if (b->r_delay > RATE_FULL_MS) { k = k * (b->r_delay > 2 * RATE_FULL_MS ? 7 : 8) / 10; if (k < kmin) k = kmin; b->calm = 0; }   // the queue in the way fills up: less before anything is lost, and the game's packets stay quick
+    else if (lossr < (timed ? 0.2 : 0.05) && qms < 30 && b->r_delay < RATE_CALM_MS) { if (++b->calm >= (k < 2000 ? 2 : 3)) { k = k * (k < 2000 ? 130 : 115) / 100; if (k > b->kbps_max) k = b->kbps_max; b->calm = 0; } }
     else b->calm = 0;
+#if defined(__APPLE__) && TARGET_OS_IPHONE
+    if (k > 6000) k = 6000;   // (27 Dec) 720p needs no more, and a phone's uplink that is filled up to 16 Mbit/s breaks down to nothing afterwards
+#endif
+    if (dm_share_partner_large && !dm_share_partner_large() && !(dm_link_partner_lite && dm_link_partner_lite()) && k > RATE_SMALL_KBPS) k = RATE_SMALL_KBPS;
     if (k != b->kbps) { b->kbps = k; char j[40]; int jn = snprintf(j, sizeof j, "{\"kbps\":%d}", k); put_framed(b, 0x14, (const uint8_t *)j, (size_t)jn);
-        LOG("[net] share link: bit rate %d kbit/s (re-asked %.1f %%, lost %u, skipped %u, queued %.0f ms)", k, lossr * 100, b->r_lost, b->r_skip, qms); }
+        LOG("[net] share link: bit rate %d kbit/s (re-asked %.1f %%, lost %u, skipped %u, queued %.0f ms, way +%u ms)", k, lossr * 100, b->r_lost, b->r_skip, qms, b->r_delay ? b->r_delay - 1 : 0); }
+    b->r_delay = b->r_reps = 0;
     b->r_pk = b->r_nack = b->r_lost = b->r_skip = 0;
 }
 // ldn_link.c: an authenticated packet whose first byte is 0xD5
@@ -267,8 +309,11 @@ void dm_share_link_recv(const uint8_t *p, size_t n) {
     case 'N': if (to == R_SEND && n >= 8) { uint16_t k; memcpy(&k, p + 4, 2); if (8 + (size_t)k * 4 > n) k = (uint16_t)((n - 8) / 4);
         for (int i = 0; i < k; i++) { uint32_t s; memcpy(&s, p + 8 + i * 4, 4); hpkt pk; int ok = 0;
             pthread_mutex_lock(&b->hmu); if (b->hist) { pk = b->hist[s % SL_HIST]; ok = pk.seq == s && pk.n; } pthread_mutex_unlock(&b->hmu);
-            if (ok) { link_out(pk.b, pk.n); b->st_resent++; } } } break;
-    case 'R': if (to == R_SEND && b->fd >= 0 && n >= 20) { uint32_t v[4]; memcpy(v, p + 4, 16); rate_feedback(b, v); } break;
+            if (!ok) continue;
+            { uint64_t t = sl_ns(); double rate = (b->kbps ? b->kbps : 3000) * 125.0 / 4, cap = rate / 2 > 24000 ? rate / 2 : 24000;   // bytes a second; at most half a second saved up
+              b->rs_tok = b->rs_t ? b->rs_tok + (double)(t - b->rs_t) / 1e9 * rate : cap; if (b->rs_tok > cap) b->rs_tok = cap; b->rs_t = t; if (b->rs_tok < pk.n) { b->st_held++; continue; } b->rs_tok -= pk.n; }
+            memset(pk.b + 16, 0, 4); link_out(pk.b, pk.n); b->st_resent++; } } break;
+    case 'R': if (to == R_SEND && b->fd >= 0 && n >= 20) { uint32_t v[5] = {0}; memcpy(v, p + 4, n >= 24 ? 20 : 16); rate_feedback(b, v); } break;
     default: break;
     }
 }

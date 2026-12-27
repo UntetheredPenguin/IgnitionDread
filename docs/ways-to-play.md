@@ -82,7 +82,8 @@ The full game starts with the latest chapter your save has reached, ExoLink with
 - **Each person controls only their own player.** If you connect a handheld, it can be your controller. Any further device only shows the picture.
 - **To skip a film,** both of you hold **B**.
 - **Either of you can pause** the game for both.
-- **If one of you leaves the app for a moment,** the other game waits for up to two minutes. If the connection is lost, you are told after about 20 seconds and returned to the menu.
+- **If one of you leaves the app for a moment,** the other game waits for up to two minutes.
+- **If the connection is interrupted,** for example when a phone changes from Wi-Fi to a mobile network, both games wait for up to a minute and continue by themselves when the devices have found each other again. This needs version 0.0.26 or later on both. To stop waiting, hold **B**; the session is then over.
 - **An orange gauge at the top left** is the game's own warning of a slow connection. Move closer to the router or use a cable.
 
 ## 4. Online: only one has the game
@@ -97,7 +98,7 @@ You are player 1, and the person with ExoLink is always player 2.
 **This is more work for your device,** because it draws both views. A Mac reached 30 fps for each of you in our test, the Retroid Pocket 6 about 18. An iPhone gets hot quickly and slows down, so use a cooler. You also need a good upload speed, about 3 to 12 Mbit/s.
 
 ## Before you play online
-- **Tested mostly at home.** Online play has been tested within one home network, and once with ExoLink over a mobile connection. Between two homes, the connection may fail.
+- **Tested mostly at home.** Online play has been tested mostly within one home network, and twice over a mobile connection: with ExoLink and with two full games. Between two homes, the connection may fail.
 - **What others can see.** To find each other, both apps use a public network, the BitTorrent DHT. It learns your internet address and a random-looking key, but neither your name nor which game you are playing. The other player's device also learns your address, so only play with people you trust. Everything the two devices send each other is encrypted.
 
 ### Sharing options
@@ -106,8 +107,9 @@ You find these on the online page of the launcher. **You can leave them as they 
 | Option | At first | What it does |
 |---|---|---|
 | **Share my picture online** | On | Sends your picture to the other player if their device needs it. Without it, nobody can join you with ExoLink, and Quick Match may find fewer players |
-| **Each device draws one player** | Off | Your device draws only your view and shows the other player's as video, which is less work. The other player must share their picture; otherwise your device draws both views as usual. Switching this on also switches sharing on |
-| **Also play with people who don't share their picture** | On | Appears only with the option above. Switch it off if Quick Match should find only people who share. Friends and room codes always work |
+| **Each device draws one player** (iPhone, Android) | Off | Your device draws only your view and shows the other player's as video, which is less work. The other player must share their picture; otherwise your device draws both views as usual. Switching this on also switches sharing on |
+| **Always draw both player viewports** (Mac) | Off | Normally, the Mac shows the other player's view as their video. Switch this on and it draws both views itself, which is sharper but makes the Mac warmer. *D-pad right* changes it during play |
+| **Allow matching with players who don't share their picture** | On | Switch it off if Quick Match should find only people who share. Friends and room codes always work |
 
 On an iPhone, leave *Video in online play* in the advanced settings on.
 
@@ -122,11 +124,13 @@ Every screen offers the same three views. **You change only the screen you are p
 | **L3** (press the left stick) | Swaps the two players' views there |
 | **D-pad up / down** (handheld as your controller) | Next or previous view on the Mac or TV |
 | **D-pad left** (handheld as your controller) | Swaps the two players' views on the Mac or TV |
-| **D-pad right** (online, when both have the full game) | Shows the other player's view either drawn by your device or as their video, if they share it. An Android device with a handheld as its controller always draws it |
+| **D-pad right** (online, when both have the full game) | Shows the other player's view either drawn by your device or as their video, if they share it. The video is sent only while it is shown. An Android device keeps the video while the other player is watching its picture, and always draws the view itself if a handheld is its controller |
 
 In short: **the sticks change the screen in your hands, the D-pad changes the TV.** If you play directly on the Mac, R3 and L3 change its picture.
 
-**New in 0.0.25:** the D-pad no longer changes the view of the screen in your hands. Until 0.0.24, *D-pad right* did the same as R3, and *D-pad left* switched between drawn and video.
+**Since 0.0.25** the D-pad no longer changes the view of the screen in your hands. Until 0.0.24, *D-pad right* did the same as R3, and *D-pad left* switched between drawn and video.
+
+**When the other player's video pauses,** for example on a weak mobile connection, their last picture stays until the next one arrives. Your own view keeps running and nothing switches by itself. *D-pad right* changes between video and drawn whenever you like. **On a mobile connection, drawn usually looks better,** and the other device then stops sending its video.
 
 The buttons do this only during play. In menus, during films and while loading, they work as the game intends. On a device with one screen, you can also tap the inset to swap the views.
 

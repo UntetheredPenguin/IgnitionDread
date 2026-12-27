@@ -581,6 +581,25 @@ final class LiteStreamViewController: UIViewController, ShareConnectionDelegate,
         }
         noteLabel?.text = n == 1 ? "   Waiting for the host to start the game   " : "   An ExoLink player has joined you. Press Play Online to start.   "; noteLabel?.isHidden = false
     }
+    // (27 Dec 2026) the host's own cards, in the middle of the picture; the B goes to the host as always, which closes the card on both
+    private func drawNotice() {
+        noticeTimer?.invalidate(); noticeTimer = nil; let left = noticeEnd - CACurrentMediaTime()
+        guard noticeKind != 0, left > 0 else { noticeKind = 0; noticeLabel?.superview?.isHidden = true; return }
+        if noticeLabel == nil {
+            let card = UIView(), l = UILabel(); card.backgroundColor = UIColor(red: 0.027, green: 0.043, blue: 0.11, alpha: 0.94); card.layer.cornerRadius = 18; card.isUserInteractionEnabled = false
+            l.font = UIFont(name: "Barlow-SemiBold", size: 18) ?? .boldSystemFont(ofSize: 18); l.textColor = .white; l.textAlignment = .center; l.numberOfLines = 0
+            card.translatesAutoresizingMaskIntoConstraints = false; l.translatesAutoresizingMaskIntoConstraints = false; card.addSubview(l); view.addSubview(card); noticeLabel = l
+            NSLayoutConstraint.activate([card.centerXAnchor.constraint(equalTo: view.centerXAnchor), card.centerYAnchor.constraint(equalTo: view.centerYAnchor), card.widthAnchor.constraint(lessThanOrEqualToConstant: 460),
+                l.leadingAnchor.constraint(equalTo: card.leadingAnchor, constant: 28), l.trailingAnchor.constraint(equalTo: card.trailingAnchor, constant: -28), l.topAnchor.constraint(equalTo: card.topAnchor, constant: 20), l.bottomAnchor.constraint(equalTo: card.bottomAnchor, constant: -20)])
+        }
+        let s = Int(left.rounded(.up)); noticeLabel?.text = noticeText + "\n\n" + (noticeKind == 2 ? String(format: "Waiting: %d:%02d. Hold B to stop waiting", s / 60, s % 60) : "B: OK")
+        noticeLabel?.superview?.isHidden = false; if let c = noticeLabel?.superview { view.bringSubviewToFront(c) }
+        noticeTimer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: false) { [weak self] _ in self?.drawNotice() }
+    }
+    func shareNotice(kind: Int, seconds: Int, title: String, text: String) {
+        DispatchQueue.main.async { self.noticeKind = kind; self.noticeText = title + "\n" + text; self.noticeEnd = CACurrentMediaTime() + Double(seconds); self.drawNotice() }
+    }
+    private var noticeLabel: UILabel?, noticeTimer: Timer?, noticeKind = 0, noticeEnd = 0.0, noticeText = ""
     func shareInfo(_ o: [String: Any]) {
         let nt = (o["note"] as? NSNumber)?.intValue ?? 0; DispatchQueue.main.async { self.showNote(nt) }
         if o["note"] != nil && o.count == 1 { return }   // (only this)

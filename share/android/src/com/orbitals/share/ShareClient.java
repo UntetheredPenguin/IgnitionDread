@@ -26,11 +26,13 @@ final class ShareClient {
         void onInfo(String json);
         /** LAYOUT: host switched between split (two views) and one full picture (menus/cutscenes/movies). */
         default void onLayout(boolean split) { }
+        /** NOTICE (0.0.26): a card the host shows over the game. kind 0 closed, 1 a notice (B closes it on both), 2 the game waits (B held stops waiting). */
+        default void onNotice(int kind, int seconds, String title, String text) { }
         /** Stream 1 (VIDEO flags bit 1): the other player's view, sent only after a VIEW for stream 1 (a dual-screen device's second screen). */
         default void onVideo1(boolean key, long ptsUs, byte[] data, int off, int len) { }
     }
 
-    static final int T_HELLO = 0x01, T_VIDEO = 0x02, T_AUDIO = 0x03, T_PONG = 0x04, T_INFO = 0x05, T_LAYOUT = 0x06, T_AUDIO_OPUS = 0x07, T_RUMBLE = 0x08;
+    static final int T_HELLO = 0x01, T_VIDEO = 0x02, T_AUDIO = 0x03, T_PONG = 0x04, T_INFO = 0x05, T_LAYOUT = 0x06, T_AUDIO_OPUS = 0x07, T_RUMBLE = 0x08, T_NOTICE = 0x09;
     static final int C_HELLO = 0x10, C_PAD = 0x11, C_KEYFRAME = 0x12, C_PING = 0x13, C_SETTINGS = 0x14, C_VIEW = 0x15;
 
     private final Listener listener;
@@ -112,6 +114,7 @@ final class ShareClient {
                         listener.onAudio(le64(buf, 1), buf, 9, len - 9);
                         break;
                     }
+                    case T_NOTICE: { if (len < 3) break; String[] s = new String(buf, 3, len - 3, StandardCharsets.UTF_8).split("\n", 2); listener.onNotice(buf[1] & 0xff, buf[2] & 0xff, s[0], s.length > 1 ? s[1] : ""); break; }
                     case T_RUMBLE: { if (len >= 2) listener.onRumble(buf[1] & 0xff); break; }
                     case T_AUDIO_OPUS: {
                         if (len < 10) break;

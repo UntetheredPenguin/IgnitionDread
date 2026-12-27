@@ -1138,6 +1138,27 @@ expire_searches(dht_callback_t *callback, void *closure)
 }
 
 /* This must always return 0 or 1, never -1, not even on failure (see below). */
+/* (local change, 27 Dec 2026) A device that changed its network has to be found
+   again quickly: the closest nodes of every search are asked once more, without
+   waiting for a round to end, and whoever answers within the next seconds is
+   told this device's address at once (its new token is in the answer). */
+static time_t requery_until = 0;
+void
+dht_requery(void)
+{
+    struct search *sr;
+    int i;
+    dht_gettimeofday(&now, NULL);
+    requery_until = now.tv_sec + 6;
+    for(sr = searches; sr; sr = sr->next)
+        for(i = 0; i < sr->numnodes && i < 10; i++) {
+            unsigned char tid[4];
+            make_tid(tid, "gp", sr->tid);
+            send_get_peers((struct sockaddr*)&sr->nodes[i].ss,
+                           sr->nodes[i].sslen, tid, 4, sr->id, -1, 1);
+        }
+}
+
 static int
 search_send_get_peers(struct search *sr, struct search_node *n)
 {
@@ -2161,6 +2182,13 @@ dht_periodic(const void *buf, size_t buflen,
                 if(sr) {
                     insert_search_node(m.id, from, fromlen, sr,
                                        1, m.token, m.token_len);
+                    /* (local change) see dht_requery */
+                    if(sr->port && m.token_len > 0 && now.tv_sec < requery_until) {
+                        unsigned char atid[4];
+                        make_tid(atid, "ap", sr->tid);
+                        send_announce_peer(from, fromlen, atid, 4, sr->id, sr->port,
+                                           m.token, m.token_len, 1);
+                    }
                     if(m.values_len > 0 || m.values6_len > 0) {
                         debugf("Got values (%d+%d)!\n",
                                m.values_len / 6, m.values6_len / 18);

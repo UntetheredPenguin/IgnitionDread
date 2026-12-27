@@ -84,7 +84,7 @@ public final class LauncherActivity extends Activity {
         sky = new Eclipse.Sky(this); root.addView(sky, new ViewGroup.LayoutParams(-1, -1));
         content = new android.widget.FrameLayout(this); root.addView(content, new ViewGroup.LayoutParams(-1, -1));
         content.setOnApplyWindowInsetsListener((v, in) -> { v.setPadding(in.getSystemWindowInsetLeft(), in.getSystemWindowInsetTop(), in.getSystemWindowInsetRight(), in.getSystemWindowInsetBottom()); return in; });
-        root.addOnLayoutChangeListener((v, l, t, r, b2, l0, t0, r0, b0) -> { View k = content.findViewWithTag("keys"); boolean room = b2 - t - content.getPaddingBottom() > dm.heightPixels * .7f; if (k != null) k.setVisibility(room ? View.VISIBLE : View.INVISIBLE); });
+        root.addOnLayoutChangeListener((v, l, t, r, b2, l0, t0, r0, b0) -> { boolean room = b2 - t - content.getPaddingBottom() > dm.heightPixels * .7f; for (String g : new String[]{"keys", "quit"}) { View k = content.findViewWithTag(g); if (k != null) k.setVisibility(room ? View.VISIBLE : View.INVISIBLE); } });   // (out of the way of the on-screen keyboard)
         setContentView(root);
         fake = getIntent().getIntExtra("fake", 0);   // (tests: --es page home|address|online|options|as|own [--ei tab N] [--ei fake N] = N made-up devices, for pictures)
         String pg = getIntent().getStringExtra("page"); if (pg != null && !pg.equals("home")) { chosen = new String[]{"Living room Mac", "192.0.2.1", "47800", "0"}; show(pg, getIntent().getIntExtra("tab", 0)); } else show("home", 0);
@@ -119,6 +119,9 @@ public final class LauncherActivity extends Activity {
         page = p; tab = t; tabs = new String[0]; side = null; picked = null; content.removeAllViews(); boolean h = p.equals("home");
         if (h) sky.place(.822f, .285f, .195f, 255); else sky.place(.93f, .93f, .22f, 72);
         switch (p) { case "address": pageAddress(); break; case "online": pageOnline(); break; case "options": pageOptions(); break; case "as": case "own": pageJoin(p.equals("own")); break; default: pageHome(); }
+        // (27 Dec) the same place on every page, one tap; a controller reaches it with down / right like any row
+        TextView q = txt("Quit", 17, Eclipse.label, Eclipse.WHITE); q.setPadding(px(22), px(8), px(22), px(8)); q.setBackground(new Eclipse.Slant(this, Eclipse.ROW, Eclipse.SEL, false)); q.setOnClickListener(w -> quitApp());
+        android.widget.FrameLayout.LayoutParams ql = new android.widget.FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.END); ql.setMargins(0, 0, px(26), px(8)); content.addView(focusable(q, "quit"), ql);
     }
 
     private View item(String name, String sub, String tag, boolean compact, View.OnClickListener go) {
@@ -160,7 +163,6 @@ public final class LauncherActivity extends Activity {
         View a = item("Type a Local Address", "If your device is not listed", "address", many, w -> show("address", 0)); menu.addView(a, gap); if (top == null) top = a;
         menu.addView(item("Over the Internet", "Friends, room codes or Quick Match", "online", many, w -> show("online", 0)), gap);
         menu.addView(item("Options", "Controls, picture, updates and help", "options", many, w -> show("options", 0)), gap);
-        menu.addView(item("Quit", null, "quit", many, w -> quitApp()), gap);
 
         LinearLayout hero = new LinearLayout(this); hero.setOrientation(LinearLayout.VERTICAL); hero.setGravity(Gravity.BOTTOM); hero.setPadding(px(22), 0, 0, px(62)); row.addView(hero, new LinearLayout.LayoutParams(0, -1, 1));
         TextView name = txt("Orbitals ExoLink", 40, Eclipse.logo, Eclipse.WHITE); name.setSingleLine(true); name.setAutoSizeTextTypeUniformWithConfiguration(px(20), px(40), 2, android.util.TypedValue.COMPLEX_UNIT_PX); hero.addView(name, new LinearLayout.LayoutParams(-1, px(50)));
@@ -171,7 +173,7 @@ public final class LauncherActivity extends Activity {
         if (hasGamepad()) keys("A  Choose      B  Quit");
         first(top);
     }
-    private void keys(String s) { TextView k = txt(s, 13.5f, Eclipse.semi, Eclipse.DIM); android.widget.FrameLayout.LayoutParams lp = new android.widget.FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.END); lp.setMargins(0, 0, px(34), px(14)); k.setTag("keys"); content.addView(k, lp); }
+    private void keys(String s) { TextView k = txt(s, 13.5f, Eclipse.semi, Eclipse.DIM); android.widget.FrameLayout.LayoutParams lp = new android.widget.FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.END); lp.setMargins(0, 0, px(124), px(16)); k.setTag("keys"); content.addView(k, lp); }
     private View chip(String a, String b, int color) {
         LinearLayout l = new LinearLayout(this), t = new LinearLayout(this); t.setOrientation(LinearLayout.VERTICAL); View bar = new View(this); bar.setBackgroundColor(color); l.addView(bar, new LinearLayout.LayoutParams(px(3), -1)); t.setPadding(px(11), 0, px(30), 0);
         t.addView(txt(a, 13.5f, Eclipse.text, Eclipse.DIM)); t.addView(txt(b, 18, Eclipse.label, Eclipse.WHITE)); l.addView(t); return l;
@@ -299,7 +301,7 @@ public final class LauncherActivity extends Activity {
             {"ColourHulk", "Chapter 4: Deep Matter Caves, lasers"}, {"GravityHulk", "Chapter 5: Deep Matter Caves, core"}, {"PumpHulk", "Chapter 6: Frozen Depths"}, {"CargoShip", "Chapter 7: The Drone Carrier"},
             {"ShipGraveyard", "Chapter 8: The Ship Graveyard"}, {"FactoryTrench", "Chapter 9: The Forge"}, {"SecretGardens", "Chapter 10: Secret Gardens"}, {"TogenBossFight", "Chapter 11: One Mind Machine"}, {"HangOut", "???"}};   // the last: the bonus episode, only after the credits were reached with somebody (INFO "done")
     private void pageOnline() {
-        String[][] about = {{"Room code", "The other player shares their game with you.\n\nIn their launcher, under Play online, they switch on \"Share my picture online\" and give you a code of four words."},
+        String[][] about = {{"Room code", "The other player shares their game with you.\n\nIn their launcher, under Play Online, they switch on \"Share my picture online\" and give you a code of four words."},
             {"Friends", "Add each other's friend codes once. After that, you no longer need a room code."}, {"Quick Match", "Finds someone who is sharing a game at this chapter."}};
         LinearLayout l = frame("Over the Internet", about[tab], "Room code", "Friends", "Quick Match");
         if (tab == 0) {

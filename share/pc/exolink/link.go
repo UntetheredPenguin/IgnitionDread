@@ -202,6 +202,13 @@ type media struct {
 	missing       map[uint32]*lostPacket
 	lastKey       time.Time
 	reported      time.Time
+	keyWait       time.Duration // online: key frame requests back off while no picture completes
+	base, prev    int32         // online: the smallest clock difference seen, the way without a queue
+	baseAt        time.Time
+	delays, timed uint32
+	winAt         time.Time
+	winGot, winNo int
+	heavy         bool      // over 30 % missing in the last half second: nothing is asked again
 	rep           [5]uint32 // packets, lost for good, frames skipped, asked again, recovered
 }
 
@@ -221,8 +228,8 @@ func newMedia(ip net.IP, port int, token uint32, l *link) (*media, error) {
 func (m *media) setRTT(d time.Duration) { m.mu.Lock(); m.rtt = max(d, time.Millisecond); m.mu.Unlock() }
 func (m *media) close()                 { m.mu.Lock(); m.closed = true; m.mu.Unlock(); m.s.Close() }
 func (m *media) giveUp() time.Duration {
-	if m.online != nil {
-		return 150 * time.Millisecond
+	if m.online != nil { // a request needs a round trip: two and a half of them, or every repeat comes too late (0.0.26)
+		return min(max(m.rtt*5/2+40*time.Millisecond, 150*time.Millisecond), 700*time.Millisecond)
 	}
 	return giveUp
 }
@@ -242,7 +249,12 @@ func (m *media) report(now time.Time) {
 	m.reported = now
 	v := m.rep[:]
 	if m.online != nil {
-		v = []uint32{m.rep[0], m.rep[3], m.rep[1], m.rep[2]}
+		late := uint32(0) // how much longer than at best the packets travelled, + 1; the game slows its video down by it
+		if m.timed > 0 {
+			late = m.delays/m.timed + 1
+		}
+		m.delays, m.timed = 0, 0
+		v = []uint32{m.rep[0], m.rep[3], m.rep[1], m.rep[2], late}
 	}
 	b := make([]byte, 0, 20)
 	for _, x := range v {
@@ -337,6 +349,9 @@ func (m *media) packet(b []byte, now time.Time) {
 	idx, count := int(le.Uint16(b[12:])), int(le.Uint16(b[14:]))
 	st := int(flags>>1) & 1
 	m.rep[0]++
+	if m.online != nil {
+		m.watch(le.Uint32(b[16:]), int64(seq)-m.highest-1, now)
+	}
 	switch {
 	case m.highest < 0 || m.highest-int64(seq) > 100000: // the first packet, or the game started its counter again
 		m.highest = int64(seq)
@@ -347,10 +362,18 @@ func (m *media) packet(b []byte, now time.Time) {
 			m.missing[uint32(q)] = &lostPacket{asked: now, born: now}
 			ask = append(ask, uint32(q))
 		}
-		m.nack(ask)
+		if !m.heavy {
+			m.nack(ask)
+		}
 		m.highest = int64(seq)
 	default:
-		if _, ok := m.missing[seq]; ok {
+		if p, ok := m.missing[seq]; ok {
+			if q := now.Sub(p.born); m.online != nil && p.tries == 0 && q > 0 { // request to answer
+				if m.rtt == 0 {
+					m.rtt = q
+				}
+				m.rtt = (m.rtt*7 + q) / 8
+			}
 			delete(m.missing, seq)
 			m.rep[4]++
 		}
@@ -397,6 +420,7 @@ func (m *media) deliver(st int, now time.Time) {
 		}
 		delete(m.asm[st], uint32(m.next[st]))
 		m.next[st]++
+		m.keyWait = 0
 		m.blocked[st] = time.Time{}
 		if m.max[st] >= m.next[st] {
 			m.blocked[st] = now
@@ -414,17 +438,47 @@ func (m *media) deliver(st int, now time.Time) {
 		m.emit(0x02, append([][]byte{h}, a.part...)...)
 	}
 }
+
+// watch: the delay and the losses of the online connection. sent: the other side's clock in ms (0: an older app or a repeat)
+func (m *media) watch(sent uint32, gap int64, now time.Time) {
+	if sent != 0 {
+		d := int32(uint32(now.UnixMilli()) - sent)
+		if m.baseAt.IsZero() {
+			m.base, m.prev, m.baseAt = d, d, now
+		} else if now.Sub(m.baseAt) > 10*time.Second {
+			m.base, m.prev, m.baseAt = m.prev, d, now
+		}
+		if d-m.prev < 0 {
+			m.prev = d
+		}
+		if d-m.base < 0 {
+			m.base = d
+		}
+		m.delays += uint32(d - m.base)
+		m.timed++
+	}
+	m.winGot++
+	if m.highest >= 0 && gap > 0 {
+		m.winNo += int(min(gap, 512))
+	}
+	if now.Sub(m.winAt) >= 500*time.Millisecond {
+		m.heavy = m.winGot+m.winNo >= 20 && m.winNo*10 > (m.winGot+m.winNo)*3
+		m.winAt, m.winGot, m.winNo = now, 0, 0
+	}
+}
 func (m *media) housekeeping(now time.Time) {
 	var ask []uint32
+	drop := missDrop
 	retry := max(15*time.Millisecond, m.rtt*3/2)
 	if m.online != nil {
-		retry = 40 * time.Millisecond
+		retry = max(40*time.Millisecond, m.rtt*5/4+15*time.Millisecond)
+		drop = max(missDrop, m.giveUp())
 	}
 	for q, p := range m.missing {
-		if now.Sub(p.born) > missDrop {
+		if now.Sub(p.born) > drop {
 			delete(m.missing, q)
 			m.rep[1]++
-		} else if p.tries < 3 && now.Sub(p.asked) >= retry {
+		} else if !m.heavy && p.tries < 3 && now.Sub(p.asked) >= retry {
 			p.asked = now
 			p.tries++
 			ask = append(ask, q)
@@ -449,8 +503,11 @@ func (m *media) housekeeping(now time.Time) {
 				}
 			}
 		}
-		if m.next[st] < 0 && m.max[st] >= 0 && now.Sub(m.lastKey) > 300*time.Millisecond {
+		if m.next[st] < 0 && m.max[st] >= 0 && now.Sub(m.lastKey) > max(m.keyWait, 300*time.Millisecond) {
 			m.lastKey = now
+			if m.online != nil {
+				m.keyWait = min(2*max(m.keyWait, 300*time.Millisecond), 2400*time.Millisecond)
+			}
 			m.tx('K', 0, nil)
 		}
 	}

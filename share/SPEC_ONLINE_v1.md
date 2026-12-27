@@ -128,14 +128,16 @@ the packet is for (0 = the receiver of the picture, 1 = its sender), byte 3 = fl
 
 | Kind | Layout | Use |
 |---|---|---|
-| `V` | `D5 'V' 0 flags` \| u32 seq \| u32 frame id \| u16 index \| u16 count \| u64 0 \| up to 1100 bytes of the VIDEO payload | one video frame in `count` pieces; flags bit 0 key frame, bit 1 stream 1 |
+| `V` | `D5 'V' 0 flags` \| u32 seq \| u32 frame id \| u16 index \| u16 count \| u32 time \| u32 0 \| up to 1100 bytes of the VIDEO payload | one video frame in `count` pieces; flags bit 0 key frame, bit 1 stream 1. `time` (since 0.0.26): the sender's clock in ms when the piece was first sent, never 0; 0 in a re-sent piece and from older apps |
 | `C` | `D5 'C' to 0` \| u8 type \| payload | one share message in one packet (control, sound) |
-| `N` | `D5 'N' 1 0` \| u16 n \| u16 0 \| u32 seq[n] | receiver: missing pieces, asked again at once, up to 3 times 40 ms apart |
-| `K` | `D5 'K' 1 0` | receiver: a key frame please (after skipping a frame not complete 150 ms after a newer one began) |
-| `R` | `D5 'R' 1 0` \| u32 pieces received \| u32 pieces re-asked \| u32 pieces lost \| u32 frames skipped | receiver, every 250 ms (counts since the last report) |
+| `N` | `D5 'N' 1 0` \| u16 n \| u16 0 \| u32 seq[n] | receiver: missing pieces, asked for at once, then up to 3 times more, 1.25 round trips + 15 ms apart (at least 40 ms); not at all while more than 30 % of the pieces are missing |
+| `K` | `D5 'K' 1 0` | receiver: a key frame please (after skipping a frame not complete 2.5 round trips + 40 ms, 150 to 700 ms, after a newer one began); while none completes, again after 300 ms, then twice as long each time up to 2.4 s |
+| `R` | `D5 'R' 1 0` \| u32 pieces received \| u32 pieces re-asked \| u32 pieces lost \| u32 frames skipped \| u32 delay + 1 | receiver, every 250 ms (counts since the last report). `delay` (since 0.0.26): how many ms longer than at best the pieces travelled on average, from `time`; 0 = not known. A sender must accept the report without it |
 
-Sender: paced (20 Mbit/s ceiling), the last 4096 pieces kept for re-sending. Rate: every second, more than 8 % re-asked, any loss or a skipped frame → the video
-bit rate drops 30 % (floor 800 kbit/s); three calm seconds → up 15 % (ceiling: the start rate, 3000 kbit/s per stream). The sender's encoder follows through
+Sender: starts at 3000 kbit/s and paces key frames at twice the current rate; the last 4096 pieces are kept. **Re-sent pieces may use at most a quarter of the video rate**;
+requests beyond that are dropped (without this limit a phone on 4G sent more than 60 Mbit/s of repeats). Rate, decided every second: a delay above 90 ms → 20 % less; heavy loss
+(more than 12 % gone or 30 % re-asked; without a delay report more than 5 % or 12 %) or more than 150 ms waiting to be sent → 30 % less, down to 400 kbit/s; three calm seconds
+(delay below 45 ms) → 15 % more, up to 12000 kbit/s. The rate must reach the encoder of the stream that is really sent. The encoder follows through
 SETTINGS `{"kbps":N}`.
 
 Rumble: RUMBLE (type 0x08, u8 strength 0..255, the client player's motors) goes as a `C` packet like other control messages.
@@ -176,6 +178,7 @@ An app that does not know these messages ignores them; skips are then not in ste
 | `0xC2` | `v1 play=<0\|1> b=<0\|1>` | every 100 ms and on a change | `play` = this game has laid out the two players' views and shows no movie. In today's apps it turns 1 several seconds BEFORE a loading screen ends, so it does not mean that the player has control, `b` = its player holds B. Holding B to skip reaches the game only while the partner holds it too, or has been in play for more than 10 s. A message older than 5 s does not count. A press under 0.35 s is "back" in a menu and always passes |
 | `0xC3` | `v1 id=<n> paused=<0\|1> hold=<s>` | when the app goes to the background and when it returns | the partner stops its own game's clock and offers "Stop waiting"; it waits `hold` seconds at most (120) |
 | `0xC3` | `v1 id=<n> ended=1` | by the waiting side | it has stopped waiting: the session is over |
+| `0xC6` | one byte: bit 0 "I hear you", bit 1 "I am asking" | while a silent link is searched for, twice a second with bit 1; answered at once without it | the search ends only when the partner has set bit 0: a changed network can carry packets one way only. Used only with a partner whose choices (0xC1) say `two=1` (since 0.0.26) |
 | `0xC5` | `v1 rate=30` | ten times in ten seconds, by an app that agreed on 60 and cannot hold it | both games go down to 30 and stay there until the link ends |
 
 **Frame rate.** Both games must advance at the same nominal rate. 30 against 60 steps a second puts puzzles out of step from the start of a level. Online play uses 30 on both sides, or 60 on both if both offered it (`max=60` above; so far used between two Macs only); a device that
@@ -195,11 +198,16 @@ play). The other player's view is captured without the game's interface and prom
 
 **Shown large, it needs the interface** (since 0.0.24): the receiving app sends SETTINGS `{"large":1}` while it shows the partner's video whole or as half of a split screen, also when it passes it on to a handheld at home that does, and `{"large":0}` otherwise: on every change and once a second, because the link does not resend. The sender then includes the interface, or leaves it out. A sender that never got `large` leaves it out; an older one ignores the field.
 
+**Sent only while it is shown** (since 0.0.26): the same message also says `"want":0` while the partner's video is shown nowhere (their view is drawn by the receiver, or only its own view has been on the screen for 10 s of play), else `"want":1`. With 0 the sender neither encodes nor sends that stream; with 1 it goes on with a key frame. A receiver that wants it again also asks for a key frame and keeps what it shows until that frame has come. An app that never says `want` gets the video all the time.
+
 ## 6. Version history
 - v1 (2026-11-30): this document.
+- 2026-12-27 (0.0.26): `V` carries the time it was sent, `R` the delay (both optional, older apps work as before); limit for re-sent pieces; new rate rule. A link that is silent for
+  2.5 s searches at the meeting point again and sends its sealed keepalives to every address known; the session moves to the address that answers. Meanwhile both games wait (0xC3), 60 s at most.
 - 2026-12-24: 0xC2, 0xC3 and the frame rate rule described (already sent by the reference apps; no change on the wire).
 - 2026-12-25: advice on search rounds and keys (section 2; no change on the wire).
 - 2026-12-25: `max` in 0xC1 and message 0xC5 described (sent by the reference apps since 0.0.21; older apps ignore both).
 - 2026-12-25, reference apps 0.0.23: section 5.0 (allowed pairs, `eff` as a wish, player 2 only) and the Quick Match kinds. No message changed; the rules for answering them did.
 - 2026-12-25, reference apps 0.0.24: both players may open Play Online; the chapter counts in Quick Match only, new default chapter, HangOut; views at 60; who hosts described completely; the optional SETTINGS field `large` (section 5). Nothing else in the messages changed.
 - 2026-12-27, reference apps 0.0.25: Play Online with an ExoLink player; a full address list lets its oldest entry go (both section 2); from PROTOCOL.md the optional fields INFO `note`, HELLO `app` and the flags byte of VIEW, which also cross the link. 0.0.24 and 0.0.25 work together.
+- 2026-12-27, reference apps 0.0.26: message 0xC6 and the field `two=1` in 0xC1; a new exchange key after every lost link; the SETTINGS field `want` (section 5); the video's rate follows the delay of the way (down above 60 ms over the best, up below 30 ms) and stays under 2 Mbit/s while the partner shows it small. Older apps ignore the new parts and work as before.

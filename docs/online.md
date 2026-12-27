@@ -10,7 +10,7 @@ On the console, Orbitals offers two ways to play with someone on another device:
 
 Our online mode builds on the **local wireless** code that is already in the game. The app replaces the console's local wireless service (`nn::ldn`) with its own version, which sends the packets to the other player's app over the internet instead of by radio. To the game, the other player appears to be in the same room.
 
-Only the game's own small gameplay packets (positions, inputs and lobby state, replicated by Unreal Engine) and a few control messages of ours are sent over the internet. If the other device needs it and picture sharing is on (the default), a device also sends the picture of its own view, encrypted in the same way. Between two full games, no sound is transmitted: each game plays its own.
+Only the game's own small gameplay packets (positions, inputs and lobby state, replicated by Unreal Engine) and a few control messages of ours are sent over the internet. If the other device needs it and picture sharing is on (the default), a device also sends the picture of its own view, encrypted in the same way. Since version 0.0.26, it does so only while the other device shows it. Between two full games, no sound is transmitted: each game plays its own.
 
 **ExoLink over the internet** works differently. Only one game runs, on the host. It sends the picture and sound to ExoLink and receives the other player's button presses, through the same encrypted connection. The host chooses *Play Online* as usual; the app then opens the game's page for two players on one device by itself. There is no second game that has to stay in step.
 
@@ -47,7 +47,7 @@ On the Mac and iPhone, all of this is part of the nxnative host (`dm/host/hle_ld
 
 ## What has been tested
 
-Almost all tests took place within one home network, using our own meeting point instead of the public one. The only exception is marked in the table.
+Almost all tests took place within one home network, using our own meeting point instead of the public one. The two exceptions are marked in the table.
 
 | Test | Result |
 |---|---|
@@ -62,12 +62,13 @@ Almost all tests took place within one home network, using our own meeting point
 | ExoLink on a computer, joining a Mac by room code | 30 fps for each player, with sound |
 | ExoLink on a computer, joining a Retroid Pocket 6 | Plays, at about 18 fps |
 | ExoLink on an iPhone over a mobile connection, joining a Mac at home by Quick Match (version 0.0.24, public meeting point) | Joined and played, with occasional hitches on a poor connection. A picture that stood still in films has been fixed since |
+| iPhone and Mac, both with the full game; the iPhone changes from Wi-Fi to a mobile network and back (version 0.0.26, public meeting point) | The same session continued after 15 seconds, and after 3 seconds on the way back. On the mobile connection, the iPhone's video was soft and paused at times; drawn by the Mac, the view stayed sharp |
 | ExoLink online and a second device at the host's home (Mac) | Both work at the same time; neither can control the other's player |
 | Sending each player's picture to the other, and the view buttons | Works |
 | An incorrect room code, or an app with a different key | Never connects |
-| One player's game closes | The other player is notified after about 20 seconds and returned to the menu |
+| One player's game closes or crashes | The other player was notified after about 20 seconds and returned to the menu (measured before version 0.0.26). Since then, the game first waits for up to a minute, in case the connection comes back |
 | A player leaves and joins again | Works |
 | 200,000 random and corrupted packets (with AddressSanitizer and UBSan) | No faults, and no connection was ever established |
 | Corrupted session data and invitations | Discarded before the game reads them |
 
-**Not tested yet:** two full games in two different homes, 60 fps between two separate Macs, *Each device draws one player* between different kinds of device, and sessions of more than about 20 minutes.
+**Not tested yet:** two full games in two different homes, 60 fps between two separate Macs, and sessions of more than about 20 minutes.

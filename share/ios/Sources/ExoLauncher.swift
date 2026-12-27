@@ -64,6 +64,7 @@ struct ExoHome: View {
                     }
                 }
             }
+            if !m.inside { EcSmall(title: "Quit") { SettingsMenuView.quitApp() }.padding(.trailing, 14).padding(.bottom, 10).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing) }   // (27 Dec) on every page
         }.dynamicTypeSize(...DynamicTypeSize.xLarge).preferredColorScheme(.dark)
         .onReceive(NotificationCenter.default.publisher(for: .GCControllerDidConnect)) { _ in pad = true }
         .onReceive(NotificationCenter.default.publisher(for: .GCControllerDidDisconnect)) { _ in pad = GCController.controllers().contains { $0.extendedGamepad != nil } }

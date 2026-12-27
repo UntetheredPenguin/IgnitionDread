@@ -54,6 +54,7 @@ T
 cmd_build() {
   local mac=0 out="" args=() keep=()
   while [ $# -gt 0 ]; do case "$1" in --out) out=$2; shift ;; --mac) mac=1; args+=("$1"); keep+=("$1") ;; --yes) args+=("$1") ;; *) args+=("$1"); keep+=("$1") ;; esac; shift; done
+  case "$out" in ""|/Applications|/Applications/*|"$HOME"/Applications|"$HOME"/Applications/*) out="$H/Apps" ;; esac   # (27 Dec) the other apps never go into Applications (an old choice)
   local n="$H/New app"; mkdir -p "$H/Build files" "$n" "$H/Update"; rm -rf "${H:?}/New app/Orbitals.app.partial"
   [ "$(gb "$H")" -ge "${IGD_MIN_GB:-25}" ] || die "Only $(gb "$H") GB are free on this disk. Please make room: a first build needs about 45 GB, an update about 25 GB"
   printf '%s\n' "${keep[@]}" "--out" "$out" > "$H/last-build.txt"   # an update uses the same choices

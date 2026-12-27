@@ -17,6 +17,7 @@ final class SettingsMenu extends LinearLayout {
         void fovDefault();
         void closeMenu();
         void leaveGame();
+        void quitApp();   // leaves the game and closes ExoLink
         void panToggle();
         void touchStep(int dir);   // on-screen controls: Auto / On / Off
         void camStep(int dir);     // the camera stick on the screen: its speed
@@ -26,12 +27,12 @@ final class SettingsMenu extends LinearLayout {
     }
 
     static final int UP = 0, DOWN = 1, LEFT = 2, RIGHT = 3, OK = 4, BACK = 5;
-    private static final int R_RESUME = 0, R_FOV = 1, R_FOV2 = 2, R_DEFAULT = 3, R_PAN = 4, R_SECOND = 5, R_TOUCH = 6, R_CAM = 7, R_BUTTONS = 8, R_HUD = 9, R_LEAVE = 10;
+    private static final int R_RESUME = 0, R_FOV = 1, R_FOV2 = 2, R_DEFAULT = 3, R_PAN = 4, R_SECOND = 5, R_TOUCH = 6, R_CAM = 7, R_BUTTONS = 8, R_HUD = 9, R_LEAVE = 10, R_QUIT = 11;
 
     private final Host host;
     // A row: its name, one short line under it, the value at the right (24 Dec: the look of our launchers and of ExoLink for PC)
     private static final String[][] NAMES = {{"Resume", ""}, {"Field of view", ""}, {"Field of view, bottom", ""}, {"Reset field of view", ""}, {"Second screen", ""},
-        {"Reload second screen", ""}, {"On-screen controls", ""}, {"Camera stick speed", ""}, {"Controller layout", ""}, {"Speed line", ""}, {"Leave the game", ""}};
+        {"Reload second screen", ""}, {"On-screen controls", ""}, {"Camera stick speed", ""}, {"Controller layout", ""}, {"Speed line", ""}, {"Leave the game", ""}, {"Quit ExoLink", ""}};
     private final LinearLayout[] rows = new LinearLayout[NAMES.length]; private final TextView[] names = new TextView[NAMES.length], notes = new TextView[NAMES.length], values = new TextView[NAMES.length];
     private int sel;
     private final float dp;
@@ -138,5 +139,6 @@ final class SettingsMenu extends LinearLayout {
         else if (row == R_SECOND) host.reloadSecond();
         else if (row == R_RESUME) host.closeMenu();
         else if (row == R_LEAVE) host.leaveGame();
+        else if (row == R_QUIT) host.quitApp();
     }
 }

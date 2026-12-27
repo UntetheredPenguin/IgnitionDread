@@ -576,6 +576,27 @@ public final class StreamActivity extends Activity implements ShareClient.Listen
         noteView.setText(t); noteView.setVisibility(View.VISIBLE);
     }
 
+    // (27 Dec 2026) the host's own cards, in the middle of the main screen (the second one stays free of text); the B goes to the host as always, which closes the card on both
+    private TextView noticeView; private long noticeEnd; private int noticeKind; private String noticeTitle = "", noticeText = "";
+    private final Runnable noticeTick = this::drawNotice;
+    @Override public void onNotice(int kind, int seconds, String title, String text) {
+        lastRxMs = System.currentTimeMillis();
+        ui.post(() -> { noticeKind = kind; noticeTitle = title; noticeText = text; noticeEnd = android.os.SystemClock.elapsedRealtime() + seconds * 1000L; drawNotice(); });
+    }
+    private void drawNotice() {
+        ui.removeCallbacks(noticeTick); long left = noticeEnd - android.os.SystemClock.elapsedRealtime();
+        if (noticeKind == 0 || left <= 0) { noticeKind = 0; if (noticeView != null) noticeView.setVisibility(View.GONE); return; }
+        if (noticeView == null) { float d = getResources().getDisplayMetrics().density; noticeView = new TextView(this); noticeView.setTypeface(Eclipse.semi); noticeView.setTextColor(Eclipse.WHITE); noticeView.setTextSize(18); noticeView.setGravity(Gravity.CENTER);
+            noticeView.setPadding((int) (32 * d), (int) (22 * d), (int) (32 * d), (int) (22 * d)); noticeView.setLineSpacing(0, 1.25f); noticeView.setMaxWidth((int) (520 * d));
+            android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable(); g.setColor(0xf0070b1c); g.setCornerRadius(18 * d); noticeView.setBackground(g);
+            root.addView(noticeView, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER)); }
+        int s = (int) ((left + 999) / 1000);
+        String foot = noticeKind == 2 ? String.format(java.util.Locale.US, "Waiting: %d:%02d. Hold B to stop waiting", s / 60, s % 60) : "B: OK";
+        android.text.SpannableStringBuilder t = new android.text.SpannableStringBuilder(noticeTitle); t.setSpan(new android.text.style.RelativeSizeSpan(1.3f), 0, t.length(), 0);
+        t.append("\n").append(noticeText).append("\n\n").append(foot);
+        noticeView.setText(t); noticeView.setVisibility(View.VISIBLE); noticeView.bringToFront(); ui.postDelayed(noticeTick, 250);
+    }
+
     // ---------- the settings menu ----------
     @Override
     public void onInfo(String json) {
@@ -641,6 +662,10 @@ public final class StreamActivity extends Activity implements ShareClient.Listen
     }
 
     @Override public void leaveGame() { finish(); }
+    @Override public void quitApp() {   // the launcher under this screen goes too: nothing is left in the recent apps (the task's own finishing ends the connection as Leave does)
+        finish();
+        for (android.app.ActivityManager.AppTask t : ((android.app.ActivityManager) getSystemService(ACTIVITY_SERVICE)).getAppTasks()) try { t.finishAndRemoveTask(); } catch (RuntimeException e) { /* it is gone already */ }
+    }
 
     @Override public void touchStep(int dir) {   // the menu's On-screen controls row: Auto / On / Off, saved as the launcher's choice
         String[] modes = {"auto", "on", "off"}; int i = java.util.Arrays.asList(modes).indexOf(touchMode); if (i < 0) i = 0;
@@ -811,7 +836,7 @@ public final class StreamActivity extends Activity implements ShareClient.Listen
         android.util.Log.i("share", "connection lost: " + why);
         connected = false; ShareClient old = client; if (old != null) old.close();
         if (linkUsed || !everConnected || System.currentTimeMillis() - reconnectedMs < 5000) { giveUp(why); return; }
-        reconnecting = true; gotKey = false; gotKey2 = false; rttMs = -1; onRumble(0);
+        reconnecting = true; gotKey = false; gotKey2 = false; rttMs = -1; onRumble(0); noticeKind = 0; drawNotice();
         status.setText("Connection lost, reconnecting…");
         new Thread(() -> {
             long t0 = System.currentTimeMillis(), refused = 0; String err = why;

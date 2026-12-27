@@ -23,7 +23,7 @@ import (
 //go:embed ui
 var uiFS embed.FS
 
-var version = "0.0.25"
+var version = "0.0.26"
 
 var (
 	logMu    sync.Mutex
@@ -214,6 +214,13 @@ func main() {
 		if t := r.URL.Query().Get("t"); r.Method == http.MethodPost && len(t) < 500 {
 			note("page: %s", t)
 		}
+	})
+	mux.HandleFunc("/api/quit", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			http.Error(w, "POST only", 405)
+			return
+		}
+		time.AfterFunc(700*time.Millisecond, func() { os.Exit(0) })
 	})
 	mux.HandleFunc("/api/steam", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {

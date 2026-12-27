@@ -1,9 +1,9 @@
 # IgnitionDread: A reimagined way to play Orbitals on a Mac, iPhone, Android, and more!
 
 > [!IMPORTANT]
-> **Please move to version 0.0.25 in line with** **[updating.md (How to update each app)](docs/updating.md)**. The Mac app then updates itself with a button, and *Play Online* works whether the other player has the full game or ExoLink.
+> **Please move to version 0.0.26 in line with** **[updating.md (How to update each app)](docs/updating.md)**. The Mac app then updates itself with a button, and *Play Online* works whether the other player has the full game or ExoLink.
 
-**IgnitionDread, version 0.0.25.** Orbitals is a co-operative game for two players. IgnitionDread turns **your own copy** of it into apps that let you play on one screen, on two devices in your home, or online.
+**IgnitionDread, version 0.0.26.** Orbitals is a co-operative game for two players. IgnitionDread turns **your own copy** of it into apps that let you play on one screen, on two devices in your home, or online.
 
 <h6>You need your own copy of the game. This project contains no game files, keys or console software. You supply a <code>.nup</code> file made from your own legally dumped copy of the game (Standard or Deluxe edition with update 1.0.5; the title screen shows 1.1.2). The project is not affiliated with or endorsed by the makers of the game or Nintendo.</h6>
 
@@ -153,10 +153,9 @@ With a free Apple ID, an app works for **7 days**. After that, repeat step 3; yo
 
 - **A Mac that is hot or charging may slow down.** Let the battery charge first, use the full-size charger and choose the *Performance* preset.
 - **The Mac game may pause for up to a second** when another window covers it completely.
-- **Online play** runs at 30 fps, or at 60 fps between two Macs if both players set *Frame rate* to 60 fps and switch on *60 fps (experimental)*. It has been tested mostly within one home network, and once with ExoLink over a mobile connection. Two full games have not been tested between two homes. If the other player's game disappears, you are notified after about 20 seconds.
+- **Online play** runs at 30 fps, or at 60 fps between two Macs if both players set *Frame rate* to 60 fps and switch on *60 fps (experimental)*. It has been tested mostly within one home network, and twice over a mobile connection. Two full games have not been tested between two homes. On a weak mobile connection, the other player's movements may stutter, and their video looks soft.
 - **iPhone:** the sound may crackle occasionally.
 - **Frame generation** is off by default and may feel uneven.
-
 
 ## If something goes wrong
 

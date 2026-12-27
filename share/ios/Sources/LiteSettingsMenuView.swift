@@ -15,7 +15,9 @@ protocol SettingsMenuHost: AnyObject {
 
 final class SettingsMenuView: UIView {
     enum Nav { case up, down, left, right, ok, back }
-    private static let rResume = 0, rFov = 1, rDefault = 2, rTouch = 3, rCam = 4, rButtons = 5, rHud = 6, rLeave = 7
+    private static let rResume = 0, rFov = 1, rDefault = 2, rTouch = 3, rCam = 4, rButtons = 5, rHud = 6, rLeave = 7, rQuit = 8
+    static var standalone = false   // the ExoLink app itself: its menu can also quit it (in the game app: Leave the game)
+    static func quitApp() { UIApplication.shared.perform(#selector(URLSessionTask.suspend)); DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { exit(0) } }   // to the home screen first, then ended
 
     weak var host: SettingsMenuHost?
     private var rows: [SlantRow] = []
@@ -25,7 +27,7 @@ final class SettingsMenuView: UIView {
     override init(frame: CGRect) {
         super.init(frame: frame)
         drawer.frame = bounds; drawer.autoresizingMask = [.flexibleWidth, .flexibleHeight]; addSubview(drawer); drawer.closed = { [weak self] in self?.host?.closeMenu() }
-        for (i, t) in [("Resume", ""), ("Field of view", ""), ("Reset field of view", ""), ("On-screen controls", ""), ("Camera stick speed", ""), ("Controller layout", ""), ("Speed line", ""), ("Leave the game", "")].enumerated() {
+        for (i, t) in ([("Resume", ""), ("Field of view", ""), ("Reset field of view", ""), ("On-screen controls", ""), ("Camera stick speed", ""), ("Controller layout", ""), ("Speed line", ""), ("Leave the game", "")] + (SettingsMenuView.standalone ? [("Quit ExoLink", "")] : [])).enumerated() {
             let r = SlantRow(t.0, t.1, "", main: i == SettingsMenuView.rResume); r.tag = i
             r.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(tapped(_:)))); drawer.list.addArrangedSubview(r); rows.append(r)
         }
@@ -84,6 +86,7 @@ final class SettingsMenuView: UIView {
         switch row {
         case SettingsMenuView.rDefault: host?.fovDefault()
         case SettingsMenuView.rResume: host?.closeMenu()
+        case SettingsMenuView.rQuit: host?.leaveGame(); SettingsMenuView.quitApp()
         default: host?.leaveGame()
         }
     }

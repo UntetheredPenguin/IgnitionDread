@@ -69,6 +69,7 @@ protocol ShareConnectionDelegate: AnyObject {
     func shareReady()
     /// INFO: the host's view of this player's settings (JSON, PROTOCOL.md).
     func shareInfo(_ o: [String: Any])
+    func shareNotice(kind: Int, seconds: Int, title: String, text: String)
 }
 
 extension ShareConnectionDelegate {   // (stage 1 of the iOS lite port, 1 Dec: defaults until the stream screen handles them)
@@ -357,6 +358,10 @@ final class ShareConnection {
             let sent = Data(p.prefix(8)).withUnsafeBytes { $0.loadUnaligned(as: UInt64.self) }.littleEndian
             udp?.setRtt(Double(nowUs() &- sent) / 1e6)
             delegate?.sharePong(rttMs: Double(nowUs() &- sent) / 1000)
+        case 0x09:   // NOTICE (0.0.26): a card the host shows over the game
+            guard p.count >= 2 else { return }
+            let b = [UInt8](p), s = String(decoding: b[2...], as: UTF8.self).split(separator: "\n", maxSplits: 1, omittingEmptySubsequences: false).map(String.init)
+            delegate?.shareNotice(kind: Int(b[0]), seconds: Int(b[1]), title: s.first ?? "", text: s.count > 1 ? s[1] : "")
         case 0x05:
             if let o = try? JSONSerialization.jsonObject(with: Data(p)) as? [String: Any] { delegate?.shareInfo(o) }
         default: break
