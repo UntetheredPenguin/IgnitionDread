@@ -9,7 +9,7 @@
 
 <h6>Please support this developer. They are a relatively small studio and have created a beautiful game. The greater the support they receive, the more awesome games they can create in future. They deserve our gratitude and respect. Please note that in order to run on some systems the game does not look as the developer intended.</h6>
 
-<h6>Please do not pirate this game. Please do not share what you build. The finished Mac and iPhone apps and the prepared Android files contain parts of the game and are for your personal use only. Share the link to this page instead.</h6>
+<h6>Please do not pirate this game. Please do not share what you build. Your locally built Mac and iPhone apps and the prepared Android files will contain parts of the game and are for your personal use only. Share the link to this page instead.</h6>
 
 <h6>Consider supporting the project by contributing bug reports wherever you encounter issues. Additionally, if you work on the code yourself or with an AI agent, consider sharing your patch info. Details are provided in <a href="CONTRIBUTING.md">CONTRIBUTING.md</a>.</h6>
 
@@ -46,8 +46,9 @@
 |---|---|---|
 | To play on a **Mac** | A Mac with an Apple chip (M1 or later) and macOS 26.6 or later | [On a Mac](#on-a-mac) |
 | To play on an **iPhone or iPad** | A Mac (as above) to build the app, iOS 26 or later, and probably an iPhone 17 Pro or better (tested on an iPhone Air) | [iPhone and iPad](#iphone-and-ipad) |
-| To play on an **Android handheld** (new, tested on one device) | A Snapdragon handheld with 12 GB of memory; no computer is needed | [Android: the full game](#android-the-full-game) |
-| To use a **phone, handheld, PC or Steam Deck** as a second screen and controller | A Windows PC, Linux PC, Steam Deck or Mac to build a small app | [ExoLink](#exolink-phones-handhelds-and-computers) |
+| To play on an **Android Phone/Handheld** (e.g. AYN Thor Pro, Retroid Pocket 6) | A Snapdragon handheld with 12 GB of memory; no computer is needed | [Android: the full game](#android-the-full-game) |
+| To play on a low-spec device via online multiplayer & p2p video as a passive screen and controller **(i.e. iOS, Android, PC/Steam Deck)** | A Windows PC, Linux PC, Steam Deck or Mac to build a small app | [ExoLink](#exolink-phones-handhelds-and-computers) |
+| To use a **Phone, Handheld, PC/Steam Deck** as a gamepad/second screen and controller | A Windows PC, Linux PC, Steam Deck or Mac to build a small app | [ExoLink](#exolink-phones-handhelds-and-computers) |
 
 The full game does **not** run on Windows or Linux. On less powerful Android devices, use the **ExoLink app**, which displays a game running on another device in your home and acts as its controller.
 
